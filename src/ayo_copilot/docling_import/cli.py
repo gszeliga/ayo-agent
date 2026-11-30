@@ -20,7 +20,8 @@ replace each other on the server, so the run refuses to start.
 
 One line per skipped file (a type no step reads), a `converting (n/N)` line when a
 conversion starts, one line per file when it is done, then a summary; every line is flushed,
-so progress shows through a pipe too. A failed file does not stop the run, a failure every
+so progress shows through a pipe too; the run ends with every failed file and why (or
+`no failures`). A failed file does not stop the run, a failure every
 file would share does (wrong key, wrong URL, API unreachable). Prints paths, actions,
 statuses and error types only, never document content. `--verbose` also shows docling's
 info logs (pipelines, timings). Exit status: 0 all done, 1 some
@@ -175,6 +176,9 @@ def main(
     converted: Counter[str] = Counter()
     uploaded: Counter[str] = Counter()
     aborted = False
+    # (stage, path, reason) of every failed file, in run order, for the report at the end.
+    failures: list[tuple[str, Path, str]] = []
+    not_attempted = 0
     # When the last upload that used the embedding provider ended: `--delay` counts from it.
     last_embedded: float | None = None
     try:
@@ -187,7 +191,9 @@ def main(
                     _convert(converter, item)
                 except Exception as error:
                     converted["failed"] += 1
-                    _say(f"failed      {item.source} ({_safe_error(error)})", file=out)
+                    reason = _safe_error(error)
+                    failures.append(("convert", item.source, reason))
+                    _say(f"failed      {item.source} ({reason})", file=out)
                     continue
                 converted["converted"] += 1
             else:
@@ -208,11 +214,14 @@ def main(
             except UploadRejectedError as error:
                 last_embedded = clock()
                 uploaded["failed"] += 1
+                failures.append(("upload", item.markdown, _cap(str(error))))
                 _say(f"upload failed {item.markdown} ({_cap(str(error))})", file=out)
                 continue
             except UploadAbortedError as error:
                 uploaded["failed"] += 1
-                uploaded["not attempted"] += len(items) - index - 1
+                not_attempted = len(items) - index - 1
+                uploaded["not attempted"] += not_attempted
+                failures.append(("upload", item.markdown, _cap(str(error))))
                 _say(f"upload failed {item.markdown} ({_cap(str(error))})", file=out)
                 _say(f"{PROG}: stopped: {_cap(str(error))}", file=err)
                 aborted = True
@@ -232,9 +241,27 @@ def main(
     if plan.skipped:
         summary += f"; {len(plan.skipped)} skipped"
     _say(summary, file=out)
+    _report_failures(failures, not_attempted if aborted else 0, out)
     if aborted:
         return 2
     return 1 if converted["failed"] or uploaded["failed"] else 0
+
+
+def _report_failures(
+    failures: list[tuple[str, Path, str]], not_attempted: int, out: TextIO
+) -> None:
+    """The run's last lines: every failed file with its stage and reason (the same safe
+    reason as its own line), or `no failures`; a long run's failures are easy to miss."""
+    if not failures and not not_attempted:
+        _say("no failures", file=out)
+        return
+    noun = "file" if len(failures) == 1 else "files"
+    _say(f"{'FAILED':<11} {len(failures)} {noun}:", file=out)
+    for stage, path, reason in failures:
+        _say(f"  {stage:<9} {path} ({reason})", file=out)
+    if not_attempted:
+        noun = "file" if not_attempted == 1 else "files"
+        _say(f"  {not_attempted} {noun} not attempted (run stopped)", file=out)
 
 
 def _source_keys(items: list[Item]) -> dict[Item, str]:

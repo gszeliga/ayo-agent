@@ -5,6 +5,7 @@ Every request goes to an `httpx2.MockTransport`: no network, no cost.
 
 import io
 import os
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -92,6 +93,12 @@ def run(
     return code, out.getvalue(), err.getvalue()
 
 
+def summary_line(out: str) -> str:
+    """The run's summary (`N documents: ...`), wherever the failure report puts it."""
+    [line] = [x for x in out.splitlines() if re.match(r"\d+ documents?: ", x)]
+    return line
+
+
 def touch(path: Path, text: str = "x", *, mtime: float | None = None) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
@@ -140,6 +147,7 @@ def test_converts_then_uploads_each_document(tmp_path: Path) -> None:
         f"as is       {tmp_path / 'notas.md'}",
         f"indexed     {tmp_path / 'notas.md'} (upload-1890b5dc5335, 5 chunks)",
         "2 documents: 1 converted, 1 as is; uploaded: 2 indexed",
+        "no failures",
     ]
     assert KEY not in out and "confidencial" not in out
 
@@ -163,7 +171,7 @@ def test_an_up_to_date_markdown_is_still_uploaded(tmp_path: Path) -> None:
 
     assert code == 0 and converter.calls == []
     assert f"unchanged   {tmp_path / 'a.md'} (upload-1890b5dc5335, already indexed)" in out
-    assert out.splitlines()[-1] == "1 document: 1 up to date; uploaded: 1 unchanged"
+    assert summary_line(out) == "1 document: 1 up to date; uploaded: 1 unchanged"
 
 
 def test_force_is_sent(tmp_path: Path) -> None:
@@ -194,7 +202,7 @@ def test_a_refused_file_does_not_stop_the_run(
 
     assert code == 1 and len(recorder.requests) == 2
     assert f"upload failed {tmp_path / 'a.md'} ({status} {error_type}: {msg})" in out
-    assert out.splitlines()[-1] == "2 documents: 2 as is; uploaded: 1 indexed, 1 failed"
+    assert summary_line(out) == "2 documents: 2 as is; uploaded: 1 indexed, 1 failed"
 
 
 def test_a_wrong_key_stops_the_run(tmp_path: Path) -> None:
@@ -206,7 +214,7 @@ def test_a_wrong_key_stops_the_run(tmp_path: Path) -> None:
 
     assert code == 2 and len(recorder.requests) == 1
     assert "the API refused the key (401 unauthorized" in err
-    assert out.splitlines()[-1] == "3 documents: 1 as is; uploaded: 1 failed, 2 not attempted"
+    assert summary_line(out) == "3 documents: 1 as is; uploaded: 1 failed, 2 not attempted"
     assert KEY not in out + err
 
 
@@ -221,7 +229,7 @@ def test_an_unreachable_api_stops_the_run(tmp_path: Path) -> None:
 
     assert code == 2
     assert "cannot reach the API (ConnectError)" in err
-    assert out.splitlines()[-1] == "2 documents: 1 as is; uploaded: 1 failed, 1 not attempted"
+    assert summary_line(out) == "2 documents: 1 as is; uploaded: 1 failed, 1 not attempted"
 
 
 def test_an_upload_without_an_answer_in_time_fails_alone(tmp_path: Path) -> None:
@@ -244,7 +252,7 @@ def test_an_upload_without_an_answer_in_time_fails_alone(tmp_path: Path) -> None
         "upload failed " + str(tmp_path / "a.md") + " (no answer within 30 s (ReadTimeout): the"
         " server may still be indexing it; a rerun shows `unchanged` if it did)"
     ) in out.splitlines()
-    assert out.splitlines()[-1] == "2 documents: 2 as is; uploaded: 1 indexed, 1 failed"
+    assert summary_line(out) == "2 documents: 2 as is; uploaded: 1 indexed, 1 failed"
 
 
 def test_the_timeout_reaches_the_uploader(tmp_path: Path) -> None:
@@ -306,7 +314,7 @@ def test_a_failed_conversion_is_not_uploaded(tmp_path: Path) -> None:
 
     assert code == 1 and len(recorder.requests) == 1
     assert form_fields(recorder.requests[0])["source_key"] == "b.md"
-    assert out.splitlines()[-1] == "2 documents: 1 converted, 1 failed; uploaded: 1 indexed"
+    assert summary_line(out) == "2 documents: 1 converted, 1 failed; uploaded: 1 indexed"
 
 
 def test_same_file_names_in_subfolders_refuse_to_start(tmp_path: Path) -> None:
@@ -553,3 +561,102 @@ def test_no_wait_without_a_delay_or_without_uploads(tmp_path: Path, argv: list[s
     code, out = run_paced(str(tmp_path), "--tenant", "acme", *argv, clock=clock)
 
     assert code == 0 and clock.sleeps == [] and "waiting" not in out
+
+
+# --- The failure report at the end of a run (K12) --------------------------------
+
+
+def report(out: str) -> list[str]:
+    """The lines after the summary."""
+    lines = out.splitlines()
+    return lines[lines.index(summary_line(out)) + 1 :]
+
+
+def test_the_run_ends_with_every_failed_file_in_order(tmp_path: Path) -> None:
+    touch(tmp_path / "a.pdf")
+    touch(tmp_path / "b.md", CONTENT)
+    touch(tmp_path / "c.md", CONTENT)
+    recorder = Recorder(error(502, "embedding_failed", "embedding provider failed"), indexed)
+
+    code, out, _ = run(
+        str(tmp_path),
+        "--tenant",
+        "acme",
+        converter=FakeConverter(failing={"a.pdf"}),
+        handler=recorder,
+    )
+
+    assert code == 1
+    assert report(out) == [
+        "FAILED      2 files:",
+        f"  convert   {tmp_path / 'a.pdf'} (ValueError: cannot parse)",
+        f"  upload    {tmp_path / 'b.md'} (502 embedding_failed: embedding provider failed)",
+    ]
+    assert CONTENT not in out
+
+
+def test_a_run_without_failures_says_so(tmp_path: Path) -> None:
+    touch(tmp_path / "a.md", CONTENT)
+
+    code, out, _ = run(str(tmp_path), "--tenant", "acme")
+
+    assert code == 0
+    assert report(out) == ["no failures"]
+
+
+def test_a_stopped_run_lists_the_failing_file_and_what_was_not_attempted(
+    tmp_path: Path,
+) -> None:
+    for name in ("a.md", "b.md", "c.md"):
+        touch(tmp_path / name, CONTENT)
+
+    def refuse(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("connection refused", request=request)
+
+    code, out, err = run(str(tmp_path), "--tenant", "acme", handler=refuse)
+
+    assert code == 2
+    assert report(out) == [
+        "FAILED      1 file:",
+        f"  upload    {tmp_path / 'a.md'} (cannot reach the API (ConnectError))",
+        "  2 files not attempted (run stopped)",
+    ]
+    assert "stopped: cannot reach the API (ConnectError)" in err
+
+
+def test_an_upload_timeout_is_in_the_report(tmp_path: Path) -> None:
+    touch(tmp_path / "a.md", CONTENT)
+
+    def slow(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ReadTimeout("timed out", request=request)
+
+    code, out, _ = run(str(tmp_path), "--tenant", "acme", "--timeout", "30", handler=slow)
+
+    assert code == 1
+    assert report(out) == [
+        "FAILED      1 file:",
+        f"  upload    {tmp_path / 'a.md'} (no answer within 30 s (ReadTimeout): the server may"
+        " still be indexing it; a rerun shows `unchanged` if it did)",
+    ]
+
+
+def test_without_uploads_only_conversions_can_fail(tmp_path: Path) -> None:
+    touch(tmp_path / "a.pdf")
+    touch(tmp_path / "b.pdf")
+
+    code, out, _ = run(str(tmp_path), "--no-upload", converter=FakeConverter(failing={"b.pdf"}))
+
+    assert code == 1
+    assert report(out) == [
+        "FAILED      1 file:",
+        f"  convert   {tmp_path / 'b.pdf'} (ValueError: cannot parse)",
+    ]
+
+
+def test_a_dry_run_has_no_report(tmp_path: Path) -> None:
+    touch(tmp_path / "a.md", CONTENT)
+
+    code, out, _ = run(str(tmp_path), "--tenant", "acme", "--dry-run")
+
+    assert code == 0
+    assert "no failures" not in out and "FAILED" not in out

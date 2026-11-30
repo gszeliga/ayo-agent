@@ -93,10 +93,15 @@ unchanged   docs/pro-014.md (upload-4be0c2a91d7f, already indexed)
 converting  (2/2) docs/scan.png …
 failed      docs/scan.png (EmptyMarkdownError: no text extracted)
 3 documents: 1 converted, 1 up to date, 1 failed; uploaded: 1 indexed, 1 unchanged; 1 skipped
+FAILED      1 file:
+  convert   docs/scan.png (EmptyMarkdownError: no text extracted)
 ```
 
-Exit status: `0` all done, `1` some file failed, `2` the run could not start or was
-stopped. It prints paths, statuses and error types only, never document content.
+The run ends with every file that failed, its stage (`convert` or `upload`) and the reason,
+after the summary (or `no failures`); a stopped run adds how many files were not
+attempted. A rerun redoes only what failed: converted files are up to date and indexed
+ones come back `unchanged`. Exit status: `0` all done, `1` some file failed, `2` the run
+could not start or was stopped. It prints paths, statuses and error types only, never document content.
 
 ### Voyage's free tier
 

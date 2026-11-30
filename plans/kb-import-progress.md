@@ -6,8 +6,8 @@ document to Markdown into a target folder or next to it, then upload each with o
 and the decisions below are the agreement.
 
 ## Next (resume here)
-**K8-K11 are done** (2026-11-30). **Next: K12's brief** (a failure report at the end of
-a run). Planned (below): K12, then K13, conversion throughput.
+**K8-K12 are done** (2026-11-30). **Next: K13's brief** (conversion throughput:
+`--threads`, RapidOCR on onnxruntime; below).
 
 ### Plan: K9-K11, pacing embeddings for Voyage's free tier (proposed 2026-11-30)
 **Why.** The full `--reconvert` run (2026-11-30, after K8) failed `02 SPC _ Stadistical
@@ -46,15 +46,10 @@ bigger. The alternative, a payment method, needs no code; the user chose to plan
 - [x] K11 (2026-11-30): `--timeout SECONDS` (float > 0, finite; default 600, was 120)
   for each upload's answer; a `ReadTimeout` fails that file only (`UploadRejectedError`),
   other transport errors still stop the run. 9 new tests.
-- [ ] K12 (asked 2026-11-30, independent of K9-K11): a failure report at the end of a
-  `docling-import-files` run. Today a failure is one line mid-run (`failed ...`,
-  `upload failed ...`), lost among docling's output in a long run, and the summary only
-  counts. After the summary, print `FAILED      N files:` and one line per file with the
-  stage and the reason (`convert` / `upload`, the same safe reason as the per-file line),
-  plus `N not attempted (run stopped)` after an abort; else `no failures`. On stdout,
-  last; per-file lines and exit codes unchanged; no `--failed-list FILE` (a rerun already
-  redoes only what failed). `cli.py`, CLI tests (failed conversion, failed upload,
-  stopped run, none), `docs/knowledge-base.md` example output. Not billed.
+- [x] K12 (2026-11-30): a failure report at the end of a run: `FAILED      N files:` and
+  one `  convert|upload   <path> (<reason>)` line per file in run order, plus `N files not
+  attempted (run stopped)` after an abort; else `no failures`. Not in a dry run. 6 new
+  tests; 10 assertions read the summary through `summary_line` instead of the last line.
 - [ ] K13 (asked 2026-11-30): conversion throughput: `--threads N` (docling's
   `AcceleratorOptions.num_threads`; default today 4, proposed: CPU count minus a few) and
   RapidOCR on `onnxruntime` instead of torch (`onnxruntime` added to the `convert` group;
