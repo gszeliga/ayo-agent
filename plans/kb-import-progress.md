@@ -8,7 +8,7 @@ and the decisions below are the agreement.
 ## Next (resume here)
 **K8 is done** (2026-11-30): picture text kept in the Markdown. **Planned, not started:
 K9-K11, embedding batches that fit Voyage's free tier, then K12, a failure report at the
-end of a run** (below). Start with K9's brief.
+end of a run, then K13, conversion throughput** (below). Start with K9's brief.
 
 ### Plan: K9-K11, pacing embeddings for Voyage's free tier (proposed 2026-11-30)
 **Why.** The full `--reconvert` run (2026-11-30, after K8) failed `02 SPC _ Stadistical
@@ -53,6 +53,18 @@ bigger. The alternative, a payment method, needs no code; the user chose to plan
   last; per-file lines and exit codes unchanged; no `--failed-list FILE` (a rerun already
   redoes only what failed). `cli.py`, CLI tests (failed conversion, failed upload,
   stopped run, none), `docs/knowledge-base.md` example output. Not billed.
+- [ ] K13 (asked 2026-11-30): conversion throughput: `--threads N` (docling's
+  `AcceleratorOptions.num_threads`; default today 4, proposed: CPU count minus a few) and
+  RapidOCR on `onnxruntime` instead of torch (`onnxruntime` added to the `convert` group;
+  `RapidOcrOptions(backend="onnxruntime")`). Same PP-OCRv6 model: compare the Markdown of
+  a scan and a digital PDF before and after (`--no-upload`). Measured 2026-11-30 on
+  `Poka_Yoke_1711775635.pdf` (10 pages, digital, 31 images), docling's stage timings:
+  4 threads + torch 145 s (OCR 143 s); 16 threads 81 s; 16 threads + onnxruntime 52 s;
+  OCR off 11 s. OCR of picture regions dominates even digital PDFs (K8 keeps that text).
+  Not billed. Later, measured first on a real folder: `--jobs N` (documents converted in
+  parallel processes, models per process, uploads still sequential). Not planned:
+  `--ocr auto|always|never` (skipping OCR on PDFs with a text layer, 13x faster on that
+  file, loses K8's picture text), a lower OCR scale (small text), FAST tables.
 
 Free-tier `.env` after K10: `EMBEDDING_BATCH_MAX_TOKENS=8000`,
 `EMBEDDING_REQUESTS_PER_MINUTE=3`, `EMBEDDING_TOKENS_PER_MINUTE=9000` (a margin under the

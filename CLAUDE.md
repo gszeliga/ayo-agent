@@ -24,7 +24,8 @@ working rules, update this file in that step's commit.
   report and "Open items" in `plans/nav-progress.md`. Front end only.
 - **Planned (2026-11-30), not started: K9-K11** (embedding batches capped by tokens, a
   rate limiter and an upload `--timeout`, for Voyage's free tier), then K12 (a failure
-  report at the end of a `docling-import-files` run). Plan and agreed choices
+  report at the end of a `docling-import-files` run) and K13 (`--threads`, RapidOCR on
+  onnxruntime: ~3x faster conversion). Plan and agreed choices
   under "Next" in `plans/kb-import-progress.md`; start with K9's brief. Done (2026-11-30):
   K8, the text inside pictures kept in docling's Markdown (`traverse_pictures`).
 - Done (2026-11-27): docling import follow-ups K3 (progress lines, `-v`, skipped files
