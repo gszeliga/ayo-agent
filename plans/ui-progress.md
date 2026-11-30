@@ -470,7 +470,7 @@ the first unchecked item under "Progress log".
   editing documents in the UI (online editing: a Markdown or visual editor saving through
   the replace upload; needs decisions first: every save re-embeds the whole document, and
   a later `docling-import-files` run would overwrite online fixes; not planned). The
-  Content tab's **Download Markdown** (both views) saves the stored Markdown, already
+  Content tab's **Download** (both views) saves the stored Markdown, already
   loaded, as the `source_key` (`.md` added if missing), so **Replace** with the edited file
   replaces the document. `chat/download.ts` moved to `lib/download.ts` (two features use
   it), with `MARKDOWN_TYPE` and `markdownFileName`; the chat's mocks follow. UI only, no
@@ -478,6 +478,11 @@ the first unchecked item under "Progress log".
   - Tests: `DocumentPage.test.tsx` (download from both views with the name, content and
     type; no button while loading or after an error; the `.md` rule), with a partial mock
     of `@/lib/download`. 710 UI tests, `pnpm check` clean. Not tried in a real browser.
+  - Follow-up (user, 2026-11-30): the icon-only button was hard to spot; it is now an
+    outline `Button` (`size="sm"`) with the icon and the label **Download** / **Descargar**,
+    like the page's Replace. One full `pnpm check` run showed 12 failures in unrelated
+    files (`a11y`, `actions`, `CaseView`); they passed alone and in the next full run:
+    load, as before (`plans/i18n-progress.md` and `plans/chat-progress.md`).
 
 ## Next (resume here)
 D1 is parked (decision 6). U12-U14 are done. Nothing is planned next: ask the user (candidates in "Open items", resume D1, or resume

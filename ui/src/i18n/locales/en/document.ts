@@ -18,7 +18,7 @@ export const document = {
   content: {
     viewLabel: 'Content view',
     copy: 'Copy Markdown',
-    download: 'Download Markdown',
+    download: 'Download',
     loading: 'Loading content',
   },
   chunks: {

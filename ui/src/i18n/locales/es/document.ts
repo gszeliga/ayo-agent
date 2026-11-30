@@ -17,7 +17,7 @@ export const document: Catalog['document'] = {
   content: {
     viewLabel: 'Vista del contenido',
     copy: 'Copiar Markdown',
-    download: 'Descargar Markdown',
+    download: 'Descargar',
     loading: 'Cargando contenido',
   },
   chunks: {

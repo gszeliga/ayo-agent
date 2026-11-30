@@ -2,6 +2,7 @@ import { Download } from 'lucide-react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CopyButton } from '@/components/CopyButton'
 import { LoadError } from '@/components/LoadError'
@@ -72,15 +73,11 @@ export function ContentTab({
 
 /** Saves the stored Markdown, to edit offline and upload again with Replace. */
 function DownloadButton({ label, onClick }: { label: string; onClick: () => void }) {
+  // Labelled and outlined like the page's Replace: the download-edit-Replace round trip.
   return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex size-7 flex-none items-center justify-center rounded-sm"
-      onClick={onClick}
-    >
-      <Download aria-hidden="true" className="size-4" />
-    </button>
+    <Button variant="outline" size="sm" onClick={onClick}>
+      <Download aria-hidden="true" />
+      {label}
+    </Button>
   )
 }

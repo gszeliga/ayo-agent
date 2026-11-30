@@ -209,7 +209,7 @@ test.each(['rendered', 'raw'])(
     serve()
     const { user } = renderApp(`/documents/${DOC.doc_id}?view=${view}`, { connected: true })
 
-    await user.click(await screen.findByRole('button', { name: 'Download Markdown' }))
+    await user.click(await screen.findByRole('button', { name: 'Download' }))
 
     expect(downloadFile).toHaveBeenCalledExactlyOnceWith(
       'pro-014-control-sellado.md',
@@ -232,9 +232,9 @@ test('there is nothing to download while the content loads or after an error', a
   renderApp(`/documents/${DOC.doc_id}`, { connected: true })
 
   expect(await screen.findByLabelText('Loading content')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Download Markdown' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Download' })).toBeNull()
   expect(await screen.findByRole('alert')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Download Markdown' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Download' })).toBeNull()
 })
 
 test('a downloaded Markdown file always ends in .md', () => {

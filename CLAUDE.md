@@ -9,7 +9,7 @@ working rules, update this file in that step's commit.
 
 ## Where things stand
 
-- Done (2026-11-30): U14, **Download Markdown** on a document's Content tab (edit offline,
+- Done (2026-11-30): U14, **Download** (Markdown) on a document's Content tab (edit offline,
   then Replace); log in `plans/ui-progress.md`. Online editing was evaluated, not planned.
 - **Side steps of the test chat (2026-11-27):** T6 (the fake embedder's vectors are
   labelled `fake/document/<dims>`, so search skips them; decision 42 in

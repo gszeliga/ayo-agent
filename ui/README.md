@@ -177,7 +177,7 @@ opened. The header shows at once from the list's cache when the document is ther
 state). A malformed id, or a `404` from any of the document's three calls, shows "This
 document no longer exists". "Show vectors" (debug, heavy) is local state, never in the URL.
 
-The Content tab's **Download Markdown** (both views; Copy is raw only) saves the stored
+The Content tab's **Download** button (outlined and labelled, both views; Copy is raw only) saves the stored
 Markdown from the browser (`lib/download.ts`; nothing is fetched again) as the document's
 `source_key`, `.md` added if missing: edit it offline, then **Replace** with that file
 replaces this document (and re-embeds it, like any upload).
