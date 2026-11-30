@@ -23,6 +23,7 @@ uv run docling-import-files docs/ --no-upload                 # convert only (no
 uv run docling-import-files docs/ --tenant acme --api-url https://kb.example.com   # another API
 uv run docling-import-files docs/ --tenant acme -v            # also docling's own info logs
 uv run docling-import-files docs/ --tenant acme --delay 10    # at least 10 s between embedded uploads
+uv run docling-import-files docs/ --tenant acme --timeout 900 # wait up to 15 min for each upload's answer
 uv run docling-import-files docs/ --tenant acme --office-converter /usr/bin/soffice   # for .ppt/.doc/.xls
 ```
 
@@ -38,6 +39,12 @@ run into the limit. `--delay SECONDS` keeps that many seconds between the end of
 the server embedded (or that failed) and the next upload. Time spent converting counts, so
 a slow conversion is not followed by a full wait; an `unchanged` answer embedded nothing,
 so the next upload does not wait for it. A wait prints `waiting     N s`. The default is 0.
+
+`--timeout SECONDS` is how long to wait for the API's answer to one upload (default 600:
+the server chunks and embeds during the request, which takes minutes on a long document
+when it paces its embedding requests). A file without an answer in time fails alone (`no
+answer within N s (ReadTimeout)`) and the run goes on: the server may still finish
+indexing it, and a rerun then reports it `unchanged`.
 
 A folder is scanned flat unless `--recursive`; hidden files and folders and `--out` itself
 are not scanned. A file of a type the tool cannot read (`.zip`, ...) is listed as
@@ -105,10 +112,10 @@ EMBEDDING_REQUESTS_PER_MINUTE=3     # and space them out to stay under the limit
 EMBEDDING_TOKENS_PER_MINUTE=9000
 ```
 
-Uploads then wait their turn (the server logs `Embedding rate limit: waiting N s`); a
-long document takes a minute or more, which can outlast the tool's 120 s read timeout:
-the file is reported failed while the server still stores it, and a rerun reports it
-`unchanged`. Searches and copilot turns never wait. With a payment method, remove the
+Uploads then wait their turn (the server logs `Embedding rate limit: waiting N s`): a
+long document takes a minute or more (about a minute per 9K tokens, more when several
+uploads queue), within the tool's default `--timeout` of 600 s. Searches and copilot
+turns never wait. With a payment method, remove the
 three lines.
 
 ## Uploading a document

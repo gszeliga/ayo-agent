@@ -15,8 +15,9 @@ import httpx2
 from pydantic import SecretStr
 
 UPLOAD_PATH = "/admin/documents"
-# The server chunks and embeds during the request: a large document takes a while.
-READ_TIMEOUT_SECONDS = 120.0
+# The server chunks and embeds during the request: a large document takes a while, and
+# longer when the server paces its embedding requests (Voyage's free tier: minutes).
+READ_TIMEOUT_SECONDS = 600.0
 CONNECT_TIMEOUT_SECONDS = 10.0
 
 
@@ -46,11 +47,17 @@ def api_origin(api_url: str) -> str:
 
 class Uploader:
     def __init__(
-        self, api_url: str, api_key: SecretStr, *, client: httpx2.Client | None = None
+        self,
+        api_url: str,
+        api_key: SecretStr,
+        *,
+        read_timeout: float = READ_TIMEOUT_SECONDS,
+        client: httpx2.Client | None = None,
     ) -> None:
+        self.read_timeout = read_timeout
         self._client = client or httpx2.Client(
             base_url=api_url,
-            timeout=httpx2.Timeout(READ_TIMEOUT_SECONDS, connect=CONNECT_TIMEOUT_SECONDS),
+            timeout=httpx2.Timeout(read_timeout, connect=CONNECT_TIMEOUT_SECONDS),
         )
         self._key = api_key
 
@@ -67,6 +74,12 @@ class Uploader:
                     "force": "true" if force else "false",
                 },
             )
+        except httpx2.ReadTimeout:
+            # The API took the file but did not answer in time: it may still be indexing it.
+            raise UploadRejectedError(
+                f"no answer within {self.read_timeout:g} s (ReadTimeout): the server may still"
+                " be indexing it; a rerun shows `unchanged` if it did"
+            ) from None
         except httpx2.TransportError as error:
             raise UploadAbortedError(f"cannot reach the API ({type(error).__name__})") from None
 

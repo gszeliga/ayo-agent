@@ -6,9 +6,8 @@ document to Markdown into a target folder or next to it, then upload each with o
 and the decisions below are the agreement.
 
 ## Next (resume here)
-**K8-K10 are done** (2026-11-30). **Next: K11's brief** (the upload `--timeout`). Planned
-(below): K11, then K12, a failure
-report at the end of a run, then K13, conversion throughput.
+**K8-K11 are done** (2026-11-30). **Next: K12's brief** (a failure report at the end of
+a run). Planned (below): K12, then K13, conversion throughput.
 
 ### Plan: K9-K11, pacing embeddings for Voyage's free tier (proposed 2026-11-30)
 **Why.** The full `--reconvert` run (2026-11-30, after K8) failed `02 SPC _ Stadistical
@@ -44,8 +43,9 @@ bigger. The alternative, a payment method, needs no code; the user chose to plan
   settings refuse a batch cap above the tokens per minute. 23 new tests (limiter,
   embedder, settings), startup log line updated; "Voyage's free tier" in
   `docs/knowledge-base.md`.
-- [ ] K11: `--timeout SECONDS` (float > 0) for uploads in `docling_import/upload.py` and
-  `cli.py`, default raised from 120 to 600 s. Tests: parsing and pass-through.
+- [x] K11 (2026-11-30): `--timeout SECONDS` (float > 0, finite; default 600, was 120)
+  for each upload's answer; a `ReadTimeout` fails that file only (`UploadRejectedError`),
+  other transport errors still stop the run. 9 new tests.
 - [ ] K12 (asked 2026-11-30, independent of K9-K11): a failure report at the end of a
   `docling-import-files` run. Today a failure is one line mid-run (`failed ...`,
   `upload failed ...`), lost among docling's output in a long run, and the summary only
@@ -221,6 +221,10 @@ method later: remove the three lines. Tests are mocked (free); an optional real 
   against Voyage: the optional real check (the SPC file to the local API with the
   free-tier values, ~10K tokens of the free allowance) waits for the user's OK. Until
   K11, a paced upload can outlast the tool's 120 s read timeout.
+- 2026-11-30, K11: writing the brief showed that a read timeout was a `TransportError`,
+  so the uploader turned it into `UploadAbortedError`: a paced upload past 120 s would
+  have stopped the whole run, not failed one file as K10's docs said. K11 makes it
+  per-file and corrects that paragraph. Write and pool timeouts still stop the run.
 
 ## Open items
 - docling's own Python warnings (`holder.bbox = ...`, RapidOCR) go to stderr; not ours to

@@ -1,4 +1,5 @@
-"""`docling-import-files PATH --tenant T [--out DIR] [-r] [--reconvert] [--delay S] [-v] ...`.
+"""`docling-import-files PATH --tenant T [--out DIR] [-r] [--reconvert] [--delay S] [--timeout S]
+[-v] ...`.
 
 Converts a document, or the documents in a folder, to Markdown with docling (old Office
 files, `.ppt` `.doc` `.xls`, through an office converter first: office.py), then uploads
@@ -9,6 +10,9 @@ changed); `.md` files found in the scan are uploaded as they are. `--no-upload` 
 `--delay` keeps that many seconds between the end of an upload the server embedded (or that
 failed) and the next upload, counting the time spent converting: Voyage's limits are per
 minute. An `unchanged` answer embedded nothing, so the next upload does not wait for it.
+`--timeout` is how long to wait for the API's answer to one upload (default 600 s: a server
+pacing its embedding requests takes minutes on a long document); a file without an answer
+in time fails alone, as the server may still be indexing it.
 
 The key is `ADMIN_API_KEY` (environment, then `.env`), never a flag and never printed. The
 `source_key` is the Markdown file's name: two files with the same name in one run would
@@ -59,6 +63,7 @@ from ayo_copilot.docling_import.plan import (
     plan_import,
 )
 from ayo_copilot.docling_import.upload import (
+    READ_TIMEOUT_SECONDS,
     UploadAbortedError,
     Uploaded,
     Uploader,
@@ -89,7 +94,7 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     make_converter: Callable[[], Converter] = DoclingConverter,
-    make_uploader: Callable[[str, SecretStr], Uploader] = Uploader,
+    make_uploader: Callable[..., Uploader] = Uploader,
     load_api_key: Callable[[], SecretStr | None] = lambda: ImportSettings().admin_api_key,
     find_office: Callable[[Path | None], OfficeConverter | None] = find_office_converter,
     stdout: TextIO | None = None,
@@ -151,7 +156,7 @@ def main(
         if api_key is None:
             _say(f"{PROG}: ADMIN_API_KEY is not set (environment or .env)", file=err)
             return 2
-        uploader = make_uploader(args.api_url, api_key)
+        uploader = make_uploader(args.api_url, api_key, read_timeout=args.timeout)
         _say(f"uploading to {api_origin(args.api_url)}, tenant {args.tenant}", file=out)
 
     converter: Converter | None = None
@@ -323,6 +328,13 @@ def _delay(value: str) -> float:
     return seconds
 
 
+def _timeout(value: str) -> float:
+    seconds = _delay(value)
+    if seconds == 0:
+        raise argparse.ArgumentTypeError(f"must be more than 0 seconds: {value!r}")
+    return seconds
+
+
 def _api_url(value: str) -> str:
     try:
         api_origin(value)
@@ -370,6 +382,14 @@ def _parser() -> argparse.ArgumentParser:
         metavar="SECONDS",
         help="seconds between an upload that was embedded (or failed) and the next one,"
         " conversion time included (default: 0); for the embedding provider's rate limits",
+    )
+    parser.add_argument(
+        "--timeout",
+        type=_timeout,
+        default=READ_TIMEOUT_SECONDS,
+        metavar="SECONDS",
+        help="seconds to wait for the API's answer to one upload (default: %(default)g); a file"
+        " without an answer in time fails alone",
     )
     parser.add_argument("--no-upload", action="store_true", help="convert only")
     parser.add_argument(

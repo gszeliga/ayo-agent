@@ -76,9 +76,9 @@ def run(
 ) -> tuple[int, str, str]:
     out, err = io.StringIO(), io.StringIO()
 
-    def make_uploader(url: str, key: SecretStr) -> Uploader:
+    def make_uploader(url: str, key: SecretStr, *, read_timeout: float) -> Uploader:
         client = httpx2.Client(transport=httpx2.MockTransport(handler), base_url=url)
-        return Uploader(url, key, client=client)
+        return Uploader(url, key, read_timeout=read_timeout, client=client)
 
     code = main(
         list(argv),
@@ -222,6 +222,73 @@ def test_an_unreachable_api_stops_the_run(tmp_path: Path) -> None:
     assert code == 2
     assert "cannot reach the API (ConnectError)" in err
     assert out.splitlines()[-1] == "2 documents: 1 as is; uploaded: 1 failed, 1 not attempted"
+
+
+def test_an_upload_without_an_answer_in_time_fails_alone(tmp_path: Path) -> None:
+    touch(tmp_path / "a.md", CONTENT)
+    touch(tmp_path / "b.md", CONTENT)
+    answers: list[Handler] = []
+
+    def slow_then_indexed(request: httpx2.Request) -> httpx2.Response:
+        answers.append(slow_then_indexed)
+        if len(answers) == 1:
+            raise httpx2.ReadTimeout("timed out", request=request)
+        return indexed(request)
+
+    code, out, err = run(
+        str(tmp_path), "--tenant", "acme", "--timeout", "30", handler=slow_then_indexed
+    )
+
+    assert code == 1 and err == ""
+    assert (
+        "upload failed " + str(tmp_path / "a.md") + " (no answer within 30 s (ReadTimeout): the"
+        " server may still be indexing it; a rerun shows `unchanged` if it did)"
+    ) in out.splitlines()
+    assert out.splitlines()[-1] == "2 documents: 2 as is; uploaded: 1 indexed, 1 failed"
+
+
+def test_the_timeout_reaches_the_uploader(tmp_path: Path) -> None:
+    touch(tmp_path / "a.md", CONTENT)
+    timeouts: list[float] = []
+
+    def make_uploader(url: str, key: SecretStr, *, read_timeout: float) -> Uploader:
+        timeouts.append(read_timeout)
+        client = httpx2.Client(transport=httpx2.MockTransport(indexed), base_url=url)
+        return Uploader(url, key, read_timeout=read_timeout, client=client)
+
+    for extra, expected in (([], 600.0), (["--timeout", "0.5"], 0.5)):
+        code = main(
+            [str(tmp_path), "--tenant", "acme", *extra],
+            make_converter=FakeConverter,
+            find_office=lambda _: None,
+            make_uploader=make_uploader,
+            load_api_key=lambda: SecretStr(KEY),
+            stdout=io.StringIO(),
+            stderr=io.StringIO(),
+        )
+        assert code == 0
+        assert timeouts[-1] == expected
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "nan", "inf", "soon"])
+def test_a_timeout_must_be_a_positive_number_of_seconds(
+    tmp_path: Path, value: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as stop:
+        run(str(tmp_path), "--tenant", "acme", "--timeout", value)
+
+    assert stop.value.code == 2
+    assert "--timeout" in capsys.readouterr().err
+
+
+def test_the_uploaders_client_waits_the_read_timeout() -> None:
+    default = Uploader("http://127.0.0.1:8000", SecretStr(KEY))
+    short = Uploader("http://127.0.0.1:8000", SecretStr(KEY), read_timeout=30.0)
+
+    assert (default._client.timeout.read, default._client.timeout.connect) == (600.0, 10.0)
+    assert short._client.timeout.read == 30.0
+    default.close()
+    short.close()
 
 
 def test_a_failed_conversion_is_not_uploaded(tmp_path: Path) -> None:
@@ -392,9 +459,9 @@ def run_paced(
 ) -> tuple[int, str]:
     out = io.StringIO()
 
-    def make_uploader(url: str, key: SecretStr) -> Uploader:
+    def make_uploader(url: str, key: SecretStr, *, read_timeout: float) -> Uploader:
         client = httpx2.Client(transport=httpx2.MockTransport(handler), base_url=url)
-        return Uploader(url, key, client=client)
+        return Uploader(url, key, read_timeout=read_timeout, client=client)
 
     code = main(
         list(argv),
