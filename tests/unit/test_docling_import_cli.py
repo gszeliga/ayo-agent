@@ -354,6 +354,71 @@ def test_docling_converter_keeps_the_text_inside_pictures() -> None:
     assert exports == [{"traverse_pictures": True}]
 
 
+def test_docling_converter_reports_a_missing_onnxruntime(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(sys.modules, "onnxruntime", None)
+
+    with pytest.raises(ConverterUnavailableError, match="uv sync --group convert"):
+        DoclingConverter()
+
+
+def test_docling_converter_uses_the_threads_and_onnxruntime_for_pdfs_and_images() -> None:
+    pytest.importorskip("docling", reason="docling is optional: uv sync --group convert")
+    from docling.datamodel.base_models import InputFormat
+    from docling.datamodel.pipeline_options import RapidOcrOptions
+
+    converter = DoclingConverter(threads=3)
+
+    assert converter.threads == 3
+    for input_format in (InputFormat.PDF, InputFormat.IMAGE):
+        options = converter._converter.format_to_options[input_format].pipeline_options
+        assert options.accelerator_options.num_threads == 3
+        assert isinstance(options.ocr_options, RapidOcrOptions)
+        assert options.ocr_options.backend == "onnxruntime"
+
+
+@pytest.mark.parametrize(("cores", "expected"), [(20, 16), (5, 1), (4, 1), (None, 1)])
+def test_default_threads_leave_spare_cores(
+    monkeypatch: pytest.MonkeyPatch, cores: int | None, expected: int
+) -> None:
+    monkeypatch.setattr(converter_module.os, "cpu_count", lambda: cores)
+
+    assert converter_module.default_threads() == expected
+
+
+def test_the_threads_reach_the_docling_converter(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    touch(tmp_path / "a.pdf")
+    made: list[int | None] = []
+
+    def fake_docling(*, threads: int | None = None) -> FakeConverter:
+        made.append(threads)
+        return FakeConverter()
+
+    monkeypatch.setattr("ayo_copilot.docling_import.cli.DoclingConverter", fake_docling)
+
+    code = main(
+        [str(tmp_path), "--no-upload", "--reconvert", "--threads", "2"],
+        find_office=no_office,
+        stdout=io.StringIO(),
+    )
+
+    assert code == 0 and made == [2]
+
+
+@pytest.mark.parametrize("value", ["0", "-2", "x", "1.5"])
+def test_threads_must_be_a_positive_whole_number(
+    tmp_path: Path, value: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as stop:
+        run(str(tmp_path), "--threads", value)
+
+    assert stop.value.code == 2
+    assert "--threads" in capsys.readouterr().err
+
+
 def test_write_markdown_is_utf8_with_a_final_newline(tmp_path: Path) -> None:
     target = tmp_path / "sub" / "a.md"
 

@@ -24,6 +24,7 @@ uv run docling-import-files docs/ --tenant acme --api-url https://kb.example.com
 uv run docling-import-files docs/ --tenant acme -v            # also docling's own info logs
 uv run docling-import-files docs/ --tenant acme --delay 10    # at least 10 s between embedded uploads
 uv run docling-import-files docs/ --tenant acme --timeout 900 # wait up to 15 min for each upload's answer
+uv run docling-import-files docs/ --no-upload --threads 8     # leave more cores to other work
 uv run docling-import-files docs/ --tenant acme --office-converter /usr/bin/soffice   # for .ppt/.doc/.xls
 ```
 
@@ -69,8 +70,12 @@ a file the API refuses (`413`, `422`, `502`) is reported; the run goes on. A wro
 a URL without the endpoint or an unreachable API stops the run.
 
 docling takes from seconds to minutes per document on a CPU (layout, tables and OCR for
-every page), so each conversion prints a `converting (n/N)` line when it starts; every line
-is flushed, so progress also shows through `| tee`. `--verbose` (`-v`) adds docling's info
+every page; about 5 s a page with pictures on a 20-core machine). It runs on `--threads N`
+threads (default: the cores minus 4, at least 1; docling's own default is 4) and RapidOCR
+on onnxruntime (part of the `convert` group: after an update, run `uv sync --group convert`
+again), about 3x faster than docling's defaults with the same Markdown. Each conversion
+prints a `converting (n/N)` line when it starts; every line is flushed, so progress also
+shows through `| tee`. `--verbose` (`-v`) adds docling's info
 logs. Its OCR may warn `RapidOCR returned empty result` for pages or pictures without text:
 harmless.
 

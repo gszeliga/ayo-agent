@@ -6,8 +6,8 @@ document to Markdown into a target folder or next to it, then upload each with o
 and the decisions below are the agreement.
 
 ## Next (resume here)
-**K8-K12 are done** (2026-11-30). **Next: K13's brief** (conversion throughput:
-`--threads`, RapidOCR on onnxruntime; below).
+**K8-K13 are done** (2026-11-30). Nothing is planned next: ask the user (candidates: the
+real free-tier import with K10's pacing, `--jobs N`, "Open items").
 
 ### Plan: K9-K11, pacing embeddings for Voyage's free tier (proposed 2026-11-30)
 **Why.** The full `--reconvert` run (2026-11-30, after K8) failed `02 SPC _ Stadistical
@@ -50,18 +50,11 @@ bigger. The alternative, a payment method, needs no code; the user chose to plan
   one `  convert|upload   <path> (<reason>)` line per file in run order, plus `N files not
   attempted (run stopped)` after an abort; else `no failures`. Not in a dry run. 6 new
   tests; 10 assertions read the summary through `summary_line` instead of the last line.
-- [ ] K13 (asked 2026-11-30): conversion throughput: `--threads N` (docling's
-  `AcceleratorOptions.num_threads`; default today 4, proposed: CPU count minus a few) and
-  RapidOCR on `onnxruntime` instead of torch (`onnxruntime` added to the `convert` group;
-  `RapidOcrOptions(backend="onnxruntime")`). Same PP-OCRv6 model: compare the Markdown of
-  a scan and a digital PDF before and after (`--no-upload`). Measured 2026-11-30 on
-  `Poka_Yoke_1711775635.pdf` (10 pages, digital, 31 images), docling's stage timings:
-  4 threads + torch 145 s (OCR 143 s); 16 threads 81 s; 16 threads + onnxruntime 52 s;
-  OCR off 11 s. OCR of picture regions dominates even digital PDFs (K8 keeps that text).
-  Not billed. Later, measured first on a real folder: `--jobs N` (documents converted in
-  parallel processes, models per process, uploads still sequential). Not planned:
-  `--ocr auto|always|never` (skipping OCR on PDFs with a text layer, 13x faster on that
-  file, loses K8's picture text), a lower OCR scale (small text), FAST tables.
+- [x] K13 (2026-11-30): `--threads N` (default: cores minus `SPARE_CORES` = 4, at least
+  1) for docling's `AcceleratorOptions`, and RapidOCR on onnxruntime (`OCR_BACKEND`;
+  `onnxruntime>=1.32.0` in the `convert` group) for PDFs and images. 11 new tests. Parked,
+  to measure on a real folder first: `--jobs N`. Not planned: `--ocr auto|always|never`
+  (13x faster on a digital PDF, loses K8's picture text), a lower OCR scale, FAST tables.
 
 Free-tier `.env` after K10: `EMBEDDING_BATCH_MAX_TOKENS=8000`,
 `EMBEDDING_REQUESTS_PER_MINUTE=3`, `EMBEDDING_TOKENS_PER_MINUTE=9000` (a margin under the
@@ -220,6 +213,14 @@ method later: remove the three lines. Tests are mocked (free); an optional real 
   so the uploader turned it into `UploadAbortedError`: a paced upload past 120 s would
   have stopped the whole run, not failed one file as K10's docs said. K11 makes it
   per-file and corrects that paragraph. Write and pool timeouts still stop the run.
+- 2026-11-30, K13: quality check before switching (16 threads, `--with onnxruntime`):
+  pages 3-8 of the Calidad scan 30 s -> 21 s, `Poka_Yoke_1711775635.pdf` 55 s -> 39 s,
+  Markdown byte-identical to torch's. End to end through the tool after the change
+  (`--no-upload --reconvert`, model loading included): Poka-Yoke in 53 s (145 s with
+  docling's defaults, measured 2026-11-30), the same Markdown as K8's run. `DoclingConverter`
+  imports onnxruntime first, so a missing package gives the install hint, not a docling
+  error mid-run. `main()` builds `DoclingConverter(threads=...)` when no converter factory
+  is passed, so the tests' fakes are unchanged.
 
 ## Open items
 - docling's own Python warnings (`holder.bbox = ...`, RapidOCR) go to stderr; not ours to

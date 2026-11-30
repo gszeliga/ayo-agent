@@ -44,6 +44,7 @@ uv run docling-import-files PATH --tenant T [--out DIR] [-r] [--reconvert] [--dr
                                             [--office-converter PATH]   # .ppt/.doc/.xls: x2t or soffice
                                             [--delay SECONDS]   # between embedded uploads (rate limits)
                                             [--timeout SECONDS] # wait for each upload's answer (600)
+                                            [--threads N]       # docling's threads (cores - 4)
 uv run docling-import-files PATH --no-upload  # convert only
 ```
 

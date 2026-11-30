@@ -1,7 +1,8 @@
 """Turning one document into Markdown: the `Converter` protocol and its docling version.
 
-docling is an optional dependency group (`uv sync --group convert`): it brings torch and
-its layout models, which the API never needs. It is imported only when a run converts.
+docling is an optional dependency group (`uv sync --group convert`): it brings torch,
+onnxruntime and the models, which the API never needs. It is imported only when a run
+converts.
 """
 
 import os
@@ -10,7 +11,17 @@ import tempfile
 from pathlib import Path
 from typing import Protocol
 
-INSTALL_HINT = "docling is not installed: run `uv sync --group convert`"
+INSTALL_HINT = "docling or onnxruntime is not installed: run `uv sync --group convert`"
+# Cores left to the rest of the machine (the API server, the desktop) by default.
+SPARE_CORES = 4
+# RapidOCR's runtime. Same PP-OCRv6 model as torch (docling's pick when onnxruntime is
+# missing), the same Markdown on the samples, ~1.4x faster on CPU (2026-11-30).
+OCR_BACKEND = "onnxruntime"
+
+
+def default_threads() -> int:
+    """docling's threads unless `--threads`: every core but `SPARE_CORES`, at least one."""
+    return max(1, (os.cpu_count() or 1) - SPARE_CORES)
 
 
 class Converter(Protocol):
@@ -20,7 +31,7 @@ class Converter(Protocol):
 
 
 class ConverterUnavailableError(Exception):
-    """docling is missing; the message says how to install it."""
+    """docling or onnxruntime is missing; the message says how to install it."""
 
 
 class DoclingConverter:
@@ -32,15 +43,36 @@ class DoclingConverter:
     scanned slide deck came out as placeholders only. `traverse_pictures=True` keeps that
     text, after the picture's placeholder.
 
+    Speed: `threads` for docling's models (its own default is 4) and RapidOCR on
+    `OCR_BACKEND`, for PDFs and image files; OCR takes most of a conversion's time.
+
     One `DocumentConverter` for the whole run, so its models load once.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, threads: int | None = None) -> None:
         try:
-            from docling.document_converter import DocumentConverter
+            import onnxruntime  # noqa: F401  (RapidOCR's runtime; fail early, with the hint)
+            from docling.datamodel.accelerator_options import AcceleratorOptions
+            from docling.datamodel.base_models import InputFormat
+            from docling.datamodel.pipeline_options import PdfPipelineOptions, RapidOcrOptions
+            from docling.document_converter import (
+                DocumentConverter,
+                ImageFormatOption,
+                PdfFormatOption,
+            )
         except ImportError as error:
             raise ConverterUnavailableError(INSTALL_HINT) from error
-        self._converter = DocumentConverter()
+        self.threads = threads or default_threads()
+        options = PdfPipelineOptions(
+            accelerator_options=AcceleratorOptions(num_threads=self.threads),
+            ocr_options=RapidOcrOptions(backend=OCR_BACKEND),
+        )
+        self._converter = DocumentConverter(
+            format_options={
+                InputFormat.PDF: PdfFormatOption(pipeline_options=options),
+                InputFormat.IMAGE: ImageFormatOption(pipeline_options=options),
+            }
+        )
 
     def to_markdown(self, source: Path) -> str:
         document = self._converter.convert(source).document

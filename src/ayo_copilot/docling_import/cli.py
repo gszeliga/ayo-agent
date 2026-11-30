@@ -1,5 +1,5 @@
 """`docling-import-files PATH --tenant T [--out DIR] [-r] [--reconvert] [--delay S] [--timeout S]
-[-v] ...`.
+[--threads N] [-v] ...`.
 
 Converts a document, or the documents in a folder, to Markdown with docling (old Office
 files, `.ppt` `.doc` `.xls`, through an office converter first: office.py), then uploads
@@ -42,9 +42,11 @@ from pydantic import SecretStr
 
 from ayo_copilot.config import ImportSettings
 from ayo_copilot.docling_import.converter import (
+    SPARE_CORES,
     Converter,
     ConverterUnavailableError,
     DoclingConverter,
+    default_threads,
     write_markdown,
 )
 from ayo_copilot.docling_import.office import (
@@ -94,7 +96,7 @@ def entrypoint() -> None:
 def main(
     argv: Sequence[str] | None = None,
     *,
-    make_converter: Callable[[], Converter] = DoclingConverter,
+    make_converter: Callable[[], Converter] | None = None,
     make_uploader: Callable[..., Uploader] = Uploader,
     load_api_key: Callable[[], SecretStr | None] = lambda: ImportSettings().admin_api_key,
     find_office: Callable[[Path | None], OfficeConverter | None] = find_office_converter,
@@ -163,7 +165,7 @@ def main(
     converter: Converter | None = None
     if any(item.action is Action.CONVERT for item in items):
         try:
-            converter = make_converter()
+            converter = (make_converter or partial(DoclingConverter, threads=args.threads))()
             if upgrades:
                 assert office is not None
                 converter = UpgradingConverter(converter, office)
@@ -362,6 +364,16 @@ def _timeout(value: str) -> float:
     return seconds
 
 
+def _threads(value: str) -> int:
+    try:
+        threads = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number of threads: {value!r}") from None
+    if threads < 1:
+        raise argparse.ArgumentTypeError(f"must be 1 or more: {value!r}")
+    return threads
+
+
 def _api_url(value: str) -> str:
     try:
         api_origin(value)
@@ -417,6 +429,13 @@ def _parser() -> argparse.ArgumentParser:
         metavar="SECONDS",
         help="seconds to wait for the API's answer to one upload (default: %(default)g); a file"
         " without an answer in time fails alone",
+    )
+    parser.add_argument(
+        "--threads",
+        type=_threads,
+        default=default_threads(),
+        metavar="N",
+        help=f"threads for docling's models (default: %(default)s, the cores minus {SPARE_CORES})",
     )
     parser.add_argument("--no-upload", action="store_true", help="convert only")
     parser.add_argument(

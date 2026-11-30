@@ -22,11 +22,11 @@ working rules, update this file in that step's commit.
 - Done (2026-11-27): header navigation (N1-N3, option D: one row of tabs, a status pill, a
   connection menu with theme, language and Disconnect). No spec file; decisions, log, final
   report and "Open items" in `plans/nav-progress.md`. Front end only.
-- **Active (2026-11-30): K13** (`--threads`, RapidOCR on onnxruntime: ~3x faster docling
-  conversion). Plan in "Next" in `plans/kb-import-progress.md`; next: K13's brief. Done
-  (2026-11-30): K8 (the text inside pictures kept in docling's Markdown), K9-K11 (embedding
-  requests capped by tokens, a per-minute rate limiter for Voyage's free tier, an upload
-  `--timeout`) and K12 (a failure report at the end of a `docling-import-files` run).
+- Done (2026-11-30): docling import follow-ups K8 (the text inside pictures kept in the
+  Markdown), K9-K11 (embedding requests capped by tokens, a per-minute rate limiter for
+  Voyage's free tier, an upload `--timeout`), K12 (a failure report at the end of a run) and
+  K13 (`--threads`, RapidOCR on onnxruntime: ~3x faster conversion). Nothing is active:
+  ask the user (candidates in "Next" in `plans/kb-import-progress.md`).
 - Done (2026-11-27): docling import follow-ups K3 (progress lines, `-v`, skipped files
   listed), K4 (old Office formats through OnlyOffice `x2t` or LibreOffice) and K6 (Voyage
   429s: `Retry-After`, capped backoff, a retry budget; decision 11) and K7 (`--delay`
@@ -124,8 +124,8 @@ uv run ayo-copilot                        # run the API on 127.0.0.1:8000
 uv run python scripts/export_openapi.py   # regenerate docs/openapi.json (--check: verify only)
 uv run ayo-llm-check models --model ID     # OpenRouter listing: tools, context, prices, ZDR (free)
 uv run ayo-transcript SESSION_ID          # a session's transcript -> eval/conversations/ (reads only)
-uv sync --group convert                   # docling, optional (torch): plain `uv sync` removes it
-uv run docling-import-files PATH --tenant T [--out DIR] [-r] [--dry-run] [--no-upload] [-v] [--office-converter PATH] [--delay S] [--timeout S]   # docling -> Markdown -> upload (BILLED embeddings; ask first)
+uv sync --group convert                   # docling + onnxruntime, optional (torch): plain `uv sync` removes it
+uv run docling-import-files PATH --tenant T [--out DIR] [-r] [--dry-run] [--no-upload] [-v] [--office-converter PATH] [--delay S] [--timeout S] [--threads N]   # docling -> Markdown -> upload (BILLED embeddings; ask first)
 uv run python scripts/seed_demo_cases.py  # demo cases (no model call); --host for the dev branch, --reset [--yes], --embedder voyage (BILLED; ask first)
 uv run ayo-llm-check run --models A,B --runs 3   # tool-calling check: REAL, billed calls (cap: --max-calls)
 # UI (in ui/, pnpm; details in ui/README.md)
