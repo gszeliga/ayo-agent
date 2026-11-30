@@ -6,8 +6,66 @@ document to Markdown into a target folder or next to it, then upload each with o
 and the decisions below are the agreement.
 
 ## Next (resume here)
-**K8 is done** (2026-11-30): picture text kept in the Markdown. Nothing is planned next:
-ask the user.
+**K8 is done** (2026-11-30): picture text kept in the Markdown. **Planned, not started:
+K9-K11, embedding batches that fit Voyage's free tier, then K12, a failure report at the
+end of a run** (below). Start with K9's brief.
+
+### Plan: K9-K11, pacing embeddings for Voyage's free tier (proposed 2026-11-30)
+**Why.** The full `--reconvert` run (2026-11-30, after K8) failed `02 SPC _ Stadistical
+Process Control.md` with `502 embedding_failed`; the server log showed 7 attempts, all
+`429`, no `Retry-After`, starting with the first request after a restart. The account is
+on Voyage's free tier (no payment method: about 3 requests and 10K tokens per minute, to
+be confirmed in the dashboard). `VoyageEmbedder.embed_documents` batches by chunk count
+only (`EMBEDDING_BATCH_SIZE=128`) and sends batches back to back: that file is 74 chunks,
+~8-10K tokens (chars/4 to chars/3, measured locally), in one request, which uses up or
+exceeds a whole minute's budget, so no retry can succeed. K8's picture text made documents
+bigger. The alternative, a payment method, needs no code; the user chose to plan this.
+
+**Design.**
+1. Batches also capped by estimated tokens (chars / 3, cautious: Spanish Markdown is
+   nearer chars / 4). Chunks are ~800 chars (~270 tokens), so one chunk always fits a batch.
+2. A process-wide rate limiter (one per embedder, locked: uploads run in worker threads):
+   a one-minute sliding window of requests and tokens; it waits before a document batch
+   that would exceed either. After each answer it records Voyage's `usage` token count
+   instead of the estimate.
+3. Queries (search, copilot turns) and the health probe count in the window but never
+   wait; they keep their retries within the 10 s query budget.
+4. Off by default: unset limits change nothing. Free-tier values go in `.env`.
+5. `docling-import-files` gets `--timeout SECONDS` for uploads: a paced 10K-token document
+   takes 1-2 min, a 30K one 3+ min, past today's 120 s read timeout.
+
+**Steps** (one commit each, a brief before each):
+- [ ] K9: `EMBEDDING_BATCH_MAX_TOKENS` (unset = no cap): a batch closes at the chunk count
+  or the token estimate. `ingestion/embedding.py`, `config.py`, `docs/configuration.md`.
+  Tests: boundaries by count, by tokens, a chunk bigger than the cap (`MockTransport`).
+- [ ] K10: `EMBEDDING_REQUESTS_PER_MINUTE`, `EMBEDDING_TOKENS_PER_MINUTE` (unset = no
+  pacing): the limiter (in `embedding.py` or a new `ingestion/rate_limit.py`), wired in
+  `app.py`; one log line per wait (tokens, delay; metadata only). Tests: injected clock and
+  sleep as in K6, waits at each limit, queries never wait, two threads.
+- [ ] K11: `--timeout SECONDS` (float > 0) for uploads in `docling_import/upload.py` and
+  `cli.py`, default raised from 120 to 600 s. Tests: parsing and pass-through.
+- [ ] K12 (asked 2026-11-30, independent of K9-K11): a failure report at the end of a
+  `docling-import-files` run. Today a failure is one line mid-run (`failed ...`,
+  `upload failed ...`), lost among docling's output in a long run, and the summary only
+  counts. After the summary, print `FAILED      N files:` and one line per file with the
+  stage and the reason (`convert` / `upload`, the same safe reason as the per-file line),
+  plus `N not attempted (run stopped)` after an abort; else `no failures`. On stdout,
+  last; per-file lines and exit codes unchanged; no `--failed-list FILE` (a rerun already
+  redoes only what failed). `cli.py`, CLI tests (failed conversion, failed upload,
+  stopped run, none), `docs/knowledge-base.md` example output. Not billed.
+
+Free-tier `.env` after K10: `EMBEDDING_BATCH_MAX_TOKENS=8000`,
+`EMBEDDING_REQUESTS_PER_MINUTE=3`, `EMBEDDING_TOKENS_PER_MINUTE=9000` (a margin under the
+limits; check them in the dashboard). Expect about one minute per 9K tokens. A payment
+method later: remove the three lines. Tests are mocked (free); an optional real check
+(the SPC file to the local API, ~10K tokens of the free allowance) needs the user's OK.
+
+**Agreed (2026-11-30, the user took the recommendations):**
+1. Off by default; the free-tier values go in `.env` (defaults tuned to the free tier
+   would silently slow a paid account).
+2. Queries and the health probe never wait (a chat query during an import may hit a 429
+   and fail after 10 s instead of freezing up to a minute).
+3. The upload timeout default goes from 120 to 600 s, as well as the new `--timeout`.
 
 ## Decisions (agreed 2026-11-26)
 1. **A CLI entry point** `docling-import-files` (the user's name), in
