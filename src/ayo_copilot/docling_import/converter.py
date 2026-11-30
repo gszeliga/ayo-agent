@@ -24,7 +24,13 @@ class ConverterUnavailableError(Exception):
 
 
 class DoclingConverter:
-    """docling with its defaults: images as `<!-- image -->` placeholders, no picture export.
+    """docling with its defaults (images as `<!-- image -->` placeholders, no picture export),
+    except that the text found inside pictures is kept.
+
+    docling labels a scanned slide, a diagram or a screenshot as a picture; its OCR reads
+    the text in it, but `export_to_markdown()` leaves picture text out by default, so a
+    scanned slide deck came out as placeholders only. `traverse_pictures=True` keeps that
+    text, after the picture's placeholder.
 
     One `DocumentConverter` for the whole run, so its models load once.
     """
@@ -37,7 +43,8 @@ class DoclingConverter:
         self._converter = DocumentConverter()
 
     def to_markdown(self, source: Path) -> str:
-        return self._converter.convert(source).document.export_to_markdown()
+        document = self._converter.convert(source).document
+        return document.export_to_markdown(traverse_pictures=True)
 
 
 def write_markdown(path: Path, text: str) -> None:

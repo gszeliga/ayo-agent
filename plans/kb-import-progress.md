@@ -6,8 +6,8 @@ document to Markdown into a target folder or next to it, then upload each with o
 and the decisions below are the agreement.
 
 ## Next (resume here)
-**The follow-ups are done** (K3-K7, 2026-11-27): see "Open items". Nothing is planned
-next: ask the user.
+**K8 is done** (2026-11-30): picture text kept in the Markdown. Nothing is planned next:
+ask the user.
 
 ## Decisions (agreed 2026-11-26)
 1. **A CLI entry point** `docling-import-files` (the user's name), in
@@ -67,6 +67,17 @@ next: ask the user.
     effect, with `--dry-run` and `--no-upload`. No adaptive slow-down after a 429 (the
     server retries: K6). `main()` takes `sleep` and `clock` for tests.
 
+## Decisions (agreed 2026-11-30)
+13. **Text inside pictures (K8):** `DoclingConverter.to_markdown` exports with
+    `traverse_pictures=True`. docling labels a scanned slide, a diagram or a screenshot as
+    a picture; its OCR reads the text in it, but the default export drops picture text, so
+    a scanned slide deck (`Calidad Autónoma ESP2012.pdf`) came out as `<!-- image -->`
+    placeholders only. The text now follows each placeholder; noise from logos and
+    diagrams is accepted. No flag to turn it off. The OCR engine is unchanged: the first
+    K8 brief (RapidOCR with `lang=["es"]`) was dropped, because docling's default `ch`
+    already loads the same multilingual PP-OCRv6 recognizer as `es` (identical output on 6
+    scanned pages; accents read correctly).
+
 ## Steps
 - [x] K1 (2026-11-26): convert: plan, converter, CLI (`--out`, `--recursive`, `--reconvert`,
   `--dry-run`), docs. 25 unit tests.
@@ -84,6 +95,8 @@ next: ask the user.
   60 s budget, 10 s for queries, a warning per retry. 9 new embedder tests.
 - [x] K7 (2026-11-27): `--delay SECONDS` between embedded uploads. 12 new test cases
   (99 for the tool).
+- [x] K8 (2026-11-30): text inside pictures kept in the Markdown (`traverse_pictures`).
+  1 new test (100 for the tool).
 
 ## Log
 - 2026-11-26, K1: `docling>=2.153.0` in the `convert` group (locked, not installed here:
@@ -112,6 +125,17 @@ next: ask the user.
   defaults apply after a restart. Not tried against Voyage.
 - 2026-11-27, K7: the wait is measured from the end of the previous embedded upload, not
   its start: the server's own retries (K6) already stretch a rate-limited upload.
+- 2026-11-30, K8: the question was OCR for Spanish. This install's automatic OCR choice is
+  RapidOCR on torch (no onnxruntime, no EasyOCR); with docling 2.153 and rapidocr 3.10 its
+  default `ch` resolves to the PP-OCRv6 multilingual recognizer, like `es`, so a Spanish
+  setting changed nothing (checked with docling's resolver and on pages 3-8 of the scan:
+  same 262 words, same 29 accented letters). The real loss was picture text.
+  Real check (`--no-upload`, 6.3 min for both files either way): `Calidad Autónoma
+  ESP2012.pdf` (29-page scanned slide handout) went from 0 words (46 placeholders only) to
+  1528 words with 134 accented letters; `Poka_Yoke_1711775635.pdf` (10 pages, digital)
+  from 318 to 363 words, nothing removed or duplicated, the additions being diagram
+  fragments (`0`, `in`, `m`). Noise seen in the scan: logo text (`Actio`, `DDN`) and
+  misread drawings (`wll`).
 
 ## Open items
 - docling's own Python warnings (`holder.bbox = ...`, RapidOCR) go to stderr; not ours to

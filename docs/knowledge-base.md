@@ -67,6 +67,14 @@ is flushed, so progress also shows through `| tee`. `--verbose` (`-v`) adds docl
 logs. Its OCR may warn `RapidOCR returned empty result` for pages or pictures without text:
 harmless.
 
+OCR runs on scanned pages, image files and pictures inside PDFs, with RapidOCR's
+multilingual PP-OCRv6 model (docling's default; it reads Spanish accents). docling labels a
+scanned slide, a diagram or a screenshot as a picture; the text found in it is kept in the
+Markdown after the picture's `<!-- image -->` placeholder (docling's own default drops it,
+so a scanned slide deck came out as placeholders only). Expect some noise from logos and
+diagrams (a brand name, a page number). Markdown converted before 2026-11-30 lacks that
+text: rerun with `--reconvert` (its upload then embeds the document again: billed).
+
 ```text
 skipped     docs/archive.zip (unsupported: .zip)
 uploading to http://127.0.0.1:8000, tenant acme

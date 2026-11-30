@@ -324,6 +324,28 @@ def test_docling_converter_reports_a_missing_install(monkeypatch: pytest.MonkeyP
         DoclingConverter()
 
 
+def test_docling_converter_keeps_the_text_inside_pictures() -> None:
+    exports: list[dict[str, object]] = []
+
+    class Document:
+        def export_to_markdown(self, **kwargs: object) -> str:
+            exports.append(kwargs)
+            return "<!-- image -->\n\nPROVEEDOR"
+
+    class Result:
+        document = Document()
+
+    class DocumentConverter:
+        def convert(self, source: Path) -> Result:
+            return Result()
+
+    converter = DoclingConverter.__new__(DoclingConverter)
+    converter._converter = DocumentConverter()
+
+    assert converter.to_markdown(Path("deck.pdf")) == "<!-- image -->\n\nPROVEEDOR"
+    assert exports == [{"traverse_pictures": True}]
+
+
 def test_write_markdown_is_utf8_with_a_final_newline(tmp_path: Path) -> None:
     target = tmp_path / "sub" / "a.md"
 
