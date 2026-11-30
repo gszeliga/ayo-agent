@@ -10,6 +10,7 @@ from typing import Protocol, runtime_checkable
 import httpx2
 
 from ayo_copilot.config import Settings
+from ayo_copilot.ingestion.rate_limit import Booking, RateLimiter
 from ayo_copilot.retry_after import parse_retry_after
 
 # Voyage answers these with "retry after a brief wait"; other 4xx need a fixed request.
@@ -105,7 +106,9 @@ class FakeEmbedder:
 
 
 class VoyageEmbedder:
-    """Thin client for Voyage's `POST /embeddings`, with batching and retries."""
+    """Thin client for Voyage's `POST /embeddings`, with batching, retries and an optional
+    rate limiter (`limiter`: document batches wait for a slot; queries, the probe and
+    retries are counted but never wait)."""
 
     def __init__(
         self,
@@ -116,6 +119,7 @@ class VoyageEmbedder:
         batch_size: int,
         max_retries: int,
         batch_max_tokens: int | None = None,
+        limiter: RateLimiter | None = None,
         timeout_seconds: float = 30.0,
         retry_budget_seconds: float = 60.0,
         base_url: str = "https://api.voyageai.com/v1",
@@ -130,6 +134,7 @@ class VoyageEmbedder:
         self.dimensions = dimensions
         self.batch_size = batch_size
         self.batch_max_tokens = batch_max_tokens
+        self.limiter = limiter
         self.max_retries = max_retries
         self.timeout_seconds = timeout_seconds
         self.retry_budget_seconds = retry_budget_seconds
@@ -159,6 +164,7 @@ class VoyageEmbedder:
         payload = self._payload([text], input_type="query")
         response = self._post_with_retries(
             payload,
+            tokens=estimate_tokens(text),
             max_retries=self.max_retries,
             budget_seconds=min(self.retry_budget_seconds, QUERY_RETRY_BUDGET_SECONDS),
         )
@@ -170,15 +176,21 @@ class VoyageEmbedder:
         own timeout and no retries. Raises EmbeddingError, as `embed_documents` does."""
         payload = self._payload([PROBE_TEXT])
         response = self._post_with_retries(
-            payload, max_retries=0, budget_seconds=0.0, timeout=timeout_seconds
+            payload,
+            tokens=estimate_tokens(PROBE_TEXT),
+            max_retries=0,
+            budget_seconds=0.0,
+            timeout=timeout_seconds,
         )
         self._parse(response, expected=1)
 
     def _embed_batch(self, texts: Sequence[str]) -> list[list[float]]:
         response = self._post_with_retries(
             self._payload(texts),
+            tokens=sum(map(estimate_tokens, texts)),
             max_retries=self.max_retries,
             budget_seconds=self.retry_budget_seconds,
+            paced=True,
         )
         return self._parse(response, expected=len(texts))
 
@@ -197,17 +209,26 @@ class VoyageEmbedder:
         self,
         payload: dict[str, object],
         *,
+        tokens: int,
         max_retries: int,
         budget_seconds: float,
         timeout: float | None = None,
+        paced: bool = False,
     ) -> httpx2.Response:
         """Retries 429, 5xx and transport errors: after `Retry-After` when the answer has
         one, else with backoff; never past `max_retries` or a wait ending past the budget.
-        `timeout` None means the client's (in httpx2, None itself would mean none)."""
+        `timeout` None means the client's (in httpx2, None itself would mean none).
+
+        With a limiter, every attempt counts `tokens` (an estimate, replaced by Voyage's
+        `usage` on success); a `paced` request's first attempt waits for its slot, and the
+        budget starts after that wait."""
         request_timeout = httpx2.USE_CLIENT_DEFAULT if timeout is None else timeout
         started = self._clock()
         for attempt in range(max_retries + 1):
             retry_after: float | None = None
+            booking = self._book(tokens, wait=paced and attempt == 0)
+            if attempt == 0:
+                started = self._clock()
             try:
                 response = self._client.post(
                     "/embeddings", json=payload, headers=self._headers, timeout=request_timeout
@@ -217,6 +238,7 @@ class VoyageEmbedder:
                 failure, retryable = f"unreachable ({type(exc).__name__})", True
             else:
                 if response.status_code == 200:
+                    self._settle(booking, response)
                     return response
                 # The response body is dropped: a 4xx `detail` can echo the input.
                 failure = f"returned HTTP {response.status_code}"
@@ -243,6 +265,22 @@ class VoyageEmbedder:
             )
             self._sleep(delay)
         raise AssertionError("unreachable")
+
+    def _book(self, tokens: int, *, wait: bool) -> Booking | None:
+        if self.limiter is None:
+            return None
+        return self.limiter.acquire(tokens) if wait else self.limiter.record(tokens)
+
+    def _settle(self, booking: Booking | None, response: httpx2.Response) -> None:
+        """Count Voyage's `usage.total_tokens` instead of the estimate, when it sent one."""
+        if booking is None or self.limiter is None:
+            return
+        try:
+            used = response.json()["usage"]["total_tokens"]
+        except (ValueError, KeyError, TypeError):
+            return
+        if isinstance(used, int) and not isinstance(used, bool) and used >= 0:
+            self.limiter.settle(booking, used)
 
     @staticmethod
     def _retry_delay(attempt: int, retry_after: float | None) -> float:
@@ -275,6 +313,14 @@ def build_embedder(settings: Settings) -> Embedder:
         dimensions=settings.embedding_dimensions,
         batch_size=settings.embedding_batch_size,
         batch_max_tokens=settings.embedding_batch_max_tokens,
+        limiter=(
+            RateLimiter(
+                requests_per_minute=settings.embedding_requests_per_minute,
+                tokens_per_minute=settings.embedding_tokens_per_minute,
+            )
+            if settings.embedding_requests_per_minute or settings.embedding_tokens_per_minute
+            else None
+        ),
         max_retries=settings.embedding_max_retries,
         timeout_seconds=settings.embedding_timeout_seconds,
         retry_budget_seconds=settings.embedding_retry_budget_seconds,

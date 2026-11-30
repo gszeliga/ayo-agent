@@ -6,8 +6,8 @@ document to Markdown into a target folder or next to it, then upload each with o
 and the decisions below are the agreement.
 
 ## Next (resume here)
-**K8 and K9 are done** (2026-11-30). **Next: K10's brief** (the rate limiter). Planned
-(below): K10-K11, embedding requests that fit Voyage's free tier, then K12, a failure
+**K8-K10 are done** (2026-11-30). **Next: K11's brief** (the upload `--timeout`). Planned
+(below): K11, then K12, a failure
 report at the end of a run, then K13, conversion throughput.
 
 ### Plan: K9-K11, pacing embeddings for Voyage's free tier (proposed 2026-11-30)
@@ -38,10 +38,12 @@ bigger. The alternative, a payment method, needs no code; the user chose to plan
 - [x] K9 (2026-11-30): `EMBEDDING_BATCH_MAX_TOKENS` (unset = no cap): a batch closes at
   the chunk count or the token estimate (`plan_batches`, `estimate_tokens`: chars / 3).
   10 new tests (embedding, settings), startup log line updated.
-- [ ] K10: `EMBEDDING_REQUESTS_PER_MINUTE`, `EMBEDDING_TOKENS_PER_MINUTE` (unset = no
-  pacing): the limiter (in `embedding.py` or a new `ingestion/rate_limit.py`), wired in
-  `app.py`; one log line per wait (tokens, delay; metadata only). Tests: injected clock and
-  sleep as in K6, waits at each limit, queries never wait, two threads.
+- [x] K10 (2026-11-30): `EMBEDDING_REQUESTS_PER_MINUTE`, `EMBEDDING_TOKENS_PER_MINUTE`
+  (unset = no pacing): `ingestion/rate_limit.py` (`RateLimiter`: slots booked in order
+  under a lock, sleep outside it), wired in `VoyageEmbedder` and `build_embedder`; the
+  settings refuse a batch cap above the tokens per minute. 23 new tests (limiter,
+  embedder, settings), startup log line updated; "Voyage's free tier" in
+  `docs/knowledge-base.md`.
 - [ ] K11: `--timeout SECONDS` (float > 0) for uploads in `docling_import/upload.py` and
   `cli.py`, default raised from 120 to 600 s. Tests: parsing and pass-through.
 - [ ] K12 (asked 2026-11-30, independent of K9-K11): a failure report at the end of a
@@ -212,6 +214,13 @@ method later: remove the three lines. Tests are mocked (free); an optional real 
   still go back to back (K10). Batches do not enter the embed signature (provider, model,
   dimensions): no document needs re-embedding. Not exposed in `/admin/settings` (an API
   change): see "Open items".
+- 2026-11-30, K10: the slot wait happens before the first attempt and the retry budget
+  starts after it; retries and queries `record` (count, no wait); a successful answer's
+  `usage.total_tokens` replaces the estimate (`_settle`; a missing or odd value keeps the
+  estimate). The limiter uses the real clock in the server; tests inject both. Not tried
+  against Voyage: the optional real check (the SPC file to the local API with the
+  free-tier values, ~10K tokens of the free allowance) waits for the user's OK. Until
+  K11, a paced upload can outlast the tool's 120 s read timeout.
 
 ## Open items
 - docling's own Python warnings (`holder.bbox = ...`, RapidOCR) go to stderr; not ours to
@@ -226,5 +235,8 @@ method later: remove the three lines. Tests are mocked (free); an optional real 
   several batches that are all rate limited can make the server take longer than the
   uploader's 120 s read timeout; the file then fails and a rerun picks it up. If 429s
   persist (e.g. Voyage's low limits without a payment method), use `--delay` (K7).
-- K9: `EMBEDDING_BATCH_MAX_TOKENS` is not in `GET /admin/settings` (which shows
-  `batch_size`); add it with K10's limits if the UI should show them.
+- K9-K10: `EMBEDDING_BATCH_MAX_TOKENS` and the per-minute limits are not in
+  `GET /admin/settings` (which shows `batch_size`): an API change, if the UI should show
+  them.
+- K10: the limits are per server process (one today); several processes would each
+  allow the full rate.

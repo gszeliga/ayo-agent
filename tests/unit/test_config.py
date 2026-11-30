@@ -89,6 +89,28 @@ def test_batch_max_tokens_is_unset_by_default_and_positive() -> None:
             make_settings(embedding_batch_max_tokens=value)
 
 
+def test_rate_limits_are_unset_by_default_and_positive() -> None:
+    settings = make_settings()
+    assert settings.embedding_requests_per_minute is None
+    assert settings.embedding_tokens_per_minute is None
+    for name in ("embedding_requests_per_minute", "embedding_tokens_per_minute"):
+        assert getattr(make_settings(**{name: 3}), name) == 3
+        with pytest.raises(ValidationError):
+            make_settings(**{name: 0})
+
+
+def test_batch_token_cap_must_fit_the_tokens_per_minute() -> None:
+    assert (
+        make_settings(
+            embedding_batch_max_tokens=8000, embedding_tokens_per_minute=8000
+        ).embedding_batch_max_tokens
+        == 8000
+    )
+    assert make_settings(embedding_batch_max_tokens=20_000).embedding_batch_max_tokens == 20_000
+    with pytest.raises(ValidationError, match="EMBEDDING_TOKENS_PER_MINUTE"):
+        make_settings(embedding_batch_max_tokens=9001, embedding_tokens_per_minute=9000)
+
+
 def test_voyage_provider_requires_api_key() -> None:
     with pytest.raises(ValidationError, match="VOYAGE_API_KEY"):
         make_settings(embedding_provider="voyage", voyage_api_key=None)

@@ -22,11 +22,11 @@ working rules, update this file in that step's commit.
 - Done (2026-11-27): header navigation (N1-N3, option D: one row of tabs, a status pill, a
   connection menu with theme, language and Disconnect). No spec file; decisions, log, final
   report and "Open items" in `plans/nav-progress.md`. Front end only.
-- **Active (2026-11-30): K10-K11** (a rate limiter and an upload `--timeout`, for Voyage's
-  free tier; K9, embedding batches capped by tokens, is done), then K12 (a failure
+- **Active (2026-11-30): K11** (an upload `--timeout` for paced uploads; K9-K10, embedding
+  requests capped by tokens and a per-minute rate limiter for Voyage's free tier, are done), then K12 (a failure
   report at the end of a `docling-import-files` run) and K13 (`--threads`, RapidOCR on
   onnxruntime: ~3x faster conversion). Plan and agreed choices
-  under "Next" in `plans/kb-import-progress.md`; next: K10's brief. Done (2026-11-30):
+  under "Next" in `plans/kb-import-progress.md`; next: K11's brief. Done (2026-11-30):
   K8, the text inside pictures kept in docling's Markdown (`traverse_pictures`).
 - Done (2026-11-27): docling import follow-ups K3 (progress lines, `-v`, skipped files
   listed), K4 (old Office formats through OnlyOffice `x2t` or LibreOffice) and K6 (Voyage
@@ -174,7 +174,9 @@ src/ayo_copilot/
   ingestion/chunking.py    normalize_markdown, chunk_markdown (header + recursive splitters, small-chunk policy)
   ingestion/signatures.py  content/chunk/embed signatures, make_doc_id, CHUNKER_VERSION
   ingestion/embedding.py   Embedder protocol (embed_documents, embed_query), VoyageEmbedder (httpx2;
-                           retries: Retry-After, capped backoff, budget), FakeEmbedder
+                           retries: Retry-After, capped backoff, budget; token-capped batches),
+                           FakeEmbedder
+  ingestion/rate_limit.py  RateLimiter: per-minute requests/tokens, slots booked in order (free tier)
   ingestion/storage.py     tenant and source_key validation (name is historical)
   ingestion/service.py     the pipeline: ingest_document, reprocess_document and their stages
   llm/types.py         ToolSpec, ToolCall, Message, Usage, LLMResponse (self-validating; content not in repr)

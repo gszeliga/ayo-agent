@@ -17,6 +17,7 @@ from ayo_copilot.ingestion.embedding import (
     estimate_tokens,
     plan_batches,
 )
+from ayo_copilot.ingestion.rate_limit import RateLimiter
 from tests.unit.test_config import make_settings
 
 API_KEY = "sk-secret-voyage-key"
@@ -42,6 +43,7 @@ def make_voyage(
     *,
     batch_size: int = 128,
     batch_max_tokens: int | None = None,
+    limiter: RateLimiter | None = None,
     max_retries: int = 3,
     dimensions: int = 4,
     sleeps: list[float] | None = None,
@@ -57,6 +59,7 @@ def make_voyage(
         dimensions=dimensions,
         batch_size=batch_size,
         batch_max_tokens=batch_max_tokens,
+        limiter=limiter,
         max_retries=max_retries,
         client=client,
         retry_budget_seconds=retry_budget_seconds,
@@ -251,6 +254,126 @@ def test_splits_inputs_into_batches_by_estimated_tokens() -> None:
     assert [t for b in sent for t in b] == texts
     # Indexes restart in each batch; the result is still in input order.
     assert vectors == [[0.0] * 4, [1.0] * 4, [0.0] * 4, [1.0] * 4, [0.0] * 4]
+
+
+# --- Rate limiter (K10) ----------------------------------------------------------
+
+
+def make_limiter(
+    clock: FakeClock, *, requests: int | None = None, tokens: int | None = None
+) -> RateLimiter:
+    return RateLimiter(
+        requests_per_minute=requests,
+        tokens_per_minute=tokens,
+        clock=clock.monotonic,
+        sleep=clock.sleep,
+    )
+
+
+def with_usage(total_tokens: object) -> Handler:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        response = vectors_response(request)
+        body = response.json()
+        body["usage"] = {"total_tokens": total_tokens}
+        return httpx2.Response(200, json=body)
+
+    return handler
+
+
+def test_document_batches_wait_for_their_slot() -> None:
+    clock = FakeClock()
+    limiter = make_limiter(clock, tokens=250)
+    texts = ["x" * 300] * 3  # 100 estimated tokens each
+    voyage = make_voyage(vectors_response, batch_max_tokens=200, limiter=limiter, clock=clock)
+
+    vectors = voyage.embed_documents(texts)
+
+    # Two requests: 200 tokens, then 100 (200 + 100 > 250): it waits a whole window.
+    assert len(vectors) == 3
+    assert clock.sleeps == [60.0]
+
+
+def test_the_wait_for_a_slot_does_not_use_up_the_retry_budget() -> None:
+    clock = FakeClock()
+    limiter = make_limiter(clock, requests=1)
+    limiter.acquire(1)  # the window is full for 60 s
+    voyage = make_voyage(
+        scripted(rate_limited("5")), limiter=limiter, clock=clock, retry_budget_seconds=10.0
+    )
+
+    vectors = voyage.embed_documents(["a"])
+
+    # 60 s for the slot, then the retry 5 s later: within the 10 s budget from the first try.
+    assert len(vectors) == 1
+    assert clock.sleeps == [60.0, 5.0]
+
+
+def test_retries_are_counted_but_do_not_wait_for_a_slot() -> None:
+    clock = FakeClock()
+    limiter = make_limiter(clock, requests=2)
+    voyage = make_voyage(scripted(rate_limited("1")), limiter=limiter, clock=clock)
+
+    voyage.embed_documents(["a"])
+
+    # The first try and its retry both count: a new batch now waits for the first to leave.
+    assert clock.sleeps == [1.0]
+    voyage.embed_documents(["b"])
+    assert clock.sleeps == [1.0, 59.0]
+
+
+def test_queries_and_the_probe_never_wait_but_count() -> None:
+    clock = FakeClock()
+    limiter = make_limiter(clock, requests=1)
+    voyage = make_voyage(vectors_response, limiter=limiter, clock=clock)
+    voyage.embed_documents(["a"])
+
+    voyage.embed_query("¿presión de sellado?")
+    voyage.probe(timeout_seconds=5.0)
+
+    assert clock.sleeps == []
+    voyage.embed_documents(["b"])
+    assert clock.sleeps == [60.0]
+
+
+def test_voyages_token_count_replaces_the_estimate() -> None:
+    clock = FakeClock()
+    limiter = make_limiter(clock, tokens=250)
+    voyage = make_voyage(with_usage(50), limiter=limiter, clock=clock)
+
+    voyage.embed_documents(["x" * 600])  # 200 estimated, 50 counted by Voyage
+    voyage.embed_documents(["x" * 600])
+
+    assert clock.sleeps == []
+
+
+@pytest.mark.parametrize("total_tokens", [None, "50", -1, True])
+def test_a_missing_or_odd_token_count_keeps_the_estimate(total_tokens: object) -> None:
+    clock = FakeClock()
+    limiter = make_limiter(clock, tokens=250)
+    voyage = make_voyage(with_usage(total_tokens), limiter=limiter, clock=clock)
+
+    voyage.embed_documents(["x" * 600])
+    voyage.embed_documents(["x" * 600])
+
+    assert clock.sleeps == [60.0]
+
+
+def test_build_embedder_adds_a_limiter_only_when_a_limit_is_set() -> None:
+    plain = build_embedder(make_settings(embedding_provider="voyage", voyage_api_key=API_KEY))
+    paced = build_embedder(
+        make_settings(
+            embedding_provider="voyage",
+            voyage_api_key=API_KEY,
+            embedding_requests_per_minute=3,
+            embedding_tokens_per_minute=9000,
+        )
+    )
+
+    assert isinstance(plain, VoyageEmbedder) and plain.limiter is None
+    assert isinstance(paced, VoyageEmbedder) and paced.limiter is not None
+    assert (paced.limiter.requests_per_minute, paced.limiter.tokens_per_minute) == (3, 9000)
+    plain.close()
+    paced.close()
 
 
 def test_build_embedder_passes_the_token_cap() -> None:

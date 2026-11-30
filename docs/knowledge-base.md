@@ -91,6 +91,26 @@ failed      docs/scan.png (EmptyMarkdownError: no text extracted)
 Exit status: `0` all done, `1` some file failed, `2` the run could not start or was
 stopped. It prints paths, statuses and error types only, never document content.
 
+### Voyage's free tier
+
+Without a payment method, Voyage allows only a few requests and about 10K tokens a minute
+(check the dashboard), and a long document can need more than that in one request: its
+upload then fails with `502 embedding_failed`, and the server logs `HTTP 429, after 7
+attempts`. Set the server's pacing in `.env` and restart it
+([configuration](configuration.md#chunking-and-embeddings)):
+
+```sh
+EMBEDDING_BATCH_MAX_TOKENS=8000     # split a document into requests of at most ~8K tokens
+EMBEDDING_REQUESTS_PER_MINUTE=3     # and space them out to stay under the limits
+EMBEDDING_TOKENS_PER_MINUTE=9000
+```
+
+Uploads then wait their turn (the server logs `Embedding rate limit: waiting N s`); a
+long document takes a minute or more, which can outlast the tool's 120 s read timeout:
+the file is reported failed while the server still stores it, and a rerun reports it
+`unchanged`. Searches and copilot turns never wait. With a payment method, remove the
+three lines.
+
 ## Uploading a document
 
 ```sh

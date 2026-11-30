@@ -300,6 +300,9 @@ class Settings(ConversationSettings, LLMSettings, DatabaseSettings, BuildSetting
     embedding_batch_size: int = Field(default=128, gt=0, le=VOYAGE_MAX_BATCH_SIZE)
     # Estimated tokens per request (None: no cap). Voyage's free tier allows ~10K a minute.
     embedding_batch_max_tokens: int | None = Field(default=None, gt=0)
+    # Pacing of document embedding requests (None: no limit); see ingestion/rate_limit.py.
+    embedding_requests_per_minute: int | None = Field(default=None, gt=0)
+    embedding_tokens_per_minute: int | None = Field(default=None, gt=0)
     embedding_timeout_seconds: float = Field(default=30.0, gt=0)
     # Enough, with the backoff capped at 30 s, to outlast a per-minute rate limit.
     embedding_max_retries: int = Field(default=6, ge=0)
@@ -311,4 +314,9 @@ class Settings(ConversationSettings, LLMSettings, DatabaseSettings, BuildSetting
             raise ValueError("chunk_overlap must be smaller than chunk_size")
         if self.embedding_provider == "voyage" and self.voyage_api_key is None:
             raise ValueError("VOYAGE_API_KEY is required when EMBEDDING_PROVIDER=voyage")
+        cap, per_minute = self.embedding_batch_max_tokens, self.embedding_tokens_per_minute
+        if cap is not None and per_minute is not None and cap > per_minute:
+            raise ValueError(
+                "EMBEDDING_BATCH_MAX_TOKENS must not exceed EMBEDDING_TOKENS_PER_MINUTE"
+            )
         return self

@@ -197,11 +197,14 @@ def _log_embedder(embedder: Embedder, settings: Settings) -> None:
         )
     elif isinstance(embedder, VoyageEmbedder):
         logger.info(
-            "embedder: voyage model=%s dimensions=%d batch_size=%d batch_max_tokens=%s base_url=%s",
+            "embedder: voyage model=%s dimensions=%d batch_size=%d batch_max_tokens=%s"
+            " requests_per_minute=%s tokens_per_minute=%s base_url=%s",
             embedder.model,
             embedder.dimensions,
             embedder.batch_size,
             embedder.batch_max_tokens or "none",
+            settings.embedding_requests_per_minute or "none",
+            settings.embedding_tokens_per_minute or "none",
             settings.voyage_base_url,
         )
     else:

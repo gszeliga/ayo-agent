@@ -115,6 +115,8 @@ def test_startup_logs_the_voyage_embedder_without_the_key(
         voyage_api_key="pa-test-secret-key",
         embedding_batch_size=64,
         embedding_batch_max_tokens=8000,
+        embedding_requests_per_minute=3,
+        embedding_tokens_per_minute=9000,
     )
 
     # Building the client makes no request, so this never reaches Voyage.
@@ -124,7 +126,7 @@ def test_startup_logs_the_voyage_embedder_without_the_key(
     assert record.levelno == logging.INFO
     assert record.getMessage() == (
         "embedder: voyage model=voyage-4 dimensions=1024 batch_size=64"
-        " batch_max_tokens=8000 base_url=https://api.voyageai.com/v1"
+        " batch_max_tokens=8000 requests_per_minute=3 tokens_per_minute=9000 base_url=https://api.voyageai.com/v1"
     )
     assert "pa-test-secret-key" not in caplog.text
 
