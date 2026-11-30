@@ -6,9 +6,9 @@ document to Markdown into a target folder or next to it, then upload each with o
 and the decisions below are the agreement.
 
 ## Next (resume here)
-**K8 is done** (2026-11-30): picture text kept in the Markdown. **Planned, not started:
-K9-K11, embedding batches that fit Voyage's free tier, then K12, a failure report at the
-end of a run, then K13, conversion throughput** (below). Start with K9's brief.
+**K8 and K9 are done** (2026-11-30). **Next: K10's brief** (the rate limiter). Planned
+(below): K10-K11, embedding requests that fit Voyage's free tier, then K12, a failure
+report at the end of a run, then K13, conversion throughput.
 
 ### Plan: K9-K11, pacing embeddings for Voyage's free tier (proposed 2026-11-30)
 **Why.** The full `--reconvert` run (2026-11-30, after K8) failed `02 SPC _ Stadistical
@@ -35,9 +35,9 @@ bigger. The alternative, a payment method, needs no code; the user chose to plan
    takes 1-2 min, a 30K one 3+ min, past today's 120 s read timeout.
 
 **Steps** (one commit each, a brief before each):
-- [ ] K9: `EMBEDDING_BATCH_MAX_TOKENS` (unset = no cap): a batch closes at the chunk count
-  or the token estimate. `ingestion/embedding.py`, `config.py`, `docs/configuration.md`.
-  Tests: boundaries by count, by tokens, a chunk bigger than the cap (`MockTransport`).
+- [x] K9 (2026-11-30): `EMBEDDING_BATCH_MAX_TOKENS` (unset = no cap): a batch closes at
+  the chunk count or the token estimate (`plan_batches`, `estimate_tokens`: chars / 3).
+  10 new tests (embedding, settings), startup log line updated.
 - [ ] K10: `EMBEDDING_REQUESTS_PER_MINUTE`, `EMBEDDING_TOKENS_PER_MINUTE` (unset = no
   pacing): the limiter (in `embedding.py` or a new `ingestion/rate_limit.py`), wired in
   `app.py`; one log line per wait (tokens, delay; metadata only). Tests: injected clock and
@@ -206,6 +206,12 @@ method later: remove the three lines. Tests are mocked (free); an optional real 
   from 318 to 363 words, nothing removed or duplicated, the additions being diagram
   fragments (`0`, `in`, `m`). Noise seen in the scan: logo text (`Actio`, `DDN`) and
   misread drawings (`wll`).
+- 2026-11-30, K9: the SPC file (74 chunks) was one request of 10349 estimated tokens; with
+  `EMBEDDING_BATCH_MAX_TOKENS=8000` it is two (7886 and 2463; 50 and 24 chunks), checked
+  locally with `plan_batches` (no call). Alone, K9 does not stop the 429s: the two requests
+  still go back to back (K10). Batches do not enter the embed signature (provider, model,
+  dimensions): no document needs re-embedding. Not exposed in `/admin/settings` (an API
+  change): see "Open items".
 
 ## Open items
 - docling's own Python warnings (`holder.bbox = ...`, RapidOCR) go to stderr; not ours to
@@ -220,3 +226,5 @@ method later: remove the three lines. Tests are mocked (free); an optional real 
   several batches that are all rate limited can make the server take longer than the
   uploader's 120 s read timeout; the file then fails and a rerun picks it up. If 429s
   persist (e.g. Voyage's low limits without a payment method), use `--delay` (K7).
+- K9: `EMBEDDING_BATCH_MAX_TOKENS` is not in `GET /admin/settings` (which shows
+  `batch_size`); add it with K10's limits if the UI should show them.

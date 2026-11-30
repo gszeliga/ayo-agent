@@ -14,6 +14,8 @@ from ayo_copilot.ingestion.embedding import (
     FakeEmbedder,
     VoyageEmbedder,
     build_embedder,
+    estimate_tokens,
+    plan_batches,
 )
 from tests.unit.test_config import make_settings
 
@@ -39,6 +41,7 @@ def make_voyage(
     handler: Handler,
     *,
     batch_size: int = 128,
+    batch_max_tokens: int | None = None,
     max_retries: int = 3,
     dimensions: int = 4,
     sleeps: list[float] | None = None,
@@ -53,6 +56,7 @@ def make_voyage(
         model="voyage-4",
         dimensions=dimensions,
         batch_size=batch_size,
+        batch_max_tokens=batch_max_tokens,
         max_retries=max_retries,
         client=client,
         retry_budget_seconds=retry_budget_seconds,
@@ -190,6 +194,75 @@ def test_splits_inputs_into_batches() -> None:
     assert len(vectors) == 5
     # Indexes restart in each batch; the result is still in input order.
     assert vectors[2] == [0.0] * 4
+
+
+def test_estimate_tokens_rounds_up_at_three_characters_per_token() -> None:
+    assert [estimate_tokens(t) for t in ("", "abc", "abcd", "x" * 30)] == [0, 1, 2, 10]
+
+
+def batches(texts: list[str], *, max_count: int, max_tokens: int | None) -> list[list[str]]:
+    return [
+        texts[b.start : b.stop]
+        for b in plan_batches(texts, max_count=max_count, max_tokens=max_tokens)
+    ]
+
+
+def test_plan_batches_by_count_only() -> None:
+    texts = ["x" * 300] * 5  # 100 estimated tokens each; no token cap
+
+    assert [len(b) for b in batches(texts, max_count=2, max_tokens=None)] == [2, 2, 1]
+
+
+def test_plan_batches_by_tokens() -> None:
+    texts = ["x" * 300] * 5  # 100 estimated tokens each
+
+    # 250 tokens: two texts (200) fit, a third (300) does not; exactly at the cap fits.
+    assert [len(b) for b in batches(texts, max_count=128, max_tokens=250)] == [2, 2, 1]
+    assert [len(b) for b in batches(texts, max_count=128, max_tokens=300)] == [3, 2]
+
+
+def test_plan_batches_closes_at_whichever_limit_comes_first() -> None:
+    texts = ["x" * 30] * 4 + ["x" * 600] * 2  # 10 tokens each, then 200 each
+
+    assert [len(b) for b in batches(texts, max_count=3, max_tokens=250)] == [3, 2, 1]
+
+
+def test_plan_batches_gives_a_text_over_the_cap_its_own_batch() -> None:
+    texts = ["a" * 30, "b" * 3000, "c" * 30]  # 10, 1000, 10 tokens
+
+    assert batches(texts, max_count=128, max_tokens=100) == [["a" * 30], ["b" * 3000], ["c" * 30]]
+
+
+def test_plan_batches_of_nothing_is_empty() -> None:
+    assert plan_batches([], max_count=128, max_tokens=100) == []
+
+
+def test_splits_inputs_into_batches_by_estimated_tokens() -> None:
+    sent: list[list[str]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content)["input"])
+        return vectors_response(request)
+
+    texts = [f"{i}" * 300 for i in range(5)]  # 100 estimated tokens each
+    vectors = make_voyage(handler, batch_max_tokens=250).embed_documents(texts)
+
+    assert [len(b) for b in sent] == [2, 2, 1]
+    assert [t for b in sent for t in b] == texts
+    # Indexes restart in each batch; the result is still in input order.
+    assert vectors == [[0.0] * 4, [1.0] * 4, [0.0] * 4, [1.0] * 4, [0.0] * 4]
+
+
+def test_build_embedder_passes_the_token_cap() -> None:
+    settings = make_settings(
+        embedding_provider="voyage", voyage_api_key=API_KEY, embedding_batch_max_tokens=8000
+    )
+
+    embedder = build_embedder(settings)
+
+    assert isinstance(embedder, VoyageEmbedder)
+    assert embedder.batch_max_tokens == 8000
+    embedder.close()
 
 
 def test_empty_input_makes_no_request() -> None:

@@ -298,6 +298,8 @@ class Settings(ConversationSettings, LLMSettings, DatabaseSettings, BuildSetting
     voyage_api_key: SecretStr | None = Field(default=None, min_length=1)
     voyage_base_url: str = "https://api.voyageai.com/v1"
     embedding_batch_size: int = Field(default=128, gt=0, le=VOYAGE_MAX_BATCH_SIZE)
+    # Estimated tokens per request (None: no cap). Voyage's free tier allows ~10K a minute.
+    embedding_batch_max_tokens: int | None = Field(default=None, gt=0)
     embedding_timeout_seconds: float = Field(default=30.0, gt=0)
     # Enough, with the backoff capped at 30 s, to outlast a per-minute rate limit.
     embedding_max_retries: int = Field(default=6, ge=0)

@@ -20,8 +20,36 @@ MAX_BACKOFF_SECONDS = 30.0
 QUERY_RETRY_BUDGET_SECONDS = 10.0
 # What `probe` embeds: one short word, so a health check costs about one token.
 PROBE_TEXT = "ping"
+# Characters per token for `estimate_tokens`. Spanish and English Markdown run nearer 4
+# with Voyage's tokenizer; 3 overestimates, so a capped batch stays under the cap.
+CHARS_PER_TOKEN = 3
 
 logger = logging.getLogger(__name__)
+
+
+def estimate_tokens(text: str) -> int:
+    """A cautious token count without the provider's tokenizer (`CHARS_PER_TOKEN`)."""
+    return math.ceil(len(text) / CHARS_PER_TOKEN)
+
+
+def plan_batches(texts: Sequence[str], *, max_count: int, max_tokens: int | None) -> list[range]:
+    """Split `texts`, in order, into consecutive batches of at most `max_count` texts and,
+    when `max_tokens` is set, at most `max_tokens` estimated tokens. A text that alone
+    exceeds `max_tokens` gets a batch of its own rather than failing."""
+    batches: list[range] = []
+    start, tokens = 0, 0
+    for index, text in enumerate(texts):
+        cost = estimate_tokens(text) if max_tokens is not None else 0
+        full = index - start == max_count or (
+            max_tokens is not None and index > start and tokens + cost > max_tokens
+        )
+        if full:
+            batches.append(range(start, index))
+            start, tokens = index, 0
+        tokens += cost
+    if start < len(texts):
+        batches.append(range(start, len(texts)))
+    return batches
 
 
 class EmbeddingError(Exception):
@@ -87,6 +115,7 @@ class VoyageEmbedder:
         dimensions: int,
         batch_size: int,
         max_retries: int,
+        batch_max_tokens: int | None = None,
         timeout_seconds: float = 30.0,
         retry_budget_seconds: float = 60.0,
         base_url: str = "https://api.voyageai.com/v1",
@@ -100,6 +129,7 @@ class VoyageEmbedder:
         self.model = model
         self.dimensions = dimensions
         self.batch_size = batch_size
+        self.batch_max_tokens = batch_max_tokens
         self.max_retries = max_retries
         self.timeout_seconds = timeout_seconds
         self.retry_budget_seconds = retry_budget_seconds
@@ -113,9 +143,13 @@ class VoyageEmbedder:
         self._client.close()
 
     def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+        """One request per batch (`plan_batches`: `batch_size` texts, `batch_max_tokens`
+        estimated tokens), sent one after another; vectors in input order."""
         vectors: list[list[float]] = []
-        for start in range(0, len(texts), self.batch_size):
-            vectors.extend(self._embed_batch(texts[start : start + self.batch_size]))
+        for batch in plan_batches(
+            texts, max_count=self.batch_size, max_tokens=self.batch_max_tokens
+        ):
+            vectors.extend(self._embed_batch(texts[batch.start : batch.stop]))
         return vectors
 
     def embed_query(self, text: str) -> list[float]:
@@ -240,6 +274,7 @@ def build_embedder(settings: Settings) -> Embedder:
         model=settings.embedding_model,
         dimensions=settings.embedding_dimensions,
         batch_size=settings.embedding_batch_size,
+        batch_max_tokens=settings.embedding_batch_max_tokens,
         max_retries=settings.embedding_max_retries,
         timeout_seconds=settings.embedding_timeout_seconds,
         retry_budget_seconds=settings.embedding_retry_budget_seconds,

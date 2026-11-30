@@ -81,6 +81,14 @@ def test_batch_size_must_fit_voyage_limit() -> None:
         make_settings(embedding_batch_size=1001)
 
 
+def test_batch_max_tokens_is_unset_by_default_and_positive() -> None:
+    assert make_settings().embedding_batch_max_tokens is None
+    assert make_settings(embedding_batch_max_tokens=8000).embedding_batch_max_tokens == 8000
+    for value in (0, -1):
+        with pytest.raises(ValidationError):
+            make_settings(embedding_batch_max_tokens=value)
+
+
 def test_voyage_provider_requires_api_key() -> None:
     with pytest.raises(ValidationError, match="VOYAGE_API_KEY"):
         make_settings(embedding_provider="voyage", voyage_api_key=None)
