@@ -25,8 +25,9 @@ working rules, update this file in that step's commit.
 - Done (2026-11-30): docling import follow-ups K8 (the text inside pictures kept in the
   Markdown), K9-K11 (embedding requests capped by tokens, a per-minute rate limiter for
   Voyage's free tier, an upload `--timeout`), K12 (a failure report at the end of a run) and
-  K13 (`--threads`, RapidOCR on onnxruntime: ~3x faster conversion). Nothing is active:
-  ask the user (candidates in "Next" in `plans/kb-import-progress.md`).
+  K13 (`--threads`, RapidOCR on onnxruntime: ~3x faster conversion). **Planned, not
+  started: K14** (an experiment with docling's formula, chart and picture enrichments);
+  plan in "Next" in `plans/kb-import-progress.md`, start with its brief.
 - Done (2026-11-27): docling import follow-ups K3 (progress lines, `-v`, skipped files
   listed), K4 (old Office formats through OnlyOffice `x2t` or LibreOffice) and K6 (Voyage
   429s: `Retry-After`, capped backoff, a retry budget; decision 11) and K7 (`--delay`

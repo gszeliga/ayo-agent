@@ -6,8 +6,10 @@ document to Markdown into a target folder or next to it, then upload each with o
 and the decisions below are the agreement.
 
 ## Next (resume here)
-**K8-K13 are done** (2026-11-30). Nothing is planned next: ask the user (candidates: the
-real free-tier import with K10's pacing, `--jobs N`, "Open items").
+**K8-K13 are done** (2026-11-30). **Planned, not started: K14** (an experiment: what
+docling's enrichments recover from charts, formulas and diagrams; below). Start with its
+brief. Other candidates: the real free-tier import with K10's pacing, `--jobs N`, "Open
+items".
 
 ### Plan: K9-K11, pacing embeddings for Voyage's free tier (proposed 2026-11-30)
 **Why.** The full `--reconvert` run (2026-11-30, after K8) failed `02 SPC _ Stadistical
@@ -55,6 +57,19 @@ bigger. The alternative, a payment method, needs no code; the user chose to plan
   `onnxruntime>=1.32.0` in the `convert` group) for PDFs and images. 11 new tests. Parked,
   to measure on a real folder first: `--jobs N`. Not planned: `--ocr auto|always|never`
   (13x faster on a digital PDF, loses K8's picture text), a lower OCR scale, FAST tables.
+- [ ] K14 (asked 2026-11-30): an experiment, local and free: how much of what conversion
+  loses can docling's enrichments recover? The user found that the converted Markdown
+  misses a lot carried by charts, formulas and diagrams that need context, so documents
+  will need manual review and editing; the aim is less of it, not none. Options in docling
+  2.153's `PdfPipelineOptions`, none tried yet: `do_formula_enrichment` (formulas as
+  LaTeX), `do_chart_extraction` (chart data as tables), `do_picture_description` (a vision
+  model describes each picture: the most useful for context, but slow on this machine
+  without a GPU; a hosted model would be billed and send documents out, so only with the
+  user's OK). Plan: pick 2-3 documents from `knowledge-docs/` rich in charts and formulas
+  (e.g. the SPC ones), convert them with each option on its own (`--no-upload`, into the
+  scratchpad), and report per option what it adds, the noise, and the time. Then the user
+  decides which, if any, become part of `DoclingConverter` (a later step, with its own
+  brief); the manual review stays either way. Not billed.
 
 Free-tier `.env` after K10: `EMBEDDING_BATCH_MAX_TOKENS=8000`,
 `EMBEDDING_REQUESTS_PER_MINUTE=3`, `EMBEDDING_TOKENS_PER_MINUTE=9000` (a margin under the
