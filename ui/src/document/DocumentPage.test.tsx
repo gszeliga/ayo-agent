@@ -7,8 +7,19 @@ import { PROCEDURE_MD } from '@/test/fixtures/markdown'
 import { makeSettings } from '@/test/fixtures/services'
 import { API, renderApp } from '@/test/render'
 import { server } from '@/test/server'
+import { downloadFile, markdownFileName } from '@/lib/download'
 
 import { ChunkCard } from './ChunkCard'
+
+// Only the browser save is faked; the file name and type helpers stay real.
+vi.mock('@/lib/download', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/download')>()),
+  downloadFile: vi.fn(),
+}))
+
+beforeEach(() => {
+  vi.mocked(downloadFile).mockClear()
+})
 
 type Chunk = components['schemas']['Chunk']
 
@@ -190,6 +201,46 @@ test('raw shows the exact Markdown, in the URL, and copies it', async () => {
   )
   await user.click(screen.getByRole('button', { name: 'Copy Markdown' }))
   expect(await navigator.clipboard.readText()).toBe(PROCEDURE_MD)
+})
+
+test.each(['rendered', 'raw'])(
+  'the %s view downloads the stored Markdown under the source key',
+  async (view) => {
+    serve()
+    const { user } = renderApp(`/documents/${DOC.doc_id}?view=${view}`, { connected: true })
+
+    await user.click(await screen.findByRole('button', { name: 'Download Markdown' }))
+
+    expect(downloadFile).toHaveBeenCalledExactlyOnceWith(
+      'pro-014-control-sellado.md',
+      PROCEDURE_MD,
+      'text/markdown;charset=utf-8',
+    )
+  },
+)
+
+test('there is nothing to download while the content loads or after an error', async () => {
+  serve()
+  server.use(
+    http.get(`${BASE}/content`, () =>
+      HttpResponse.json(
+        { detail: [{ type: 'internal_error', loc: [], msg: 'internal server error' }] },
+        { status: 500 },
+      ),
+    ),
+  )
+  renderApp(`/documents/${DOC.doc_id}`, { connected: true })
+
+  expect(await screen.findByLabelText('Loading content')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Download Markdown' })).toBeNull()
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Download Markdown' })).toBeNull()
+})
+
+test('a downloaded Markdown file always ends in .md', () => {
+  expect(markdownFileName('pro-014-control-sellado.md')).toBe('pro-014-control-sellado.md')
+  expect(markdownFileName('NOTAS.MD')).toBe('NOTAS.MD')
+  expect(markdownFileName('procedimiento')).toBe('procedimiento.md')
 })
 
 test('the chunks are not fetched until their tab opens', async () => {

@@ -177,6 +177,11 @@ opened. The header shows at once from the list's cache when the document is ther
 state). A malformed id, or a `404` from any of the document's three calls, shows "This
 document no longer exists". "Show vectors" (debug, heavy) is local state, never in the URL.
 
+The Content tab's **Download Markdown** (both views; Copy is raw only) saves the stored
+Markdown from the browser (`lib/download.ts`; nothing is fetched again) as the document's
+`source_key`, `.md` added if missing: edit it offline, then **Replace** with that file
+replaces this document (and re-embeds it, like any upload).
+
 Chunks show **raw by default**: exactly the text that was embedded, so a table or list the
 splitter cut is visible as such. "Rendered" (`cview=rendered`) renders each chunk on its
 own with the same safe renderer, so a code block cut mid-way stays inside its card.
@@ -404,7 +409,7 @@ network). A case without turns can't be summarised.
 pages of 50, into its own query, so the conversation's paging is untouched), then previews
 **Markdown** (header, structured summary, AI summary, every turn) or **JSON** (`{
 exported_at, case, turns }`, as the API gave them) and downloads it from the browser
-(`download.ts`: a Blob and an object URL; nothing is uploaded) as
+(`lib/download.ts`: a Blob and an object URL; nothing is uploaded) as
 `case-<id prefix>-<UTC date>.md|json`, never named after the title. A failed read offers
 Retry. **Delete** (`DeleteCaseDialog`) says what goes (turns with messages and traces,
 annotations, actions, the AI summary) and that a later message on the session starts a new
@@ -542,7 +547,7 @@ src/
                       inspectorState + StateTab (+ events) + ActionsTab + TraceTab
                       (+ TraceEntry, CaseTotals, trace) + SummaryTab (+ StructuredSummary,
                       structuredSummary, GenerateSummaryDialog, useGenerateSummary,
-                      summaryErrors), EarlierTurns, ExportDialog + exportCase + download,
+                      summaryErrors), EarlierTurns, ExportDialog + exportCase,
                       DeleteCaseDialog, PanelToggle (toggle, button, rail) + InspectorRail, PanelResizer +
                       panelWidth (the inspector and cases list widths)
   hooks/              useDebouncedValue, useDocumentTitle, useMediaQuery
@@ -554,7 +559,8 @@ src/
                       without next-themes), checkbox, collapsible, dropdown-menu,
                       alert-dialog, popover
   lib/                utils.ts (cn), format.ts (relative time, UTC time, sizes; per language),
-                      theme.ts, language.ts (choice, System, Intl locales), chunkError.ts
+                      theme.ts, language.ts (choice, System, Intl locales), chunkError.ts,
+                      download.ts (save a file from the browser; Markdown name and type)
   public/theme-boot.js  applies the theme before the first paint
   test/               setup.ts (jest-dom, MSW, storage and language reset, 3 s async timeout), server.ts,
                       handlers.ts, chatApi.ts (a stand-in for the chat's endpoints),

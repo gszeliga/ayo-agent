@@ -1,9 +1,11 @@
+import { Download } from 'lucide-react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Skeleton } from '@/components/ui/skeleton'
 import { CopyButton } from '@/components/CopyButton'
 import { LoadError } from '@/components/LoadError'
+import { downloadFile, MARKDOWN_TYPE, markdownFileName } from '@/lib/download'
 
 import { isNotFound } from './errors'
 import { LazyMarkdown } from './LazyMarkdown'
@@ -13,11 +15,14 @@ import { ViewToggle } from './ViewToggle'
 
 export function ContentTab({
   docId,
+  sourceKey,
   onGone,
   view,
   onView,
 }: {
   docId: string
+  /** Names the downloaded file. */
+  sourceKey: string
   /** The document was deleted meanwhile (a 404). */
   onGone: () => void
   view: View
@@ -33,8 +38,17 @@ export function ContentTab({
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <ViewToggle view={view} onView={onView} label={t('content.viewLabel')} />
-        {view === 'raw' && content.data !== undefined && (
-          <CopyButton value={content.data} label={t('content.copy')} />
+        {content.data !== undefined && (
+          <div className="flex items-center gap-1">
+            {view === 'raw' && <CopyButton value={content.data} label={t('content.copy')} />}
+            <DownloadButton
+              label={t('content.download')}
+              onClick={() => {
+                // The source key: uploading the file again (Replace) replaces this document.
+                downloadFile(markdownFileName(sourceKey), content.data, MARKDOWN_TYPE)
+              }}
+            />
+          </div>
         )}
       </div>
       {content.isError ? (
@@ -53,5 +67,20 @@ export function ContentTab({
         <LazyMarkdown source={content.data} />
       )}
     </div>
+  )
+}
+
+/** Saves the stored Markdown, to edit offline and upload again with Replace. */
+function DownloadButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex size-7 flex-none items-center justify-center rounded-sm"
+      onClick={onClick}
+    >
+      <Download aria-hidden="true" className="size-4" />
+    </button>
   )
 }

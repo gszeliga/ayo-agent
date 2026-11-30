@@ -13,3 +13,10 @@ export function downloadFile(name: string, content: string, type: string): void 
     URL.revokeObjectURL(url)
   }, 0)
 }
+
+export const MARKDOWN_TYPE = 'text/markdown;charset=utf-8'
+
+/** `name`, with `.md` added unless it already ends in it (any case). */
+export function markdownFileName(name: string): string {
+  return name.toLowerCase().endsWith('.md') ? name : `${name}.md`
+}

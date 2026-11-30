@@ -18,7 +18,7 @@ import {
 import { useApiClient } from '@/connection/context'
 import { useLanguage } from '@/layout/languageContext'
 
-import { downloadFile } from './download'
+import { downloadFile } from '@/lib/download'
 import {
   exportFileName,
   exportJson,

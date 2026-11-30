@@ -466,10 +466,21 @@ the first unchecked item under "Progress log".
     (back link, outlined chunk, chunk link); axe on the page before a search, with results,
     failed, and with the tenant picker open; the nav test updated. 359 UI tests,
     `pnpm check` clean; backend untouched. Not tried in a browser against the real API.
+- [x] U14. Download a document's Markdown (2026-11-30). Asked after an evaluation of
+  editing documents in the UI (online editing: a Markdown or visual editor saving through
+  the replace upload; needs decisions first: every save re-embeds the whole document, and
+  a later `docling-import-files` run would overwrite online fixes; not planned). The
+  Content tab's **Download Markdown** (both views) saves the stored Markdown, already
+  loaded, as the `source_key` (`.md` added if missing), so **Replace** with the edited file
+  replaces the document. `chat/download.ts` moved to `lib/download.ts` (two features use
+  it), with `MARKDOWN_TYPE` and `markdownFileName`; the chat's mocks follow. UI only, no
+  API change.
+  - Tests: `DocumentPage.test.tsx` (download from both views with the name, content and
+    type; no button while loading or after an error; the `.md` rule), with a partial mock
+    of `@/lib/download`. 710 UI tests, `pnpm check` clean. Not tried in a real browser.
 
 ## Next (resume here)
-D1 is parked (decision 6). U12 and U13 (the test search screen, decision 8) are done.
-Nothing is planned next: ask the user (candidates in "Open items", resume D1, or resume
+D1 is parked (decision 6). U12-U14 are done. Nothing is planned next: ask the user (candidates in "Open items", resume D1, or resume
 the paused evaluation harness in `plans/search-progress.md`).
 
 ## Final report (2026-11-05)

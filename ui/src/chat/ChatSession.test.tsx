@@ -8,10 +8,10 @@ import { makeSettings } from '@/test/fixtures/services'
 import { API, renderApp } from '@/test/render'
 import { server } from '@/test/server'
 
-import { downloadFile } from './download'
+import { downloadFile } from '@/lib/download'
 import { WIDE_QUERY } from './inspectorState'
 
-vi.mock('./download', () => ({ downloadFile: vi.fn() }))
+vi.mock('@/lib/download', () => ({ downloadFile: vi.fn() }))
 
 beforeEach(() => {
   vi.spyOn(window, 'matchMedia').mockImplementation(

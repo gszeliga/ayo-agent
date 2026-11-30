@@ -211,6 +211,12 @@ Changed content answers `201` with `indexed`; identical content `200` with `up_t
 The upload sets the title again (the `title` field, else the first `# ` heading, else the
 file name), so send `title` to keep a rename.
 
+To fix a document by hand in the admin UI: **Download Markdown** on its Content tab saves
+the stored Markdown named after its `source_key`; edit it in any editor, then **Replace**
+on the same page uploads it over the document (re-embedded: billed). A later
+`docling-import-files` run over the original folder would upload the local copy again and
+undo the fix, so keep the edited file in that folder (or out of later runs).
+
 ## Reprocessing a document
 
 After changing the chunking or embedding settings (`CHUNK_SIZE`, `EMBEDDING_MODEL`, ...),

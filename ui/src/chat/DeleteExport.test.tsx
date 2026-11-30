@@ -6,9 +6,9 @@ import { CASES, makeTurn } from '@/test/fixtures/cases'
 import { API, renderApp } from '@/test/render'
 import { server } from '@/test/server'
 
-import { downloadFile } from './download'
+import { downloadFile } from '@/lib/download'
 
-vi.mock('./download', () => ({ downloadFile: vi.fn() }))
+vi.mock('@/lib/download', () => ({ downloadFile: vi.fn() }))
 
 const location = () => screen.getByTestId('location').textContent
 const casesList = () => screen.getByRole('complementary', { name: 'Cases list' })

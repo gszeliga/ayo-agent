@@ -147,6 +147,7 @@ function DocumentDetail({ docId, back }: { docId: string; back: BackLink }) {
               <TabsContent value="content" className="pt-3">
                 <ContentTab
                   docId={docId}
+                  sourceKey={doc.source_key}
                   view={params.view}
                   onView={(view) => {
                     update({ view })
