@@ -124,7 +124,9 @@ def build_system_prompt(
     if phase_changed_from is not None:
         phase_part += (
             f"\n\nLa fase acaba de pasar de {phase_changed_from} a {phase} en este turno:"
-            " abre la nueva fase con el usuario."
+            " abre la nueva fase con el usuario. Lo que el usuario ha dicho en este turno puede"
+            " estar ya registrado: mira el registro antes de registrar nada y no repitas lo que"
+            " ya esté."
         )
     parts = [
         prompts.base,

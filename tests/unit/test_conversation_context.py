@@ -109,9 +109,11 @@ def test_phases_without_retrieval_get_no_knowledge_part() -> None:
 def test_phase_change_line_only_after_a_change() -> None:
     case = snapshot("challenge")
     assert "acaba de pasar" not in system_prompt(case)
+    assert "mira el registro antes de registrar nada" not in system_prompt(case)
     prompt = system_prompt(case, phase_changed_from="understand")
     line = "La fase acaba de pasar de understand a challenge en este turno"
     assert line in prompt
+    assert "mira el registro antes de registrar nada" in prompt
     assert prompt.index(PROMPTS.for_phase("challenge")) < prompt.index(line)
     assert prompt.index(line) < prompt.index("Hoy es")
 

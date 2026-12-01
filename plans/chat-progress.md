@@ -28,7 +28,9 @@ at once, answering the user, proposing analyse; `draft-3`) is done. T11 (2026-12
 of today ±7 days in the turn prompt, for relative dates; `draft-4`) is done. T12
 (`LLM_TEMPERATURE=default` for models that refuse it; a "refuses" column in
 `ayo-llm-check models`; decision 44) is done. T13 ("Para avanzar" in the case record,
-facts in their own field, shorter replies; `draft-5`) is done.
+facts in their own field, shorter replies; `draft-5`) is done. T14 (no hypotheses about
+people; no re-recording after a phase change; `draft-6`) is done. Proposed next: T15
+(which argument a rejected tool call failed on, as codes, in the trace; an API change).
 
 What the UI steps start from:
 - The approved prototype (T0 below: link, version and what it settles) and the spec's UI
@@ -373,6 +375,17 @@ state). The summary prompt has never run against a real model.
   repeated the standard), nothing recorded in turns 1-5, no transition proposed (the guard
   still untested live), replies of 250-1,100 output tokens. T13 addresses where, what and
   length.
+- **The Haiku `draft-5` run (2026-12-01, case `7e0e5d9a…`)**: understand passed cleanly in
+  8 turns (all four facts in their fields, the standard provisional without a figure,
+  "el jueves" -> 2026-12-03; `propose_transition` accepted). Challenge: opinions recorded
+  as hypotheses, counted data as evidence, analyse proposed on its own, 5 chunks retrieved
+  after the hop (three from one "Problem Solving" document). Findings: (1) the operator
+  remark recorded as a hypothesis about a person; (2) the evidence recorded twice across
+  the hop (#210, #212); (3) one `log_event` rejected with `invalid_arguments` after the hop,
+  cause unknown (the trace holds only the code; guess: `content` over 1,000 characters);
+  (4) replies still 190-2,300 output tokens, USD 0.0114 for 10 turns; (5) the guard still
+  untested live. T14 addresses 1-2; T15 proposed for 3. Also open: a provisional standard
+  without a figure could prompt for an approximate one.
 - **A clearer error for OpenRouter's 404** (no endpoint for the parameters): it is
   `llm_error`, `reason=http_404` now. A dedicated reason would read OpenRouter's error
   text, which is no stable contract; not done (T12).
@@ -946,3 +959,12 @@ state). The summary prompt has never run against a real model.
   the section per phase (understand missing where then met; challenge; analyse; action
   without actions and with an owner missing; followup's two targets; none when closed).
   Full suite 1762 passed (pytest's own exit code), ruff green. Not run against a model.
+- **T14 (2026-12-01), side step: no hypotheses about people; no re-recording after a
+  hop.** From the challenge turns of case `7e0e5d9a…` (Open items). `base.md`, red lines:
+  never record a hypothesis about a person; turn it into checkable process conditions
+  (method, training, work standard, material, machine, shift) and record that.
+  `context.build_system_prompt`: the line after a phase change adds that what the user
+  said this turn may already be recorded, to check the record first and not repeat it. No
+  duplicate check in code (the duplicates differ in wording) and no content filter for
+  people. `PROMPTS_VERSION` -> `draft-6`. Tests: the hop line has the sentence only after
+  a change. Not run against a model.
