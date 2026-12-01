@@ -92,6 +92,10 @@ def test_prompt_has_the_instructions_date_phase_record_and_messages() -> None:
     assert text.index(f"<{RECORD_TAG}>") < text.index("<conversacion>")
 
 
+def test_the_summary_gets_no_calendar() -> None:
+    assert "Calendario" not in prompt([message("user", "Hay merma")])
+
+
 def test_omitted_messages_are_mentioned() -> None:
     block = conversation_block([message("user", "Hola")], omitted=38)
 

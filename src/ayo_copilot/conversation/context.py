@@ -1,8 +1,9 @@
 """What a model call sees: the system prompt and the messages.
 
 The system prompt is built per call, in this order: the base prompt, the phase prompt (and
-a line when the phase changed during this turn), today's date, the case record, the
-knowledge block (only in phases that retrieve) and the phase glossary.
+a line when the phase changed during this turn), today's date, a calendar of the days
+around it (for relative dates), the case record, the knowledge block (only in phases that
+retrieve) and the phase glossary.
 
 The case record comes from user text and the knowledge block from customer documents, so
 both are data inside the system prompt: each sits between its own tags, after a line
@@ -14,7 +15,7 @@ a block early. Facts are cut to `field_max_chars`.
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from ayo_copilot.conversation.case import (
     FIELDS,
@@ -34,6 +35,9 @@ REFERENCE_TAG = "referencia"
 CONVERSATION_TAG = "conversacion"
 # One line per discarded hypothesis, at most this long.
 DISCARDED_MAX_CHARS = 160
+# The calendar spans this many days before and after today.
+CALENDAR_DAYS = 7
+CALENDAR_INTRO = "Calendario (para convertir fechas relativas):"
 
 _WEEKDAYS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 _MONTHS = (
@@ -114,6 +118,7 @@ def build_system_prompt(
         prompts.base,
         phase_part,
         date_line(today, timezone_name),
+        calendar_block(today),
         case_record(snapshot, today=today, field_max_chars=field_max_chars),
     ]
     if knowledge is not None:
@@ -130,6 +135,20 @@ def date_line(today: date, timezone_name: str) -> str:
         f"Hoy es {weekday}, {today.day} de {month} de {today.year} ({today.isoformat()}),"
         f" zona horaria {timezone_name}."
     )
+
+
+def calendar_block(today: date) -> str:
+    """The days from `CALENDAR_DAYS` before today to as many after, in Spanish, with today,
+    yesterday and tomorrow marked: the model reads "el lunes" off it instead of working it
+    out (it got that wrong with the date alone)."""
+    marks = {-1: ", ayer", 0: ", hoy", 1: ", mañana"}
+    lines = [CALENDAR_INTRO]
+    for offset in range(-CALENDAR_DAYS, CALENDAR_DAYS + 1):
+        day = today + timedelta(days=offset)
+        weekday = _WEEKDAYS[day.weekday()]
+        month = _MONTHS[day.month - 1]
+        lines.append(f"- {weekday} {day.day} de {month} ({day.isoformat()}){marks.get(offset, '')}")
+    return "\n".join(lines)
 
 
 def neutralize(value: str) -> str:

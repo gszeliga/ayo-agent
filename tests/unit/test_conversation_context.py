@@ -15,6 +15,7 @@ from ayo_copilot.conversation.context import (
     Knowledge,
     build_messages,
     build_system_prompt,
+    calendar_block,
     case_record,
     date_line,
     knowledge_block,
@@ -88,6 +89,7 @@ def test_parts_come_in_the_spec_order() -> None:
         prompt.index(PROMPTS.base),
         prompt.index(PROMPTS.for_phase("analyse")),
         prompt.index("Hoy es viernes"),
+        prompt.index("Calendario (para convertir fechas relativas):"),
         prompt.index("<registro_caso>"),
         prompt.index("<referencia>"),
         prompt.index(PROMPTS.glossary),
@@ -130,6 +132,29 @@ def test_closed_case_has_no_system_prompt() -> None:
 )
 def test_date_line(day: date, expected: str) -> None:
     assert date_line(day, "Atlantic/Canary") == f"{expected}, zona horaria Atlantic/Canary."
+
+
+def test_calendar_spans_a_week_each_side_with_today_marked() -> None:
+    lines = calendar_block(date(2026, 12, 1)).splitlines()
+
+    assert lines[0] == "Calendario (para convertir fechas relativas):"
+    days = lines[1:]
+    assert len(days) == 15
+    assert days[0] == "- martes 24 de noviembre (2026-11-24)"
+    assert days[6] == "- lunes 30 de noviembre (2026-11-30), ayer"
+    assert days[7] == "- martes 1 de diciembre (2026-12-01), hoy"
+    assert days[8] == "- miércoles 2 de diciembre (2026-12-02), mañana"
+    assert days[14] == "- martes 8 de diciembre (2026-12-08)"
+    assert sum(", hoy" in d for d in days) == sum(", ayer" in d for d in days) == 1
+    assert "- sábado 28 de noviembre (2026-11-28)" in days
+
+
+def test_calendar_crosses_the_year() -> None:
+    days = calendar_block(date(2027, 1, 3)).splitlines()[1:]
+
+    assert days[0] == "- domingo 27 de diciembre (2026-12-27)"
+    assert days[7] == "- domingo 3 de enero (2027-01-03), hoy"
+    assert days[14] == "- domingo 10 de enero (2027-01-10)"
 
 
 # --- Case record -------------------------------------------------------------------

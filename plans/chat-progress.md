@@ -24,8 +24,8 @@ the dev branch was reseeded with Voyage on 2026-11-27 (the user's OK; search ran
 documents by meaning now, confirmed by the user). T9 (2026-12-01: the action prompt suggests
 candidate actions, `PROMPTS_VERSION=draft-2`) is done; the findings of that day's manual
 conversation are in "Open items". T10 (2026-12-01: prompts for unknown facts, recording
-at once, answering the user, proposing analyse; `draft-3`) is done. Next proposed: T11
-(recent dates with weekdays in `date_line`, for relative dates; brief first).
+at once, answering the user, proposing analyse; `draft-3`) is done. T11 (2026-12-01: a calendar
+of today ±7 days in the turn prompt, for relative dates; `draft-4`) is done.
 
 What the UI steps start from:
 - The approved prototype (T0 below: link, version and what it settles) and the spec's UI
@@ -353,7 +353,7 @@ state). The summary prompt has never run against a real model.
   said clearly; the standard was asked four times, then who might know it, with no way
   forward; "¿es bueno o malo?" and "¿podemos avanzar?" went unanswered (it did explain
   OEE when asked directly). No transition was proposed, so the guard is still untested
-  live. T10 addresses all but the date.
+  live. T10 addresses all but the date; T11 the date.
 - A proxy or platform in front of the service (deployment, D1) keeps its own access log:
   it must not record query strings either (`docs/operations.md`, "Logs").
 
@@ -873,3 +873,15 @@ state). The summary prompt has never run against a real model.
   `PROMPTS_VERSION` `draft-2` -> `draft-3` (same places as T9). Tests: the version
   assertions; the prompt files test loads the edited files. Full suite and ruff green. Not
   run against a model (billed): the user reruns the same persona on a new case.
+- **T11 (2026-12-01), side step: a calendar for relative dates.** Both manual runs recorded
+  "el lunes" as 2026-11-28 (a Saturday) with only today's date in the prompt.
+  `context.calendar_block(today)`: today ±`CALENDAR_DAYS` (7), one line per day in Spanish
+  (weekday, day, month, ISO date), with hoy, ayer and mañana marked; in the turn prompt
+  right after the date line. The summary prompt keeps only the date line (it resolves no
+  relative dates; `SUMMARY_PROMPTS_VERSION` unchanged). `understand.md`: resolve relative
+  dates with the calendar and confirm the date with the user; `action.md`: "usa la fecha de
+  hoy" -> "usa el calendario". A Monday's "el lunes" is left to the model and the
+  confirmation. `PROMPTS_VERSION` -> `draft-4`; `docs/copilot.md` lists the calendar.
+  Tests: the calendar's 15 days, marks and the 2026-12-01 case; crossing the year; its
+  place in the parts order; the summary prompt has none. Full suite (1749) and ruff green.
+  Not run against a model (billed): the user checks it with the T10 persona rerun.

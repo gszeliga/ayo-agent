@@ -81,7 +81,7 @@ malformed JSON) stop the app at startup.
 | `TURN_TIMEOUT_SECONDS` | `90` | Time budget per turn, checked between model calls (a call in flight has the LLM timeouts). |
 | `MAX_USER_MESSAGE_CHARS` | `4000` | Longest user message accepted. |
 | `FIELD_MAX_CHARS` | `500` | Each case fact is cut to this length when shown to the model. |
-| `PROMPTS_VERSION` | `draft-3` | Recorded in every turn trace. Bump it whenever the prompt files change. 1 to 64 characters, no spaces. |
+| `PROMPTS_VERSION` | `draft-4` | Recorded in every turn trace. Bump it whenever the prompt files change. 1 to 64 characters, no spaces. |
 | `APP_TIMEZONE` | `Europe/Madrid` | IANA time zone of "today" for the model (so "el viernes" becomes a date). |
 | `LLM_MODEL_BY_PHASE` | *(empty)* | Optional JSON mapping a phase to a model, such as `{"analyse": "<model id>"}`; phases without an entry use `LLM_MODEL`. |
 | `SUMMARY_MODEL` | *(unset: `LLM_MODEL`)* | Model of the case summary (`POST /admin/cases/{case_id}/summary`); `GET /admin/settings` reports the one in use. |

@@ -147,9 +147,10 @@ id, tenant and turn count, never content.
    A closed case stops here with `409 case_closed`.
 2. In a phase of `RETRIEVAL_PHASES`, the knowledge base is searched once with a query
    built from the case (what, where, the message, the latest evidence and hypotheses).
-3. The model is called with the system prompt (base, phase prompt, today's date, the case
-   record, the knowledge found, the glossary), the messages of the current visit to the
-   phase (at most `CONTEXT_MAX_MESSAGES`) and the phase's tools.
+3. The model is called with the system prompt (base, phase prompt, today's date, a calendar
+   of the seven days before and after it for relative dates, the case record, the knowledge
+   found, the glossary), the messages of the current visit to the phase (at most
+   `CONTEXT_MAX_MESSAGES`) and the phase's tools.
 4. Each tool call is checked and applied to the snapshot in memory, and its result goes
    back to the model, which is called again until it answers without tools. If a
    transition is accepted, the next call runs under the new phase's prompt and tools
@@ -230,4 +231,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-3 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-4 files=8 sha256=...`), so an edit without a bump shows.

@@ -19,8 +19,8 @@ working rules, update this file in that step's commit.
   decision 43) is done. T9 (2026-12-01: the action prompt suggests candidate actions,
   `PROMPTS_VERSION=draft-2`) and T10 (prompts: unknown facts, record at once, answer the
   user; `draft-3`) are done; findings of two manual conversations are in "Open items" of
-  `plans/chat-progress.md`. Next proposed: T11 (recent dates in `date_line`). Otherwise
-  nothing is active: ask the user (candidates: the "Open
+  `plans/chat-progress.md`. T11 (a calendar of today ±7 days in the turn prompt for
+  relative dates; `draft-4`) is done. Otherwise nothing is active: ask the user (candidates: the "Open
   items" below, or the parked E11, S3-S5 and D1).
 - Done (2026-11-27): the UI from another device on the network (H1: the Vite dev and
   preview servers proxy the API's paths, one origin, no CORS; the API stays on
