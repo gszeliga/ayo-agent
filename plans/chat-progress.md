@@ -32,7 +32,8 @@ facts in their own field, shorter replies; `draft-5`) is done. T14 (no hypothese
 people; no re-recording after a phase change; `draft-6`) is done. Proposed next: T15
 (which argument a rejected tool call failed on, as codes, in the trace; an API change) is
 done. T16 (a closing style reminder, last in the turn prompt; `draft-7`) is done; the
-`LLM_REASONING_EFFORT=none` experiment is the user's call.
+`LLM_REASONING_EFFORT=none` experiment is the user's call. T17 (what counts as evidence and
+as a validated cause; `draft-8`) is done.
 
 What the UI steps start from:
 - The approved prototype (T0 below: link, version and what it settles) and the spec's UI
@@ -394,6 +395,15 @@ state). The summary prompt has never run against a real model.
   reply, 162 tokens. Replies of that case average 444 characters (max 850). Reasoning
   tokens are only in the logs: a `turn_traces` column would need a migration, API and UI
   changes (not done). Experiment offered: `LLM_REASONING_EFFORT=none` (no code).
+- **The `draft-7` run (2026-12-01, case `f76b0b5b…`, 9 turns, USD 0.013, stopped in
+  analyse)**: `where` in turn 1, `since` and "ayer por la tarde" -> 2026-11-30, the
+  standard provisional (no figure again), the operator remark recorded as process
+  conditions, nothing duplicated across the hop. But "muchas paradas cortas" was recorded
+  as evidence ("sin cifras todavía"), so the case moved to analyse before any data; and
+  after a conclusive A/B test the conclusion stayed a hypothesis asking for more data, so
+  no `validated_cause` and no action phase. One `log_event` retried after `invalid_json`.
+  Replies 240-480 characters (800 in the hop turn): T16 changed little. T17 addresses the
+  two judgement errors.
 - **A slow query embedding**: the same turn logged `embed_ms=5687` (Voyage, the free tier's
   rate limiter or a slow answer), almost half of a 12 s turn. Not looked into.
 - **A clearer error for OpenRouter's 404** (no endpoint for the parameters): it is
@@ -1000,3 +1010,13 @@ state). The summary prompt has never run against a real model.
   cut calls). `PROMPTS_VERSION` -> `draft-7`; `docs/copilot.md` lists the part. Tests: the
   reminder is last, once, in every phase; the parts order. Full suite 1781, ruff green.
   Not run against a model.
+- **T17 (2026-12-01), side step: what counts as evidence and as a validated cause.**
+  `log_event` descriptions: evidence is concrete data (a figure, measurement, count, time
+  or place) or a direct observation with detail, an impression is not; a validated cause
+  is confirmed by a test that switches the effect on or off, or data that rule out the
+  other causes, and the user agrees. `challenge.md`: an impression is a hypothesis at most,
+  ask for the figure. `analyse.md`: the validation criterion; once met, no more data
+  requests: summarise, ask the user, record `validated_cause` if they agree, propose
+  action. No content check in code (observations without figures are real evidence).
+  `PROMPTS_VERSION` -> `draft-8`. Test: the wording reaches the `log_event` spec. Full
+  suite 1782, ruff green. Not run against a model.

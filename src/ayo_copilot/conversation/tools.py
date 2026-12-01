@@ -102,10 +102,18 @@ def log_event_tool(phase: Phase) -> ToolSpec:
     if not types:
         raise ValueError(f"log_event is not offered in phase {phase}")
     meanings = {
-        "evidence": "evidence: un dato o una observación que el usuario aporta",
+        "evidence": (
+            "evidence: un dato concreto que el usuario aporta (una cifra, una medida, un"
+            " recuento, una hora o un lugar) o una observación directa con detalle; una"
+            " impresión sin datos no es evidencia"
+        ),
         "hypothesis": "hypothesis: una posible causa aún sin confirmar",
         "hypothesis_discarded": "hypothesis_discarded: una hipótesis que los datos descartan",
-        "validated_cause": "validated_cause: una causa confirmada por la evidencia",
+        "validated_cause": (
+            "validated_cause: una causa confirmada: una prueba que activa o elimina el efecto"
+            " (por ejemplo, volver al material anterior), o datos que descartan las demás"
+            " causas, y el usuario está de acuerdo"
+        ),
     }
     return ToolSpec(
         name="log_event",

@@ -110,6 +110,13 @@ def test_log_event_enum_is_restricted_per_phase() -> None:
         log_event_tool("understand")
 
 
+def test_log_event_says_what_counts_as_evidence_and_as_a_validated_cause() -> None:
+    (spec,) = [s for s in tools_for_phase("analyse") if s.name == "log_event"]
+    assert "una impresión sin datos no es evidencia" in spec.description
+    assert "una prueba que activa o elimina el efecto" in spec.description
+    assert "el usuario está de acuerdo" in spec.description
+
+
 @pytest.mark.parametrize(
     ("phase", "expected"),
     [
