@@ -10,7 +10,7 @@ Plan agreed 2026-12-01, extended the same day with R4b (below). R1-R3 are done. 
 billed runs showed that retrieval does not help yet: `engine`'s chunks were useless,
 and in `model` mode Haiku searched once in 7 turns and found nothing (method queries
 score 0.41-0.44, near noise). **Next: R4b-1 (hybrid search), brief first**; then R4 with
-R4b-2 (one re-embedding), R4b-3, R6. The chat's T19 (validation bar) waits for the
+R4b-2 (one re-embedding), R4b-3, R4c (search AYO's methods first: decision 7), R6. The chat's T19 (validation bar) waits for the
 user's choice and may go first (`plans/chat-progress.md`, "Next").
 
 ## The problem (2026-12-01)
@@ -51,6 +51,13 @@ chunks), read from the stored chunks without any Voyage call:
    sentences ("Possible causes documented in structured form and completed in Ishikawa
    diagram(s)"); 40 skips 21% (518 too short, 142 mostly digits or symbols, 59 tables of
    contents), and the samples were table borders, form templates and number rows.
+7. **AYO's knowledge base is the company's reference for methods** (the user, 2026-12-01):
+   AYO may shape a method differently from the textbook (their templates, names, steps),
+   so the copilot should check it before explaining a method, not only when it does not
+   know the answer. Haiku skipped searches for textbook questions (answered right), which
+   would hide AYO's own conventions. It becomes a guidance step (R4c) **after R4b**, once
+   searches find method documents; pushing searches that find nothing would only add
+   cost.
 
 ## Plan (one commit per step, brief first, stop after each)
 - [x] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
@@ -90,6 +97,10 @@ chunks), read from the stored chunks without any Voyage call:
     the tool's description asks for Spanish and English, or the engine searches once
     per language (one more query embedding per search). Brief to pick one.
   - Reranking (Voyage `rerank-2.5`, billed per search) stays in R6, ideally after R5.
+- [ ] **R4c** The search guidance after R4b (decision 7): the knowledge base is AYO's
+  reference for methods and templates; search it before explaining a method and follow
+  its way when it differs from general practice, citing the document. `PROMPTS_VERSION`
+  bump; checked with the method-question script (billed, the user's call).
 - [ ] **R5** Measure (option D): a small Spanish evaluation set (10-15 questions with the
   documents expected) run through `/admin/search`. **Blocked**: S3's case format is to be
   agreed with ayo (decision 10 in `plans/search-progress.md`); unpark only when the user
@@ -107,8 +118,7 @@ chunks), read from the stored chunks without any Voyage call:
   `engine` turn in the R3 comparison. For R4.
 - **Haiku rarely searches**: it answers well-known methods (OEE losses, an F test) from
   its own knowledge, which was right both times. Searching pays only for AYO's own way
-  of working; revisit the guidance after R4b, not before (no point pushing searches
-  that find nothing).
+  of working; the guidance changes in R4c (decision 7), after R4b.
 - Retrieval only runs in `analyse` by default; whether challenge and action should search
   is part of R6 (the user's `.env` has a commented `RETRIEVAL_PHASES=challenge,analyse,action`).
 
