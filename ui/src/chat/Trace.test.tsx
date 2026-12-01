@@ -71,15 +71,38 @@ const RICH_TURN = withTrace(makeTurn(3, { phase: 'challenge', phaseAfter: 'analy
   retrieval_error: 'embedding_failed',
   duration_ms: 4500,
   tool_calls: [
-    { name: 'log_event', ok: true, error_code: null, target: null, missing: [] },
+    {
+      name: 'log_event',
+      ok: true,
+      error_code: null,
+      target: null,
+      missing: [],
+      argument_errors: [],
+    },
+    {
+      name: 'log_event',
+      ok: false,
+      error_code: 'invalid_arguments',
+      target: null,
+      missing: [],
+      argument_errors: ['content:maxLength', 'event_type:enum'],
+    },
     {
       name: 'propose_transition',
       ok: false,
       error_code: 'criteria_not_met',
       target: 'action',
       missing: ['validated_cause', 'evidence_count'],
+      argument_errors: [],
     },
-    { name: 'propose_transition', ok: true, error_code: null, target: 'analyse', missing: [] },
+    {
+      name: 'propose_transition',
+      ok: true,
+      error_code: null,
+      target: 'analyse',
+      missing: [],
+      argument_errors: [],
+    },
   ],
   usage: {
     llm_calls: 4,
@@ -108,7 +131,7 @@ test('each entry sums up its turn, newest first, the newest open', async () => {
   expect(toggleOf(entry(inspector, 2))).toHaveAttribute('aria-expanded', 'false')
   expect(toggleOf(rich)).toHaveTextContent('Turn 3Challenge → Analyse')
   expect(toggleOf(rich)).toHaveTextContent('4 calls · $0.0084 · 4.5 s')
-  for (const badge of ['Capped', 'Retrieval failed', '1 refused']) {
+  for (const badge of ['Capped', 'Retrieval failed', '2 refused']) {
     expect(within(toggleOf(rich)).getByText(badge)).toBeVisible()
   }
   expect(within(toggleOf(entry(inspector, 2))).queryByText('Capped')).toBeNull()
@@ -118,6 +141,7 @@ test('each entry sums up its turn, newest first, the newest open', async () => {
   )
   expect(calls.map((li) => li.textContent)).toEqual([
     'log_event accepted',
+    'log_event refused (invalid_arguments) · arguments: content:maxLength, event_type:enum',
     'propose_transition → Action refused (criteria_not_met) · missing: validated_cause, evidence_count',
     'propose_transition → Analyse accepted',
   ])
@@ -389,7 +413,7 @@ describe('in Spanish', () => {
     const rich = entryEs(inspector, 3)
     expect(toggleOf(rich)).toHaveTextContent('Turno 3Cuestionar → Analizar')
     expect(toggleOf(rich)).toHaveTextContent('4 llamadas · 0,0084 $ · 4,5 s')
-    for (const badge of ['Tope alcanzado', 'Recuperación fallida', '1 rechazada']) {
+    for (const badge of ['Tope alcanzado', 'Recuperación fallida', '2 rechazadas']) {
       expect(within(toggleOf(rich)).getByText(badge)).toBeVisible()
     }
     const calls = within(
@@ -397,6 +421,7 @@ describe('in Spanish', () => {
     ).getAllByRole('listitem')
     expect(calls.map((li) => li.textContent)).toEqual([
       'log_event aceptada',
+      'log_event rechazada (invalid_arguments) · argumentos: content:maxLength, event_type:enum',
       'propose_transition → Actuar rechazada (criteria_not_met) · faltan: validated_cause, evidence_count',
       'propose_transition → Analizar aceptada',
     ])

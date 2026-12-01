@@ -212,6 +212,8 @@ export const chat = {
     accepted: 'accepted',
     refusedCall: 'refused',
     missing: 'missing:',
+    // A refused call's argument codes follow, such as content:maxLength.
+    argumentErrors: 'arguments:',
     retrieved: 'Retrieved',
     // <error/> is the API's error code, in monospace.
     searchFailed: 'The knowledge search failed: <error/>',

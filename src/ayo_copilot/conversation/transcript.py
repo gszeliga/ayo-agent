@@ -121,6 +121,8 @@ def _tool_call(call: ToolCallTrace) -> str:
     reason = call.error_code or "error"
     if call.missing:
         reason += f": {', '.join(call.missing)}"
+    if call.argument_errors:
+        reason += f": {', '.join(call.argument_errors)}"
     return f"{name} refused ({reason})"
 
 

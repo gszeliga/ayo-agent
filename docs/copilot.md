@@ -116,7 +116,8 @@ admin view is cross-tenant: there is no tenant parameter.
 
 - Each item is one committed turn: `turn`, `phase_before`, `phase_after`, the user's
   message, the reply and the trace (model, prompts version, `usage`, duration,
-  `capped`, `retrieval_error`, the tool calls with outcome, `target` and `missing`, and
+  `capped`, `retrieval_error`, the tool calls with outcome, `target`, `missing` and
+  `argument_errors`, and
   the retrieved chunks with `chunk_id`, `doc_id`, the document's current title,
   `document_deleted`, `chunk_index` and similarity). No prompts, tool arguments or chunk text.
 - Each turn stores exactly one user message and one reply, so the n-th of each is turn n.
@@ -204,7 +205,9 @@ after, the models used, `PROMPTS_VERSION`, the number of model calls, token and 
 (empty when the provider did not report them), each tool call's name, outcome and error
 code (for `propose_transition` also the proposed phase, and on `criteria_not_met` the
 missing items as codes such as `evidence` or `since`; traces written before 2026-11-16
-lack both), the retrieved chunk ids with their similarity and document, the retrieval error
+lack both; on `invalid_arguments`, which argument failed and on which rule, as
+`<argument>:<rule>` codes such as `content:maxLength`, built from the tool's schema and never
+from the values, since 2026-12-01), the retrieved chunk ids with their similarity and document, the retrieval error
 (`embedding_failed`) if any, whether a cap stopped the turn, and the duration. It never
 holds content: no prompts, messages, tool arguments, results or retrieved text. The logs
 follow the same rule (one line per turn with the same metadata).

@@ -349,6 +349,30 @@ def test_invalid_json_is_not_executed_and_a_retry_works(db_pool: ConnectionPool)
     ]
 
 
+def test_refused_arguments_reach_the_trace_as_codes_only(db_pool: ConnectionPool) -> None:
+    problem_id = new_case(db_pool)
+    secret = "Valor confidencial del cliente"
+    llm = FakeLLMProvider(
+        [
+            tool_calls_response(tool_call("record_field", {"field": "what", "value": secret * 40})),
+            text_response("Anotado."),
+        ]
+    )
+
+    make_engine(db_pool, llm).handle_turn(problem_id, "Hay merma")
+
+    (trace,) = traces(db_pool, problem_id)
+    assert trace["tool_calls"] == [
+        {
+            "name": "record_field",
+            "ok": False,
+            "error_code": "invalid_arguments",
+            "argument_errors": ["value:maxLength"],
+        }
+    ]
+    assert secret not in str(trace)
+
+
 # --- 5. unknown and not-offered tools -----------------------------------------------------
 
 

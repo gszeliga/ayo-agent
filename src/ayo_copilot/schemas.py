@@ -1463,6 +1463,13 @@ class CaseToolCall(BaseModel):
         " the target phase still needs (`what`, `evidence`, ...); empty otherwise.",
         examples=[["evidence"]],
     )
+    argument_errors: list[str] = Field(
+        description="Refused with `invalid_arguments`: which argument failed and on which"
+        " rule, as `<argument>:<rule>` codes (a JSON Schema keyword, or `empty`), at most"
+        " five; `(arguments)` when the argument is not one the tool defines. Never the"
+        " values. Empty otherwise, and in traces recorded before it was stored.",
+        examples=[["content:maxLength"]],
+    )
 
 
 class CaseRetrievedChunk(BaseModel):
@@ -1572,6 +1579,7 @@ class CaseTurn(BaseModel):
                         error_code=call.error_code,
                         target=call.target,
                         missing=list(call.missing),
+                        argument_errors=list(call.argument_errors),
                     )
                     for call in trace.tool_calls
                 ],

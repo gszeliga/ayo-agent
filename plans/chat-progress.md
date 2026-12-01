@@ -30,7 +30,8 @@ of today ±7 days in the turn prompt, for relative dates; `draft-4`) is done. T1
 `ayo-llm-check models`; decision 44) is done. T13 ("Para avanzar" in the case record,
 facts in their own field, shorter replies; `draft-5`) is done. T14 (no hypotheses about
 people; no re-recording after a phase change; `draft-6`) is done. Proposed next: T15
-(which argument a rejected tool call failed on, as codes, in the trace; an API change).
+(which argument a rejected tool call failed on, as codes, in the trace; an API change) is
+done. Next: a brief for reply verbosity (the user's request; T13's rule had no effect).
 
 What the UI steps start from:
 - The approved prototype (T0 below: link, version and what it settles) and the spec's UI
@@ -968,3 +969,17 @@ state). The summary prompt has never run against a real model.
   duplicate check in code (the duplicates differ in wording) and no content filter for
   people. `PROMPTS_VERSION` -> `draft-6`. Tests: the hop line has the sentence only after
   a change. Not run against a model.
+- **T15 (2026-12-01), side step: a refused tool call's argument codes in the trace.** From
+  turn 10 of case `7e0e5d9a…` (a `log_event` refused with `invalid_arguments`, cause
+  unknown). `tools._argument_error_codes`: `<argument>:<rule>` per JSON Schema error (the
+  keyword; `required` names the missing schema properties; an argument the schema does
+  not define reads `(arguments)`, so a key's name never leaks) and `<key>:empty` for text
+  empty after cleaning; unique, at most `ARGUMENT_ERRORS_MAX` (5). `ToolOutcome`,
+  `ToolCallTrace` (jsonb, written only when non-empty; older rows read `()`), the engine,
+  `CaseToolCall.argument_errors` in `list_case_turns` (OpenAPI and `schema.d.ts`
+  regenerated), the Trace tab ("arguments:" / "argumentos:") and `ayo-transcript`. The
+  model still gets the full message. `invalid_json` and other refusals unchanged. Docs:
+  `copilot.md`. Tests: each code kind, the cap, no model names or values in the codes or
+  the repr; the engine stores codes only (a secret value absent from the trace); the trace
+  round trip and old rows; the API field; the transcript; the UI in both languages.
+  Full suite (1776), ruff, the OpenAPI and `gen:api` checks and `pnpm check` green.

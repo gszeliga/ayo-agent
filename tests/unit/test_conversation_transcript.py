@@ -216,6 +216,15 @@ def test_written_under_a_timestamped_name_and_never_overwritten(tmp_path: Path) 
             ToolCallTrace("propose_transition", False, "invalid_arguments"),
             "propose_transition refused (invalid_arguments)",
         ),
+        (
+            ToolCallTrace(
+                "log_event",
+                False,
+                "invalid_arguments",
+                argument_errors=("content:maxLength", "event_type:enum"),
+            ),
+            "log_event refused (invalid_arguments: content:maxLength, event_type:enum)",
+        ),
     ],
 )
 def test_tool_calls_show_the_proposed_phase(call: ToolCallTrace, text: str) -> None:
@@ -224,3 +233,17 @@ def test_tool_calls_show_the_proposed_phase(call: ToolCallTrace, text: str) -> N
     rendered = render_transcript(SESSION, view(MESSAGES, EVENTS), traces, written_at=NOW)
 
     assert f"- Tools: {text}\n" in rendered
+
+
+def test_tool_call_trace_keeps_argument_codes_and_reads_old_rows() -> None:
+    call = ToolCallTrace(
+        "log_event", False, "invalid_arguments", argument_errors=("content:maxLength",)
+    )
+    data = call.as_json()
+    assert data["argument_errors"] == ["content:maxLength"]
+    assert ToolCallTrace.from_json(data) == call
+    assert "argument_errors" not in ToolCallTrace("log_event", True).as_json()
+    old = ToolCallTrace.from_json(
+        {"name": "log_event", "ok": False, "error_code": "invalid_arguments"}
+    )
+    assert old.argument_errors == ()

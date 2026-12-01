@@ -34,6 +34,8 @@ class ToolCallTrace:
     # and in traces written before it was recorded) and the missing item codes.
     target: Phase | None = None
     missing: tuple[str, ...] = ()
+    # `invalid_arguments` only: `<argument>:<rule>` codes (never values); older rows lack it.
+    argument_errors: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name", self.name[:TRACE_TOOL_NAME_MAX])
@@ -43,20 +45,24 @@ class ToolCallTrace:
         if self.target is not None:
             data["target"] = self.target
             data["missing"] = list(self.missing)
+        if self.argument_errors:
+            data["argument_errors"] = list(self.argument_errors)
         return data
 
     @classmethod
     def from_json(cls, data: Mapping[str, Any]) -> "ToolCallTrace":
-        """Read back a stored call; older rows lack `target` and `missing`, and a value
-        that is not a known phase reads as None."""
+        """Read back a stored call; older rows lack `target`, `missing` and
+        `argument_errors`, and a value that is not a known phase reads as None."""
         target = data.get("target")
         missing = data.get("missing") or []
+        argument_errors = data.get("argument_errors") or []
         return cls(
             data["name"],
             data["ok"],
             data.get("error_code"),
             target=target if target in PHASES else None,
             missing=tuple(str(item) for item in missing) if target in PHASES else (),
+            argument_errors=tuple(str(code) for code in argument_errors),
         )
 
 

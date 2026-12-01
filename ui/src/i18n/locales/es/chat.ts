@@ -198,6 +198,7 @@ export const chat: Catalog['chat'] = {
     accepted: 'aceptada',
     refusedCall: 'rechazada',
     missing: 'faltan:',
+    argumentErrors: 'argumentos:',
     retrieved: 'Recuperado',
     searchFailed: 'La búsqueda de conocimiento ha fallado: <error/>',
     nothing: 'Nada',

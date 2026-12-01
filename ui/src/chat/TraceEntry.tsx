@@ -201,6 +201,18 @@ function ToolCallRow({ call, t }: { call: CaseToolCall; t: ChatT }) {
           ))}
         </span>
       )}
+      {call.argument_errors.length > 0 && (
+        <span className="text-muted-foreground">
+          {' '}
+          · {t('trace.argumentErrors')}{' '}
+          {call.argument_errors.map((code, i) => (
+            <span key={code}>
+              {i > 0 && ', '}
+              <code className="font-mono">{code}</code>
+            </span>
+          ))}
+        </span>
+      )}
     </li>
   )
 }

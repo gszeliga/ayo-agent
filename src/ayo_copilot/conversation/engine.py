@@ -299,7 +299,14 @@ def _trace(
         total_tokens=_sum_tokens([u.total_tokens for u in usages]),
         cost=_sum_cost([u.cost for u in usages]),
         tool_calls=tuple(
-            ToolCallTrace(o.name, o.ok, o.error_code, target=o.target, missing=o.missing)
+            ToolCallTrace(
+                o.name,
+                o.ok,
+                o.error_code,
+                target=o.target,
+                missing=o.missing,
+                argument_errors=o.argument_errors,
+            )
             for o in outcomes
         ),
         retrieved=tuple(retrieval.retrieved.values()),

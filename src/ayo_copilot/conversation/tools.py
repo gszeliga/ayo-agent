@@ -14,12 +14,12 @@ to the model. Logs and traces carry the tool name and `error_code`, never the re
 """
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, ValidationError
 
 from ayo_copilot.conversation.case import (
     ACTION_STATUSES,
@@ -51,6 +51,8 @@ ACTION_OWNER_MAX = 100
 REASONING_MAX = 500
 # Each schema error message sent back to the model is capped (it may echo the value).
 _SCHEMA_DETAIL_MAX = 200
+# A refused call's argument error codes kept for the trace (`content:maxLength`, ...).
+ARGUMENT_ERRORS_MAX = 5
 
 # The annotation types `log_event` may record, per phase.
 LOG_EVENT_TYPES: dict[Phase, tuple[EventType, ...]] = {
@@ -197,6 +199,9 @@ class ToolOutcome:
     # what the case lacks for it on `criteria_not_met`. Codes, never content.
     target: Phase | None = None
     missing: tuple[str, ...] = ()
+    # `invalid_arguments` only: `<argument>:<rule>` codes built from the tool's schema,
+    # never from the model's output (see `_argument_error_codes`).
+    argument_errors: tuple[str, ...] = ()
 
     def content(self) -> str:
         """The result as the tool message's content."""
@@ -211,9 +216,40 @@ def _success(name: str, **result: Any) -> ToolOutcome:
     return ToolOutcome(name, True, None, {"ok": True, **result})
 
 
-def _schema_errors(spec: ToolSpec, arguments: Mapping[str, Any]) -> list[str]:
+def _invalid(name: str, detail: str, codes: Sequence[str]) -> ToolOutcome:
+    outcome = _error(name, "invalid_arguments", detail)
+    unique = tuple(dict.fromkeys(codes))[:ARGUMENT_ERRORS_MAX]
+    return replace(outcome, argument_errors=unique)
+
+
+def _schema_errors(spec: ToolSpec, arguments: Mapping[str, Any]) -> list[ValidationError]:
     validator = Draft202012Validator(dict(spec.parameters))
-    errors = sorted(validator.iter_errors(dict(arguments)), key=lambda e: list(e.path))
+    return sorted(validator.iter_errors(dict(arguments)), key=lambda e: list(e.path))
+
+
+def _argument_error_codes(spec: ToolSpec, errors: Sequence[ValidationError]) -> list[str]:
+    """`<argument>:<rule>` per error, for the trace. Only names the schema defines and
+    JSON Schema keywords: an unknown key's name, or any value, could be customer content."""
+    properties = set(spec.parameters.get("properties", {}))
+    codes: list[str] = []
+    for error in errors:
+        rule = str(error.validator)
+        if rule == "required" and isinstance(error.instance, Mapping):
+            required = error.validator_value if isinstance(error.validator_value, list) else []
+            codes += [
+                f"{name}:required"
+                for name in required
+                if name in properties and name not in error.instance
+            ]
+            continue
+        top = error.path[0] if error.path else None
+        where = top if isinstance(top, str) and top in properties else "(arguments)"
+        codes.append(f"{where}:{rule}")
+    return codes
+
+
+def _schema_messages(errors: Sequence[ValidationError]) -> list[str]:
+    """The errors for the model (never logged or traced: they may echo the value)."""
     found = []
     for error in errors:
         where = "/".join(str(part) for part in error.path) or "(arguments)"
@@ -250,12 +286,16 @@ def execute_tool(
         )
     schema_errors = _schema_errors(spec, call.arguments)
     if schema_errors:
-        return _error(name, "invalid_arguments", "; ".join(schema_errors))
+        return _invalid(
+            name,
+            "; ".join(_schema_messages(schema_errors)),
+            _argument_error_codes(spec, schema_errors),
+        )
     arguments = dict(call.arguments)
     for key in tool.text_arguments:
         arguments[key] = clean_text(arguments[key])
         if not arguments[key]:
-            return _error(name, "invalid_arguments", f"{key}: is empty")
+            return _invalid(name, f"{key}: is empty", [f"{key}:empty"])
     return tool.handler(snapshot, changes, arguments, allow_transition)
 
 

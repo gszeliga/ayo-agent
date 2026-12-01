@@ -20,6 +20,7 @@ from ayo_copilot.conversation.case import (
     clean_text,
 )
 from ayo_copilot.conversation.tools import (
+    ARGUMENT_ERRORS_MAX,
     TOOL_NAMES,
     TOOLS,
     ToolOutcome,
@@ -229,6 +230,82 @@ def test_schema_violations_are_rejected(arguments: dict[str, Any], where: str) -
     assert outcome.result["detail"].startswith(f"{where}:")
     assert snapshot.case.missing_fields() == ["what", "where", "since", "standard"]
     assert changes.is_empty
+
+
+SECRET_VALUE = "Contenido confidencial del cliente"
+
+
+@pytest.mark.parametrize(
+    ("name", "phase", "arguments", "codes"),
+    [
+        ("record_field", "understand", {"field": "who", "value": "Marta"}, ("field:enum",)),
+        ("record_field", "understand", {"field": "what"}, ("value:required",)),
+        ("record_field", "understand", {}, ("field:required", "value:required")),
+        ("record_field", "understand", {"field": "what", "value": "x" * 501}, ("value:maxLength",)),
+        ("record_field", "understand", {"field": "what", "value": 5}, ("value:type",)),
+        ("record_field", "understand", {"field": "what", "value": " \x00 "}, ("value:empty",)),
+        (
+            "log_event",
+            "challenge",
+            {"event_type": "validated_cause", "content": "La boquilla"},
+            ("event_type:enum",),
+        ),
+        (
+            "log_event",
+            "analyse",
+            {"event_type": "evidence", "content": "x" * 1001},
+            ("content:maxLength",),
+        ),
+    ],
+)
+def test_refused_arguments_leave_codes_for_the_trace(
+    name: str, phase: Phase, arguments: dict[str, Any], codes: tuple[str, ...]
+) -> None:
+    outcome = run(new_snapshot(phase), TurnChanges(), name, arguments)
+    assert_error(outcome, "invalid_arguments")
+    assert outcome.argument_errors == codes
+
+
+def test_argument_codes_never_carry_names_or_values_from_the_model() -> None:
+    outcome = run(
+        new_snapshot("understand"),
+        TurnChanges(),
+        "record_field",
+        {"field": SECRET_VALUE, "value": SECRET_VALUE * 30, SECRET_VALUE: SECRET_VALUE},
+    )
+    assert outcome.argument_errors == (
+        "(arguments):additionalProperties",
+        "field:enum",
+        "value:maxLength",
+    )
+    assert SECRET_VALUE not in " ".join(outcome.argument_errors)
+    assert SECRET_VALUE not in repr(outcome)
+
+
+def test_argument_codes_are_capped_and_unique() -> None:
+    arguments = {f"extra{i}": i for i in range(9)} | {"field": 1, "value": 2}
+    outcome = run(new_snapshot("understand"), TurnChanges(), "record_field", arguments)
+    codes = outcome.argument_errors
+    assert len(codes) == len(set(codes)) <= ARGUMENT_ERRORS_MAX
+
+
+def test_accepted_and_other_refusals_have_no_argument_codes() -> None:
+    assert (
+        run(
+            new_snapshot("understand"),
+            TurnChanges(),
+            "record_field",
+            {"field": "what", "value": "Merma"},
+        ).argument_errors
+        == ()
+    )
+    outcome = run(
+        new_snapshot("understand"),
+        TurnChanges(),
+        "update_action",
+        {"action_id": 99, "status": "done"},
+    )
+    assert outcome.argument_errors == ()
 
 
 def test_schema_detail_is_capped_per_error() -> None:

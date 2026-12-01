@@ -972,6 +972,14 @@ export interface components {
          */
         CaseToolCall: {
             /**
+             * Argument Errors
+             * @description Refused with `invalid_arguments`: which argument failed and on which rule, as `<argument>:<rule>` codes (a JSON Schema keyword, or `empty`), at most five; `(arguments)` when the argument is not one the tool defines. Never the values. Empty otherwise, and in traces recorded before it was stored.
+             * @example [
+             *       "content:maxLength"
+             *     ]
+             */
+            argument_errors: string[];
+            /**
              * Error Code
              * @description Why it was refused (`invalid_arguments`, `criteria_not_met`, `transition_not_allowed`, ...); null when accepted.
              * @example criteria_not_met

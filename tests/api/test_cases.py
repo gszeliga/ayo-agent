@@ -589,6 +589,12 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
         tool_calls=[
             {"name": "log_event", "ok": True, "error_code": None},
             {
+                "name": "log_event",
+                "ok": False,
+                "error_code": "invalid_arguments",
+                "argument_errors": ["content:maxLength"],
+            },
+            {
                 "name": "propose_transition",
                 "ok": False,
                 "error_code": "criteria_not_met",
@@ -653,6 +659,15 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
                     "error_code": None,
                     "target": None,
                     "missing": [],
+                    "argument_errors": [],
+                },
+                {
+                    "name": "log_event",
+                    "ok": False,
+                    "error_code": "invalid_arguments",
+                    "target": None,
+                    "missing": [],
+                    "argument_errors": ["content:maxLength"],
                 },
                 {
                     "name": "propose_transition",
@@ -660,6 +675,7 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
                     "error_code": "criteria_not_met",
                     "target": "analyse",
                     "missing": ["evidence"],
+                    "argument_errors": [],
                 },
                 {
                     "name": "propose_transition",
@@ -667,6 +683,7 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
                     "error_code": None,
                     "target": "analyse",
                     "missing": [],
+                    "argument_errors": [],
                 },
             ],
             "retrieved": [],

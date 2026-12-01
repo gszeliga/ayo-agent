@@ -573,6 +573,19 @@
       "CaseToolCall": {
         "description": "One tool call of the turn: its name and outcome, never its arguments or result.",
         "properties": {
+          "argument_errors": {
+            "description": "Refused with `invalid_arguments`: which argument failed and on which rule, as `<argument>:<rule>` codes (a JSON Schema keyword, or `empty`), at most five; `(arguments)` when the argument is not one the tool defines. Never the values. Empty otherwise, and in traces recorded before it was stored.",
+            "examples": [
+              [
+                "content:maxLength"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Argument Errors",
+            "type": "array"
+          },
           "error_code": {
             "anyOf": [
               {
@@ -646,7 +659,8 @@
           "ok",
           "error_code",
           "target",
-          "missing"
+          "missing",
+          "argument_errors"
         ],
         "title": "CaseToolCall",
         "type": "object"
