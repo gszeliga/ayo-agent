@@ -34,6 +34,7 @@ people; no re-recording after a phase change; `draft-6`) is done. Proposed next:
 done. T16 (a closing style reminder, last in the turn prompt; `draft-7`) is done; the
 `LLM_REASONING_EFFORT=none` experiment is the user's call. T17 (what counts as evidence and
 as a validated cause; `draft-8`) is done.
+Retrieval quality continues as its own milestone: `plans/retrieval-progress.md`.
 
 What the UI steps start from:
 - The approved prototype (T0 below: link, version and what it settles) and the spec's UI

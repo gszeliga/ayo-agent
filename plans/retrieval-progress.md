@@ -1,0 +1,81 @@
+# Retrieval quality milestone: plan and progress
+
+The knowledge the copilot retrieves during a conversation, made useful. There is no spec
+file: the request ("how can we improve the quality of the retrieved chunks? They all look
+useless to me", 2026-12-01), the diagnosis below and the decisions are the agreement. It
+follows the test chat's side steps T9-T17 (`plans/chat-progress.md`).
+
+## Next (resume here)
+Plan agreed 2026-12-01. **Next: R1** (variety and junk filter); its brief was approved in
+outline; confirm the cap (2 per document), the pool factor (x4) and the junk rule before
+starting.
+
+## The problem (2026-12-01)
+Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
+chunks), read from the stored chunks without any Voyage call:
+1. **The query describes the incident, so it finds other incidents.** `build_query` joins
+   what, where, the last message, the evidence and the hypotheses (up to 2,000
+   characters). It matches training examples of other problems (napkin waste, a
+   breakdown), not method guidance (how to analyse short stops, material variation).
+2. **Noisy chunks from converted slide decks**: a table of contents ("5.2 Manufacturing
+   Process problems ……"), VSM number grids ("1 seg 0,05d 1 seg 0,05d…"), `<!-- image -->`
+   placeholders.
+3. **The same chunks every turn, from one document**: turns 7, 8 and 9 got nearly the same
+   five, three from "Problem Solving" (the stable what/where dominate the query; no cap
+   per document).
+4. **Nothing stands out**: similarities 0.64-0.69. No validated threshold
+   (`RETRIEVAL_MIN_SIMILARITY` unset; the evaluation harness S3-S5 is parked). The
+   knowledge base is training material, so some answers may simply not be in it.
+
+## Decisions (agreed 2026-12-01)
+1. **Chunks seen in earlier turns are not skipped.** The model only sees the current
+   turn's knowledge (earlier turns' blocks are not in its context), so skipping them would
+   hide the best ones.
+2. **`POST /admin/search` stays unfiltered** (the test search screen shows the raw ranking,
+   useful to judge the knowledge base); the copilot's selection applies to conversations.
+3. **Search queries are never logged or traced**, the model-written ones included (as
+   everywhere: `CLAUDE.md`, conventions).
+4. **The model-written search comes behind a switch**, `RETRIEVAL_MODE=auto|tool`,
+   default `auto` (today's behaviour); a new default only after a comparison, as its own
+   step.
+5. **Billed runs stay the user's call** (persona runs, re-embedding, evaluation queries):
+   call counts and a cost estimate first.
+
+## Plan (one commit per step, brief first, stop after each)
+- [ ] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
+  `select_chunks(results, top_k, max_per_document)` and `is_low_content(text)` (after
+  dropping `<!-- image -->`: fewer than 80 letters, letters under half the characters, or a
+  dot leader of 6+ dots). The engine asks `search()` for `top_k x 4` (at most 50) and keeps
+  `RETRIEVAL_TOP_K`. Setting `RETRIEVAL_MAX_PER_DOCUMENT` (default 2). No billed call;
+  checked on the stored pools of existing traces.
+- [ ] **R2** The model writes the search, engine part (option A, first half): a
+  `search_knowledge(query)` tool (at most 300 characters) in the phases of
+  `RETRIEVAL_PHASES` when `RETRIEVAL_MODE=tool`; the engine runs it (R1's selection) and
+  returns the chunks as the tool result inside the same `<referencia>` data block,
+  neutralized, with titles; at most `RETRIEVAL_MAX_SEARCHES` per turn (default 2); the
+  trace records the chunks and the call, never the query. Tested with the fake model.
+- [ ] **R3** The model writes the search, prompts (option A, second half): when to search
+  (a method question, not the incident; only when it helps), cite the document;
+  `PROMPTS_VERSION` bump. Then a comparison run, `auto` vs `tool` (billed, the user's
+  call).
+- [ ] **R4** Cleaner chunks at ingestion (option C): drop tables of contents, image
+  placeholders and number-only content when chunking; `CHUNKER_VERSION` bump; reprocess the
+  knowledge base (billed re-embedding of ~3,500 chunks, cents; the user's OK). To plan
+  together with K14 (docling enrichments, `plans/kb-import-progress.md`).
+- [ ] **R5** Measure (option D): a small Spanish evaluation set (10-15 questions with the
+  documents expected) run through `/admin/search`. **Blocked**: S3's case format is to be
+  agreed with ayo (decision 10 in `plans/search-progress.md`); unpark only when the user
+  says so. Needed before a similarity threshold or reranking.
+- [ ] **R6** Decide: the default `RETRIEVAL_MODE`, `RETRIEVAL_PHASES` (today only
+  `analyse`), a threshold, reranking. Each a small step of its own, after R3-R5.
+
+## Open items
+- A query embedding took 5.7 s in one turn (`embed_ms=5687`, Voyage free tier: the rate
+  limiter or a slow answer); not looked into (also in `plans/chat-progress.md`).
+- Retrieval only runs in `analyse` by default; whether challenge and action should search
+  is part of R6 (the user's `.env` has a commented `RETRIEVAL_PHASES=challenge,analyse,action`).
+
+## Progress log
+- **Plan (2026-12-01).** Diagnosis from the stored chunks of case `f76b0b5b…`; options B, A,
+  C, D proposed in the chat; the user asked for a trackable plan before starting. This
+  file; `CLAUDE.md` points to it.
