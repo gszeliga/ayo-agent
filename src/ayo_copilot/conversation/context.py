@@ -25,6 +25,7 @@ from ayo_copilot.conversation.case import (
     Phase,
     clean_text,
 )
+from ayo_copilot.conversation.phases import TRANSITIONS, missing_for
 from ayo_copilot.conversation.prompt_files import PromptSet
 from ayo_copilot.llm.types import Message
 from ayo_copilot.search import SearchResult
@@ -81,6 +82,17 @@ KNOWLEDGE_FAILED = (
 )
 UNRECORDED = "(sin registrar)"
 NONE_YET = "- (ninguna)"
+# The record's "Para avanzar" section: what each transition still lacks (phases.missing_for).
+PROGRESS_TITLE = "Para avanzar"
+PROGRESS_READY = "se cumple; propón la transición"
+PROGRESS_REOPEN = "sin condiciones, solo si hay que cambiar el plan"
+_MISSING_LABELS = {
+    "evidence": "una evidencia registrada",
+    "validated_cause": "una causa validada",
+    "action": "al menos una acción",
+    "incomplete_actions": "responsable y fecha en todas las acciones",
+    "pending_actions": "que ninguna acción quede pendiente",
+}
 
 
 @dataclass(frozen=True)
@@ -195,8 +207,31 @@ def case_record(snapshot: CaseSnapshot, *, today: date, field_max_chars: int) ->
     )
     section("Causa validada", [_bullet(e.content) for e in _events(snapshot, "validated_cause")])
     section("Acciones", [_action_line(a, today) for a in snapshot.actions])
+    lines.extend(progress_lines(snapshot))
     body = "\n".join(lines)
     return f"{RECORD_INTRO}\n<{RECORD_TAG}>\n{body}\n</{RECORD_TAG}>"
+
+
+def progress_lines(snapshot: CaseSnapshot) -> list[str]:
+    """What each transition from the current phase still lacks, by the same rule that
+    accepts or rejects it, so the model need not work it out. None for a closed case."""
+    source = snapshot.case.state
+    targets = TRANSITIONS[source]
+    if not targets:
+        return []
+    lines = [f"{PROGRESS_TITLE}:"]
+    for target in targets:
+        if source == "followup" and target.phase == "action":
+            lines.append(f"- {target.phase}: {PROGRESS_REOPEN}")
+            continue
+        missing = missing_for(snapshot, target.phase)
+        if not missing:
+            lines.append(f"- {target.phase}: {PROGRESS_READY}")
+            continue
+        facts = [item for item in missing if item in FIELDS]
+        others = [_MISSING_LABELS[item] for item in missing if item not in FIELDS]
+        lines.append(f"- {target.phase}: falta {', '.join([*facts, *others])}")
+    return lines
 
 
 def _action_line(action: Action, today: date) -> str:

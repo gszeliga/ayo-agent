@@ -81,8 +81,9 @@ def record_field_tool() -> ToolSpec:
         description=(
             "Registra uno de los cuatro datos que definen el problema, en cuanto el usuario"
             " lo dice de forma clara: qué se desvía (what), dónde (where), desde cuándo"
-            " (since) y cuál es el estándar esperado (standard). Si el dato ya estaba"
-            " registrado, lo sustituye (sirve para corregirlo)."
+            " (since) y cuál es el estándar esperado (standard). Cada dato en su campo:"
+            " what, solo el síntoma y su cifra; where, la máquina, línea o zona. Si el dato"
+            " ya estaba registrado, lo sustituye (sirve para corregirlo)."
         ),
         parameters=_object(
             {

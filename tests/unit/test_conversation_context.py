@@ -213,6 +213,47 @@ def test_evidence_verbatim_and_discarded_as_one_line() -> None:
     assert "Mensaje que no va" not in text
 
 
+def progress(case: CaseSnapshot) -> list[str]:
+    lines = record(case).splitlines()
+    start = lines.index("Para avanzar:")
+    return lines[start + 1 : lines.index("</registro_caso>")]
+
+
+def test_progress_names_the_missing_facts_inside_the_record() -> None:
+    case = snapshot("understand", what="OEE al 68 %", since="2026-11-30", standard="85 %")
+
+    assert progress(case) == ["- challenge: falta where"]
+    case.case.where_ = "Prensa 2"
+    assert progress(case) == ["- challenge: se cumple; propón la transición"]
+
+
+def test_progress_in_challenge_analyse_and_action() -> None:
+    case = snapshot("challenge")
+    assert progress(case) == ["- analyse: falta una evidencia registrada"]
+    case.events.append(event("evidence", "20 paradas por turno"))
+    assert progress(case) == ["- analyse: se cumple; propón la transición"]
+
+    assert progress(snapshot("analyse")) == ["- action: falta una causa validada"]
+
+    case = snapshot("action")
+    assert progress(case) == ["- followup: falta al menos una acción"]
+    case.actions.append(Action("Revisar el alimentador", " ", date(2026, 12, 4)))
+    assert progress(case) == ["- followup: falta responsable y fecha en todas las acciones"]
+
+
+def test_progress_in_followup_and_none_when_closed() -> None:
+    case = snapshot("followup")
+    case.actions.append(Action("Revisar el alimentador", "Marta", date(2026, 12, 4)))
+    assert progress(case) == [
+        "- action: sin condiciones, solo si hay que cambiar el plan",
+        "- closed: falta que ninguna acción quede pendiente",
+    ]
+    case.actions[0].status = "done"
+    assert progress(case)[1] == "- closed: se cumple; propón la transición"
+
+    assert "Para avanzar" not in record(snapshot("closed"))
+
+
 def test_actions_with_ids_overdue_and_new_ones() -> None:
     case = snapshot("followup")
     case.actions += [

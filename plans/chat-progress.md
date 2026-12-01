@@ -27,7 +27,8 @@ conversation are in "Open items". T10 (2026-12-01: prompts for unknown facts, re
 at once, answering the user, proposing analyse; `draft-3`) is done. T11 (2026-12-01: a calendar
 of today ±7 days in the turn prompt, for relative dates; `draft-4`) is done. T12
 (`LLM_TEMPERATURE=default` for models that refuse it; a "refuses" column in
-`ayo-llm-check models`; decision 44) is done.
+`ayo-llm-check models`; decision 44) is done. T13 ("Para avanzar" in the case record,
+facts in their own field, shorter replies; `draft-5`) is done.
 
 What the UI steps start from:
 - The approved prototype (T0 below: link, version and what it settles) and the spec's UI
@@ -366,6 +367,12 @@ state). The summary prompt has never run against a real model.
   date ignored). The user set `LLM_MODEL=anthropic/claude-haiku-5.5` in `.env`; every call
   failed (404, no endpoint accepts `temperature`), hence T12. Next: rerun the persona with
   `LLM_TEMPERATURE=default` (billed, the user's call).
+- **The Haiku run (2026-12-01, `anthropic/claude-haiku-5.5`, `draft-4`, 9 turns, USD
+  0.0072)**: `since` right (2026-11-30: T11 works), the standard provisional and labelled
+  as T10 asks; but `where` never recorded ("prensa 2" folded into `what`, which also
+  repeated the standard), nothing recorded in turns 1-5, no transition proposed (the guard
+  still untested live), replies of 250-1,100 output tokens. T13 addresses where, what and
+  length.
 - **A clearer error for OpenRouter's 404** (no endpoint for the parameters): it is
   `llm_error`, `reason=http_404` now. A dedicated reason would read OpenRouter's error
   text, which is no stable contract; not done (T12).
@@ -925,3 +932,17 @@ state). The summary prompt has never run against a real model.
   be ruled out (fractions of a cent). Told the user. Fixed: the test, and the documented
   no-Docker command (`CLAUDE.md`, `docs/development.md`) is now
   `-m "not integration and not live"`. Full suite 1759 passed, ruff green.
+- **T13 (2026-12-01), side step: the model sees what each transition lacks.** From the
+  Haiku run (Open items). `context.progress_lines`: the case record ends with "Para
+  avanzar:", one line per target of the current phase from `phases.missing_for` (facts by
+  field name, the rest by Spanish labels), "se cumple; propón la transición" when met;
+  followup -> action reads "sin condiciones, solo si hay que cambiar el plan" (it is
+  always allowed, so "se cumple" would push a reopening); none when closed. The summary
+  shows the same record, so it gets the section too (the brief's default; no objection).
+  `understand.md`: each fact in its own field (the machine in where even if the symptom
+  names it; what without the standard; one call per fact). `record_field`'s description
+  says the same. `base.md`: at most three or four sentences and one question; long
+  explanations only when asked. `PROMPTS_VERSION` -> `draft-5`; `docs/copilot.md`. Tests:
+  the section per phase (understand missing where then met; challenge; analyse; action
+  without actions and with an owner missing; followup's two targets; none when closed).
+  Full suite 1762 passed (pytest's own exit code), ruff green. Not run against a model.

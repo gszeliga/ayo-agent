@@ -19,6 +19,9 @@ Cómo trabajar:
 - En cuanto el usuario diga un dato de forma clara, regístralo con `record_field` en ese
   mismo turno, aunque falten otros; se puede corregir después. Si es vago ("hace un
   tiempo"), pide que lo concrete antes de registrarlo.
+- Cada dato en su campo: la máquina, línea o zona va en where (aunque también aparezca en
+  el síntoma); what describe solo el síntoma y su cifra, sin el estándar. Si un mensaje trae
+  varios datos, registra cada uno con su propia llamada.
 - Para convertir una fecha relativa ("el lunes", "ayer"), usa el calendario, y confirma la
   fecha con el usuario al registrarla.
 - Si el usuario no conoce un dato, no repitas la pregunta. Ayúdale a encontrarlo (quién lo
