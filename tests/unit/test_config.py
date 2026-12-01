@@ -424,6 +424,8 @@ def test_conversation_defaults() -> None:
     assert settings.retrieval_top_k == 5
     assert settings.retrieval_min_similarity is None
     assert settings.retrieval_max_per_document == 2
+    assert settings.retrieval_mode == "engine"
+    assert settings.retrieval_max_searches == 2
     assert settings.common_tenant == "ayo"
     assert settings.context_max_messages == 12
     assert settings.max_tool_rounds == 6
@@ -468,6 +470,9 @@ def test_empty_retrieval_phases_mean_no_retrieval(monkeypatch: pytest.MonkeyPatc
         ({"retrieval_min_similarity": 1.5}, "retrieval_min_similarity"),
         ({"retrieval_min_similarity": -0.1}, "retrieval_min_similarity"),
         ({"retrieval_max_per_document": 0}, "retrieval_max_per_document"),
+        ({"retrieval_mode": "auto"}, "retrieval_mode"),
+        ({"retrieval_max_searches": 0}, "retrieval_max_searches"),
+        ({"retrieval_max_searches": 6}, "retrieval_max_searches"),
         ({"common_tenant": "AYO"}, "COMMON_TENANT"),
         ({"context_max_messages": 0}, "context_max_messages"),
         ({"max_tool_rounds": 0}, "max_tool_rounds"),

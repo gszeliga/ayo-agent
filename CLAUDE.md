@@ -10,8 +10,9 @@ working rules, update this file in that step's commit.
 ## Where things stand
 
 - **Active (2026-12-01): retrieval quality** (R1-R6). No spec file; diagnosis, decisions,
-  plan and log in `plans/retrieval-progress.md`. R1 (variety and junk filter) done.
-  **Next: R2** (the `search_knowledge` tool, engine part).
+  plan and log in `plans/retrieval-progress.md`. R1 (variety and junk filter) and R2
+  (`search_knowledge`, `RETRIEVAL_MODE=engine|model`) done. **Next: R3** (its prompts,
+  then a billed comparison).
 - Done (2026-11-30): U14, **Download** (Markdown) on a document's Content tab (edit offline,
   then Replace); log in `plans/ui-progress.md`. Online editing was evaluated, not planned.
 - **Side steps of the test chat (2026-11-27):** T6 (the fake embedder's vectors are

@@ -53,6 +53,10 @@ REASONING_MAX = 500
 _SCHEMA_DETAIL_MAX = 200
 # A refused call's argument error codes kept for the trace (`content:maxLength`, ...).
 ARGUMENT_ERRORS_MAX = 5
+# `search_knowledge` (RETRIEVAL_MODE=model): run by the engine, which has the pool and the
+# embedder; this module only defines and validates it.
+SEARCH_TOOL = "search_knowledge"
+SEARCH_QUERY_MAX = 300
 
 # The annotation types `log_event` may record, per phase.
 LOG_EVENT_TYPES: dict[Phase, tuple[EventType, ...]] = {
@@ -75,6 +79,19 @@ def _object(properties: dict[str, Any]) -> dict[str, Any]:
 
 def _text(max_length: int) -> dict[str, Any]:
     return {"type": "string", "minLength": 1, "maxLength": max_length}
+
+
+def search_knowledge_tool() -> ToolSpec:
+    return ToolSpec(
+        name=SEARCH_TOOL,
+        description=(
+            "Busca en la base de conocimiento de AYO (métodos y herramientas de resolución"
+            " de problemas). Escribe una pregunta de método, breve y concreta (por ejemplo:"
+            " cómo analizar paradas cortas por variación del material), no la descripción del"
+            " incidente. Lo encontrado aparece en el bloque de referencia del sistema."
+        ),
+        parameters=_object({"query": _text(SEARCH_QUERY_MAX)}),
+    )
 
 
 def record_field_tool() -> ToolSpec:
@@ -210,6 +227,9 @@ class ToolOutcome:
     # `invalid_arguments` only: `<argument>:<rule>` codes built from the tool's schema,
     # never from the model's output (see `_argument_error_codes`).
     argument_errors: tuple[str, ...] = ()
+    # `search_knowledge` only, once valid: the model's query (customer content: kept for
+    # the trace, never logged).
+    query: str | None = field(default=None, repr=False)
 
     def content(self) -> str:
         """The result as the tool message's content."""
@@ -266,6 +286,34 @@ def _schema_messages(errors: Sequence[ValidationError]) -> list[str]:
             message = message[: _SCHEMA_DETAIL_MAX - 3] + "..."
         found.append(f"{where}: {message}")
     return found
+
+
+def validate_search(call: ToolCall) -> str | ToolOutcome:
+    """The cleaned query of a `search_knowledge` call, or the outcome refusing it (the
+    same checks and argument codes as the other tools)."""
+    spec = search_knowledge_tool()
+    if call.arguments is None:
+        return _error(
+            SEARCH_TOOL, "invalid_json", f"the arguments are not valid JSON: {call.arguments_error}"
+        )
+    errors = _schema_errors(spec, call.arguments)
+    if errors:
+        return _invalid(
+            SEARCH_TOOL, "; ".join(_schema_messages(errors)), _argument_error_codes(spec, errors)
+        )
+    query = clean_text(call.arguments["query"])
+    if not query:
+        return _invalid(SEARCH_TOOL, "query: is empty", ["query:empty"])
+    return query
+
+
+def search_refused(code: str, detail: str, query: str | None = None) -> ToolOutcome:
+    """`search_limit`, `search_failed` or `tool_not_offered` for `search_knowledge`."""
+    return replace(_error(SEARCH_TOOL, code, detail), query=query)
+
+
+def search_done(query: str, found: int) -> ToolOutcome:
+    return replace(_success(SEARCH_TOOL, found=found), query=query)
 
 
 def execute_tool(

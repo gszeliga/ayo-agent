@@ -35,7 +35,10 @@ curl -s http://127.0.0.1:8000/copilot/sessions/$SESSION -H "X-API-Key: $ADMIN_AP
   empty case and link, so the retry continues it.
 - A knowledge-base failure does not fail the turn: the copilot says it could not
   consult it. Retrieval runs in `RETRIEVAL_PHASES` (default `analyse`) over the case's
-  tenant plus `COMMON_TENANT` (default `ayo`); see [search.md](search.md).
+  tenant plus `COMMON_TENANT` (default `ayo`); see [search.md](search.md). With
+  `RETRIEVAL_MODE=engine` (default) the engine searches with a query built from the case;
+  with `RETRIEVAL_MODE=model` the model searches with its own question through the
+  `search_knowledge` tool (at most `RETRIEVAL_MAX_SEARCHES` per turn).
 - A turn that closes the case ends there, with no further model call; if the model said
   nothing, the reply is a fixed closing message. A closed case takes no more messages
   (`409 case_closed`): a new problem needs a new `session_id`.
@@ -119,7 +122,8 @@ admin view is cross-tenant: there is no tenant parameter.
   `capped`, `retrieval_error`, the tool calls with outcome, `target`, `missing` and
   `argument_errors`, and
   the retrieved chunks with `chunk_id`, `doc_id`, the document's current title,
-  `document_deleted`, `chunk_index` and similarity). No prompts, tool arguments or chunk text.
+  `document_deleted`, `chunk_index` and similarity). No prompts, tool arguments or chunk text,
+  except a `search_knowledge` call's `query`.
 - Each turn stores exactly one user message and one reply, so the n-th of each is turn n.
 - To show the latest turns first, ask for `offset = max(0, total - limit)` and step back
   by `limit`; after a new turn, fetch `offset = total` and append. Turns are only added at
@@ -194,6 +198,7 @@ is accepted per turn; a second one gets `phase_hop_limit`.
 | `add_action` | action, followup | Adds an action with its owner and due date (`YYYY-MM-DD`); it gets its id when the turn is committed. |
 | `update_action` | action, followup | Sets a stored action to `pending` or `done`, by the id in the case record. |
 | `propose_transition` | every phase but closed | Proposes the next phase, with a reason. |
+| `search_knowledge` | `RETRIEVAL_PHASES`, only with `RETRIEVAL_MODE=model` | Searches the knowledge base with the model's question (at most 300 characters). The engine runs it (R1's selection: varied documents, no junk), adds what it found to the system prompt's reference block for the rest of the turn (without duplicates; dropped on a phase change) and answers `{"ok": true, "found": n}`. Refusals: `search_limit` (more than `RETRIEVAL_MAX_SEARCHES` this turn), `search_failed` (the embedder could not be reached; the trace's `retrieval_error`), `tool_not_offered`. |
 
 A call that cannot be applied is not executed; the model gets
 `{"ok": false, "error": "<code>", "detail": "..."}` and can correct itself. The codes:
@@ -211,9 +216,11 @@ missing items as codes such as `evidence` or `since`; traces written before 2026
 lack both; on `invalid_arguments`, which argument failed and on which rule, as
 `<argument>:<rule>` codes such as `content:maxLength`, built from the tool's schema and never
 from the values, since 2026-12-01), the retrieved chunk ids with their similarity and document, the retrieval error
-(`embedding_failed`) if any, whether a cap stopped the turn, and the duration. It never
-holds content: no prompts, messages, tool arguments, results or retrieved text. The logs
-follow the same rule (one line per turn with the same metadata).
+(`embedding_failed`) if any, whether a cap stopped the turn, and the duration. It holds no
+content (no prompts, messages, tool arguments, results or retrieved text) with one
+exception: a `search_knowledge` call's `query`, the model's question, kept so an admin can
+judge the searches (it may hold customer content, like the messages). The logs never
+hold it, nor any other content (one line per turn with the same metadata).
 
 To read a whole conversation with its traces, write its transcript:
 `uv run ayo-transcript <session_id>` (see

@@ -211,6 +211,11 @@ class ConversationSettings(BaseSettings):
     retrieval_min_similarity: float | None = Field(default=None, ge=0, le=1)
     # At most this many of a turn's chunks from one document (`conversation/retrieval.py`).
     retrieval_max_per_document: int = Field(default=2, ge=1, le=MAX_SEARCH_TOP_K)
+    # "engine": the engine searches with a query built from the case (once per phase per
+    # turn). "model": the model calls `search_knowledge` with its own question.
+    retrieval_mode: Literal["engine", "model"] = "engine"
+    # "model" mode: searches per turn, at most.
+    retrieval_max_searches: int = Field(default=2, ge=1, le=5)
     # Searched with the case's own tenant: the shared knowledge (AYO's method).
     common_tenant: str = "ayo"
     # Messages of the current phase sent to the model, at most.

@@ -6,8 +6,9 @@ useless to me", 2026-12-01), the diagnosis below and the decisions are the agree
 follows the test chat's side steps T9-T17 (`plans/chat-progress.md`).
 
 ## Next (resume here)
-Plan agreed 2026-12-01. R1 (variety and junk filter) is done. **Next: R2** (the
-`search_knowledge` tool, engine part): write its brief first.
+Plan agreed 2026-12-01. R1 (variety and junk filter) and R2 (the `search_knowledge` tool,
+engine part) are done. **Next: R3** (the prompts for `RETRIEVAL_MODE=model`, then a
+comparison run, billed): write its brief first.
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
@@ -32,11 +33,14 @@ chunks), read from the stored chunks without any Voyage call:
    hide the best ones.
 2. **`POST /admin/search` stays unfiltered** (the test search screen shows the raw ranking,
    useful to judge the knowledge base); the copilot's selection applies to conversations.
-3. **Search queries are never logged or traced**, the model-written ones included (as
-   everywhere: `CLAUDE.md`, conventions).
-4. **The model-written search comes behind a switch**, `RETRIEVAL_MODE=auto|tool`,
-   default `auto` (today's behaviour); a new default only after a comparison, as its own
-   step.
+3. **Search queries are never logged.** *Amended 2026-12-01 (R2, the user):* the
+   model's `search_knowledge` query **is stored** in the turn's trace (`tool_calls[].query`,
+   jsonb) and shown in the inspector's Trace tab, so its searches can be judged; it is
+   customer content like the messages, kept out of `repr` and never logged. Engine-built
+   queries stay unstored.
+4. **The model-written search comes behind a switch**, `RETRIEVAL_MODE=engine|model`
+   (named by the user, 2026-12-01, instead of `auto|tool`), default `engine` (today's
+   behaviour); a new default only after a comparison, as its own step.
 5. **Billed runs stay the user's call** (persona runs, re-embedding, evaluation queries):
    call counts and a cost estimate first.
 6. **The junk rule's letter minimum is 40, not the brief's 80** (R1, 2026-12-01, told to
@@ -52,16 +56,16 @@ chunks), read from the stored chunks without any Voyage call:
   dot leader of 6+ dots). The engine asks `search()` for `top_k x 4` (at most 50) and keeps
   `RETRIEVAL_TOP_K`. Setting `RETRIEVAL_MAX_PER_DOCUMENT` (default 2). No billed call;
   checked on the stored pools of existing traces.
-- [ ] **R2** The model writes the search, engine part (option A, first half): a
+- [x] **R2** The model writes the search, engine part (option A, first half): a
   `search_knowledge(query)` tool (at most 300 characters) in the phases of
-  `RETRIEVAL_PHASES` when `RETRIEVAL_MODE=tool`; the engine runs it (R1's selection) and
+  `RETRIEVAL_PHASES` when `RETRIEVAL_MODE=model`; the engine runs it (R1's selection) and
   returns the chunks as the tool result inside the same `<referencia>` data block,
   neutralized, with titles; at most `RETRIEVAL_MAX_SEARCHES` per turn (default 2); the
-  trace records the chunks and the call, never the query. Tested with the fake model.
+  trace records the chunks, the call and the query (decision 3), never the logs. Tested with the fake model.
 - [ ] **R3** The model writes the search, prompts (option A, second half): when to search
   (a method question, not the incident; only when it helps), cite the document;
-  `PROMPTS_VERSION` bump. Then a comparison run, `auto` vs `tool` (billed, the user's
-  call).
+  `PROMPTS_VERSION` bump. Then a comparison run, `engine` vs `model` (billed, the
+  user's call).
 - [ ] **R4** Cleaner chunks at ingestion (option C): drop tables of contents, image
   placeholders and number-only content when chunking; `CHUNKER_VERSION` bump; reprocess the
   knowledge base (billed re-embedding of ~3,500 chunks, cents; the user's OK). To plan
@@ -98,3 +102,26 @@ chunks), read from the stored chunks without any Voyage call:
   and order, junk skipped, `top_k`; the engine's pool request and two chunks of one
   document; settings. The engine tests' one-line chunk fixtures became sentences (they
   were junk by the new rule). Full suite 1798, ruff green. No billed call.
+- **R2 (2026-12-01): `search_knowledge`, engine part.** `tools.py`: the spec (`query`, at
+  most `SEARCH_QUERY_MAX` 300 characters; description: a method question, not the
+  incident), `validate_search` (the same schema checks and argument codes as the other
+  tools, plus `query:empty`), `search_done` / `search_refused`; `ToolOutcome.query`
+  (out of repr). `engine.py`: `_tools` adds the spec when `RETRIEVAL_MODE=model` and the
+  phase is in `RETRIEVAL_PHASES`; `_search_call` runs it (`tool_not_offered`,
+  `search_limit` past `RETRIEVAL_MAX_SEARCHES`, `search_failed` on an embedder error with
+  `retrieval_error`), merges new chunks into the turn's knowledge without duplicates and
+  answers `{"ok": true, "found": n}`; the results reach the next call through the same
+  `<referencia>` block (one path, one neutralization); `_retrieve` (the engine's own
+  search) only runs in `engine` mode, so a hop drops the knowledge in `model` mode;
+  `_search` shared by both. Settings `RETRIEVAL_MODE` (`engine`/`model`, default
+  `engine`) and `RETRIEVAL_MAX_SEARCHES` (1-5, default 2). The query in
+  `ToolCallTrace` (jsonb, out of repr), `CaseToolCall.query` in `list_case_turns`
+  (OpenAPI and `schema.d.ts` regenerated), the Trace tab ("query: “…”" / "consulta:")
+  and `ayo-transcript`. Docs: `configuration.md`, `.env.example`, `copilot.md` (tools
+  table, retrieval, the trace's one exception). No prompt change (R3). Tests (fake model and
+  embedder, `test_conversation_search_tool.py`): offered only in model mode and retrieval
+  phases; the query searched with the right tenants and pool, chunks in the next call's
+  block, no engine search; two searches merged, a third refused; invalid arguments and a
+  failed embedding; `tool_not_offered`; the query never in the logs (caplog). Plus
+  settings, the trace round trip and repr, the transcript, the API field, the UI in both
+  languages. No billed call.

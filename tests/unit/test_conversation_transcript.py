@@ -225,6 +225,10 @@ def test_written_under_a_timestamped_name_and_never_overwritten(tmp_path: Path) 
             ),
             "log_event refused (invalid_arguments: content:maxLength, event_type:enum)",
         ),
+        (
+            ToolCallTrace("search_knowledge", True, query="paradas cortas"),
+            'search_knowledge "paradas cortas" ok',
+        ),
     ],
 )
 def test_tool_calls_show_the_proposed_phase(call: ToolCallTrace, text: str) -> None:
@@ -247,3 +251,11 @@ def test_tool_call_trace_keeps_argument_codes_and_reads_old_rows() -> None:
         {"name": "log_event", "ok": False, "error_code": "invalid_arguments"}
     )
     assert old.argument_errors == ()
+
+
+def test_tool_call_trace_keeps_the_search_query_out_of_its_repr() -> None:
+    call = ToolCallTrace("search_knowledge", True, query="paradas cortas ZQX")
+    assert call.as_json()["query"] == "paradas cortas ZQX"
+    assert ToolCallTrace.from_json(call.as_json()) == call
+    assert "ZQX" not in repr(call)
+    assert "query" not in ToolCallTrace("log_event", True).as_json()

@@ -72,12 +72,22 @@ const RICH_TURN = withTrace(makeTurn(3, { phase: 'challenge', phaseAfter: 'analy
   duration_ms: 4500,
   tool_calls: [
     {
+      name: 'search_knowledge',
+      ok: true,
+      error_code: null,
+      target: null,
+      missing: [],
+      argument_errors: [],
+      query: 'cómo analizar paradas cortas',
+    },
+    {
       name: 'log_event',
       ok: true,
       error_code: null,
       target: null,
       missing: [],
       argument_errors: [],
+      query: null,
     },
     {
       name: 'log_event',
@@ -86,6 +96,7 @@ const RICH_TURN = withTrace(makeTurn(3, { phase: 'challenge', phaseAfter: 'analy
       target: null,
       missing: [],
       argument_errors: ['content:maxLength', 'event_type:enum'],
+      query: null,
     },
     {
       name: 'propose_transition',
@@ -94,6 +105,7 @@ const RICH_TURN = withTrace(makeTurn(3, { phase: 'challenge', phaseAfter: 'analy
       target: 'action',
       missing: ['validated_cause', 'evidence_count'],
       argument_errors: [],
+      query: null,
     },
     {
       name: 'propose_transition',
@@ -102,6 +114,7 @@ const RICH_TURN = withTrace(makeTurn(3, { phase: 'challenge', phaseAfter: 'analy
       target: 'analyse',
       missing: [],
       argument_errors: [],
+      query: null,
     },
   ],
   usage: {
@@ -140,6 +153,7 @@ test('each entry sums up its turn, newest first, the newest open', async () => {
     'listitem',
   )
   expect(calls.map((li) => li.textContent)).toEqual([
+    'search_knowledge · query: “cómo analizar paradas cortas” accepted',
     'log_event accepted',
     'log_event refused (invalid_arguments) · arguments: content:maxLength, event_type:enum',
     'propose_transition → Action refused (criteria_not_met) · missing: validated_cause, evidence_count',
@@ -420,6 +434,7 @@ describe('in Spanish', () => {
       within(rich).getByRole('group', { name: 'Llamadas a herramientas' }),
     ).getAllByRole('listitem')
     expect(calls.map((li) => li.textContent)).toEqual([
+      'search_knowledge · consulta: “cómo analizar paradas cortas” aceptada',
       'log_event aceptada',
       'log_event rechazada (invalid_arguments) · argumentos: content:maxLength, event_type:enum',
       'propose_transition → Actuar rechazada (criteria_not_met) · faltan: validated_cause, evidence_count',

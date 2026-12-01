@@ -24,7 +24,7 @@ messages, tool arguments, results or retrieved text.
 import logging
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -39,11 +39,20 @@ from ayo_copilot.conversation.query import build_query
 from ayo_copilot.conversation.reply import compose_reply
 from ayo_copilot.conversation.retrieval import pool_size, select_chunks
 from ayo_copilot.conversation.store import TurnCommit, commit_turn, load_snapshot
-from ayo_copilot.conversation.tools import ToolOutcome, execute_tool, tools_for_phase
+from ayo_copilot.conversation.tools import (
+    SEARCH_TOOL,
+    ToolOutcome,
+    execute_tool,
+    search_done,
+    search_knowledge_tool,
+    search_refused,
+    tools_for_phase,
+    validate_search,
+)
 from ayo_copilot.db.conversations import RetrievedTrace, ToolCallTrace, TraceRecord
 from ayo_copilot.ingestion.embedding import Embedder, EmbeddingError
 from ayo_copilot.llm.provider import LLMProvider
-from ayo_copilot.llm.types import LLMResponse, Message
+from ayo_copilot.llm.types import LLMResponse, Message, ToolCall, ToolSpec
 from ayo_copilot.search import search
 
 logger = logging.getLogger(__name__)
@@ -78,6 +87,8 @@ class _Retrieval:
 
     retrieved: dict[UUID, RetrievedTrace] = field(default_factory=dict)
     error: str | None = None
+    # `search_knowledge` calls run this turn (RETRIEVAL_MODE=model).
+    searches: int = 0
 
 
 def _utc_now() -> datetime:
@@ -168,7 +179,7 @@ class TurnEngine:
                     phase_changed_from=hopped_from,
                 ),
                 messages=[*base_messages, *exchange],
-                tools=list(tools_for_phase(phase)),
+                tools=self._tools(phase),
                 model=settings.llm_model_by_phase.get(phase),
             )
             responses.append(response)
@@ -179,9 +190,12 @@ class TurnEngine:
                 Message(role="assistant", content=response.text, tool_calls=response.tool_calls)
             )
             for call in response.tool_calls:
-                outcome = execute_tool(
-                    snapshot, changes, call, allow_transition=hops < settings.max_phase_hops
-                )
+                if call.name == SEARCH_TOOL:
+                    outcome, knowledge = self._search_call(call, snapshot, retrieval, knowledge)
+                else:
+                    outcome = execute_tool(
+                        snapshot, changes, call, allow_transition=hops < settings.max_phase_hops
+                    )
                 outcomes.append(outcome)
                 exchange.append(
                     Message(role="tool", content=outcome.content(), tool_call_id=call.id)
@@ -247,15 +261,23 @@ class TurnEngine:
         """Knowledge for the case's current phase: None when the phase does not retrieve,
         `failed` when the embedder could not be reached. Database errors propagate."""
         settings = self._settings
+        if settings.retrieval_mode != "engine":
+            return None
         if snapshot.case.state not in settings.retrieval_phases:
             return None
+        return self._search(snapshot, build_query(snapshot, user_text), retrieval)
+
+    def _search(self, snapshot: CaseSnapshot, query: str, retrieval: _Retrieval) -> Knowledge:
+        """One search over the case's tenant and the common one, R1's selection applied;
+        `failed` when the embedder could not be reached. Database errors propagate."""
+        settings = self._settings
         tenants = list(dict.fromkeys([snapshot.case.tenant, settings.common_tenant]))
         try:
             outcome = search(
                 self._pool,
                 self._embedder,
                 settings,
-                query=build_query(snapshot, user_text),
+                query=query,
                 top_k=pool_size(settings.retrieval_top_k),
                 tenants=tenants,
                 min_similarity=settings.retrieval_min_similarity,
@@ -283,6 +305,50 @@ class TurnEngine:
                 ),
             )
         return Knowledge(results=selected)
+
+    def _searchable(self, phase: Phase) -> bool:
+        settings = self._settings
+        return settings.retrieval_mode == "model" and phase in settings.retrieval_phases
+
+    def _tools(self, phase: Phase) -> list[ToolSpec]:
+        tools = list(tools_for_phase(phase))
+        if self._searchable(phase):
+            tools.append(search_knowledge_tool())
+        return tools
+
+    def _search_call(
+        self,
+        call: ToolCall,
+        snapshot: CaseSnapshot,
+        retrieval: _Retrieval,
+        knowledge: Knowledge | None,
+    ) -> tuple[ToolOutcome, Knowledge | None]:
+        """Run the model's `search_knowledge` call: the outcome for the tool message, and
+        the knowledge the next call sees (earlier results of this phase kept, new ones
+        added without duplicates). The query is never logged."""
+        phase = snapshot.case.state
+        if not self._searchable(phase):
+            detail = f"{SEARCH_TOOL} is not available in phase {phase}"
+            return search_refused("tool_not_offered", detail), knowledge
+        query = validate_search(call)
+        if isinstance(query, ToolOutcome):
+            return query, knowledge
+        limit = self._settings.retrieval_max_searches
+        if retrieval.searches >= limit:
+            detail = f"at most {limit} searches per turn"
+            return search_refused("search_limit", detail, query), knowledge
+        retrieval.searches += 1
+        found = self._search(snapshot, query, retrieval)
+        if found.failed:
+            detail = "the knowledge base could not be searched this time"
+            return search_refused("search_failed", detail, query), knowledge or found
+        earlier = knowledge.results if knowledge is not None else ()
+        seen = {result.hit.chunk_id for result in earlier}
+        added = [result for result in found.results if result.hit.chunk_id not in seen]
+        merged = tuple(
+            replace(result, rank=rank) for rank, result in enumerate([*earlier, *added], 1)
+        )
+        return search_done(query, len(found.results)), Knowledge(results=merged)
 
 
 def _trace(
@@ -312,6 +378,7 @@ def _trace(
                 target=o.target,
                 missing=o.missing,
                 argument_errors=o.argument_errors,
+                query=o.query,
             )
             for o in outcomes
         ),

@@ -75,6 +75,8 @@ malformed JSON) stop the app at startup.
 | `RETRIEVAL_TOP_K` | `5` | Chunks retrieved per turn, 1 to 50. |
 | `RETRIEVAL_MIN_SIMILARITY` | *(unset: keep all)* | Drop retrieved chunks below this similarity, 0 to 1. No validated value yet. |
 | `RETRIEVAL_MAX_PER_DOCUMENT` | `2` | At most this many of a turn's chunks from one document (1 to 50), so one long document cannot fill every slot. Low-content chunks (tables of contents, number grids, image placeholders) are skipped too; the search asks for four times `RETRIEVAL_TOP_K` (at most 50) to have enough left. `POST /admin/search` is not filtered. |
+| `RETRIEVAL_MODE` | `engine` | Who searches the knowledge base in the phases of `RETRIEVAL_PHASES`. `engine`: the engine, once per phase per turn, with a query built from the case. `model`: the model, through the `search_knowledge` tool, with its own question; the query is stored in the turn's trace and shown in the inspector, never logged. |
+| `RETRIEVAL_MAX_SEARCHES` | `2` | With `RETRIEVAL_MODE=model`: `search_knowledge` calls per turn, at most (1 to 5); more are refused with `search_limit`. |
 | `COMMON_TENANT` | `ayo` | Tenant searched together with the case's own: the shared knowledge. Never another customer's. |
 | `CONTEXT_MAX_MESSAGES` | `12` | Messages of the current phase sent to the model, at most. |
 | `MAX_TOOL_ROUNDS` | `6` | Model calls per turn, at most. |

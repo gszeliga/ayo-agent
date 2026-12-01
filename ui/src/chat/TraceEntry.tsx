@@ -175,7 +175,13 @@ function ToolCallRow({ call, t }: { call: CaseToolCall; t: ChatT }) {
   return (
     <li className="text-xs">
       <code className="font-mono">{call.name}</code>
-      {call.target !== null && <span> → {t(`phase.${call.target}`)}</span>}{' '}
+      {call.target !== null && <span> → {t(`phase.${call.target}`)}</span>}
+      {call.query !== null && (
+        <span className="text-muted-foreground">
+          {' '}
+          · {t('trace.query')} “{call.query}”
+        </span>
+      )}{' '}
       {call.ok ? (
         <span className="text-success">{t('trace.accepted')}</span>
       ) : (

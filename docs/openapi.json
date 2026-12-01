@@ -571,7 +571,7 @@
         "type": "object"
       },
       "CaseToolCall": {
-        "description": "One tool call of the turn: its name and outcome, never its arguments or result.",
+        "description": "One tool call of the turn: its name and outcome, never its arguments or result, except\nthe question of a `search_knowledge` call.",
         "properties": {
           "argument_errors": {
             "description": "Refused with `invalid_arguments`: which argument failed and on which rule, as `<argument>:<rule>` codes (a JSON Schema keyword, or `empty`), at most five; `(arguments)` when the argument is not one the tool defines. Never the values. Empty otherwise, and in traces recorded before it was stored.",
@@ -615,7 +615,7 @@
             "type": "array"
           },
           "name": {
-            "description": "The tool: `record_field`, `log_event`, `add_action`, `update_action` or `propose_transition` (any other name was refused).",
+            "description": "The tool: `record_field`, `log_event`, `add_action`, `update_action`, `propose_transition` or `search_knowledge` (any other name was refused).",
             "examples": [
               "propose_transition"
             ],
@@ -629,6 +629,21 @@
             ],
             "title": "Ok",
             "type": "boolean"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`search_knowledge` only (`RETRIEVAL_MODE=model`): the question the model searched with. It may hold customer content, like the messages. Null for other tools and for a search with invalid arguments.",
+            "examples": [
+              "cómo analizar paradas cortas por variación del material"
+            ],
+            "title": "Query"
           },
           "target": {
             "anyOf": [
@@ -660,7 +675,8 @@
           "error_code",
           "target",
           "missing",
-          "argument_errors"
+          "argument_errors",
+          "query"
         ],
         "title": "CaseToolCall",
         "type": "object"

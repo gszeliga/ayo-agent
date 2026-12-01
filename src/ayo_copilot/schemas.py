@@ -1438,11 +1438,12 @@ class CaseTurnMessage(BaseModel):
 
 
 class CaseToolCall(BaseModel):
-    """One tool call of the turn: its name and outcome, never its arguments or result."""
+    """One tool call of the turn: its name and outcome, never its arguments or result, except
+    the question of a `search_knowledge` call."""
 
     name: str = Field(
-        description="The tool: `record_field`, `log_event`, `add_action`, `update_action` or"
-        " `propose_transition` (any other name was refused).",
+        description="The tool: `record_field`, `log_event`, `add_action`, `update_action`,"
+        " `propose_transition` or `search_knowledge` (any other name was refused).",
         examples=["propose_transition"],
     )
     ok: bool = Field(
@@ -1469,6 +1470,12 @@ class CaseToolCall(BaseModel):
         " five; `(arguments)` when the argument is not one the tool defines. Never the"
         " values. Empty otherwise, and in traces recorded before it was stored.",
         examples=[["content:maxLength"]],
+    )
+    query: str | None = Field(
+        description="`search_knowledge` only (`RETRIEVAL_MODE=model`): the question the model"
+        " searched with. It may hold customer content, like the messages. Null for other"
+        " tools and for a search with invalid arguments.",
+        examples=["cómo analizar paradas cortas por variación del material"],
     )
 
 
@@ -1580,6 +1587,7 @@ class CaseTurn(BaseModel):
                         target=call.target,
                         missing=list(call.missing),
                         argument_errors=list(call.argument_errors),
+                        query=call.query,
                     )
                     for call in trace.tool_calls
                 ],

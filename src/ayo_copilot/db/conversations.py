@@ -36,6 +36,9 @@ class ToolCallTrace:
     missing: tuple[str, ...] = ()
     # `invalid_arguments` only: `<argument>:<rule>` codes (never values); older rows lack it.
     argument_errors: tuple[str, ...] = ()
+    # `search_knowledge` only: the model's query. Customer content, like the case's
+    # messages: stored and shown to admins, never logged.
+    query: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name", self.name[:TRACE_TOOL_NAME_MAX])
@@ -47,6 +50,8 @@ class ToolCallTrace:
             data["missing"] = list(self.missing)
         if self.argument_errors:
             data["argument_errors"] = list(self.argument_errors)
+        if self.query is not None:
+            data["query"] = self.query
         return data
 
     @classmethod
@@ -63,6 +68,7 @@ class ToolCallTrace:
             target=target if target in PHASES else None,
             missing=tuple(str(item) for item in missing) if target in PHASES else (),
             argument_errors=tuple(str(code) for code in argument_errors),
+            query=data["query"] if isinstance(data.get("query"), str) else None,
         )
 
 

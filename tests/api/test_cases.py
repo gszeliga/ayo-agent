@@ -588,6 +588,7 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
         phases=("challenge", "analyse"),
         tool_calls=[
             {"name": "log_event", "ok": True, "error_code": None},
+            {"name": "search_knowledge", "ok": True, "error_code": None, "query": "paradas cortas"},
             {
                 "name": "log_event",
                 "ok": False,
@@ -660,6 +661,16 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
                     "target": None,
                     "missing": [],
                     "argument_errors": [],
+                    "query": None,
+                },
+                {
+                    "name": "search_knowledge",
+                    "ok": True,
+                    "error_code": None,
+                    "target": None,
+                    "missing": [],
+                    "argument_errors": [],
+                    "query": "paradas cortas",
                 },
                 {
                     "name": "log_event",
@@ -668,6 +679,7 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
                     "target": None,
                     "missing": [],
                     "argument_errors": ["content:maxLength"],
+                    "query": None,
                 },
                 {
                     "name": "propose_transition",
@@ -676,6 +688,7 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
                     "target": "analyse",
                     "missing": ["evidence"],
                     "argument_errors": [],
+                    "query": None,
                 },
                 {
                     "name": "propose_transition",
@@ -684,6 +697,7 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
                     "target": "analyse",
                     "missing": [],
                     "argument_errors": [],
+                    "query": None,
                 },
             ],
             "retrieved": [],

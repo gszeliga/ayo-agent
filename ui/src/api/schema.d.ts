@@ -968,7 +968,8 @@ export interface components {
         };
         /**
          * CaseToolCall
-         * @description One tool call of the turn: its name and outcome, never its arguments or result.
+         * @description One tool call of the turn: its name and outcome, never its arguments or result, except
+         *     the question of a `search_knowledge` call.
          */
         CaseToolCall: {
             /**
@@ -995,7 +996,7 @@ export interface components {
             missing: string[];
             /**
              * Name
-             * @description The tool: `record_field`, `log_event`, `add_action`, `update_action` or `propose_transition` (any other name was refused).
+             * @description The tool: `record_field`, `log_event`, `add_action`, `update_action`, `propose_transition` or `search_knowledge` (any other name was refused).
              * @example propose_transition
              */
             name: string;
@@ -1005,6 +1006,12 @@ export interface components {
              * @example false
              */
             ok: boolean;
+            /**
+             * Query
+             * @description `search_knowledge` only (`RETRIEVAL_MODE=model`): the question the model searched with. It may hold customer content, like the messages. Null for other tools and for a search with invalid arguments.
+             * @example cómo analizar paradas cortas por variación del material
+             */
+            query: string | null;
             /**
              * Target
              * @description `propose_transition` only: the phase proposed. Null for other tools, for a proposal with invalid arguments and in traces recorded before it was stored.
