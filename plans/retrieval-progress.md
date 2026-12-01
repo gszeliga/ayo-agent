@@ -6,10 +6,13 @@ useless to me", 2026-12-01), the diagnosis below and the decisions are the agree
 follows the test chat's side steps T9-T17 (`plans/chat-progress.md`).
 
 ## Next (resume here)
-Plan agreed 2026-12-01. R1 (variety and junk filter) and R2 (the `search_knowledge` tool,
-engine part) are done. R3's code (the search guidance, `draft-9`) is done; **next: R3's
-comparison** (two persona runs, `engine` vs `model`, billed: the user's call; table below
-in the log once run), then R4.
+Plan agreed 2026-12-01. R1 (variety and junk filter), R2 (the `search_knowledge` tool,
+engine part) and R3 (the search guidance, `draft-9`, and the comparison run) are done.
+The comparison (log below): `engine`'s chunks were useless (the user: "those chunks
+suck") and cost ~35% more per turn; in `model` mode Haiku never searched. Proposed next,
+the user to choose the order: the chat's T18 (the doubled reply) and T19 (the validation
+threshold), both in `plans/chat-progress.md`'s "Open items"; then R4 (cleaner chunks),
+then R6 (proposed default: `model`).
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
@@ -63,7 +66,7 @@ chunks), read from the stored chunks without any Voyage call:
   returns the chunks as the tool result inside the same `<referencia>` data block,
   neutralized, with titles; at most `RETRIEVAL_MAX_SEARCHES` per turn (default 2); the
   trace records the chunks, the call and the query (decision 3), never the logs. Tested with the fake model.
-- [ ] **R3** The model writes the search, prompts (option A, second half): when to search
+- [x] **R3** The model writes the search, prompts (option A, second half): when to search
   (a method question, not the incident; only when it helps), cite the document;
   `PROMPTS_VERSION` bump. Then a comparison run, `engine` vs `model` (billed, the
   user's call).
@@ -81,6 +84,10 @@ chunks), read from the stored chunks without any Voyage call:
 ## Open items
 - A query embedding took 5.7 s in one turn (`embed_ms=5687`, Voyage free tier: the rate
   limiter or a slow answer); not looked into (also in `plans/chat-progress.md`).
+- **R1's junk rule misses a number grid with a few words at the end** (`DMAIC - Measure`,
+  "Value Stream Mapping": "1 seg 0,05d 1 seg 0,05d … Tasa de servicio baja …") and a list
+  of process-step labels ("El Flujo convertido a VSM"): two of the five chunks of every
+  `engine` turn in the R3 comparison. For R4.
 - Retrieval only runs in `analyse` by default; whether challenge and action should search
   is part of R6 (the user's `.env` has a commented `RETRIEVAL_PHASES=challenge,analyse,action`).
 
@@ -139,3 +146,27 @@ chunks), read from the stored chunks without any Voyage call:
   1810, ruff green. The comparison (billed) is next: same 15-step persona, Haiku 5.5,
   `RETRIEVAL_PHASES=analyse`, once per mode; judged per analyse turn on useful chunks
   (the user), citation, searches and their queries, cost and reply length.
+- **R3, comparison (2026-12-01, billed, the user's OK).** The same persona (Haiku 5.5,
+  `draft-9`, `RETRIEVAL_PHASES=analyse`), sent by the user; run 2 first, run 1 with the
+  same messages. Analyse turns only:
+
+  | | Run 1 `engine` (`54423e03…`, turns 8-12) | Run 2 `model` (`d49f15af…`, turns 10-16) |
+  |---|---|---|
+  | Analyse turns | 5 | 7 |
+  | Chunks given to the model | 5 per turn, 6 distinct in all | 0 (no search) |
+  | Useful (the user) | none ("those chunks suck") | n/a |
+  | Reply cites a document | never | n/a |
+  | Prompt tokens / turn | 12,210 | 8,484 |
+  | Output tokens / turn | 1,169 | 968 |
+  | Cost / turn | USD 0.0018 | USD 0.0013 |
+  | Time / turn | 11.5 s | 9.1 s |
+
+  `engine`: the same chunks every turn (the case record dominates the query): two napkin
+  incidents and a "validate causes" example from `03 Problem Solving`, OEE loss
+  definitions, and two slide-deck leftovers that R1 let through (open item). The model
+  ignored them. `model`: Haiku did not search once in 7 turns, not even when choosing how
+  to validate the cause (a case the guidance names). Both runs reached the same
+  conclusions without the knowledge base; with today's chunks, retrieval adds cost and no
+  value. Proposal for R6: default `model`; revisit after R4. Seen in both runs, outside
+  retrieval (in `plans/chat-progress.md`): the doubled reply and a validation bar above
+  T17's. Total spend of both runs about USD 0.035.

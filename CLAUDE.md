@@ -11,8 +11,9 @@ working rules, update this file in that step's commit.
 
 - **Active (2026-12-01): retrieval quality** (R1-R6). No spec file; diagnosis, decisions,
   plan and log in `plans/retrieval-progress.md`. R1 (variety and junk filter) and R2
-  (`search_knowledge`, `RETRIEVAL_MODE=engine|model`) done; R3's search guidance
-  (`draft-9`) done. **Next: R3's comparison** (billed, the user's call).
+  (`search_knowledge`, `RETRIEVAL_MODE=engine|model`) and R3 (search guidance, `draft-9`;
+  comparison: `engine`'s chunks useless, `model` never searched) done. **Next: the user
+  picks** among T18 (doubled reply), T19 (validation bar), R4 (cleaner chunks).
 - Done (2026-11-30): U14, **Download** (Markdown) on a document's Content tab (edit offline,
   then Replace); log in `plans/ui-progress.md`. Online editing was evaluated, not planned.
 - **Side steps of the test chat (2026-11-27):** T6 (the fake embedder's vectors are

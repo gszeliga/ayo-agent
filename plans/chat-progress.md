@@ -405,6 +405,23 @@ state). The summary prompt has never run against a real model.
   no `validated_cause` and no action phase. One `log_event` retried after `invalid_json`.
   Replies 240-480 characters (800 in the hop turn): T16 changed little. T17 addresses the
   two judgement errors.
+- **The R3 comparison runs (2026-12-01, Haiku 5.5, `draft-9`, cases `d49f15af…` and
+  `54423e03…`)**, outside retrieval (that part is in `plans/retrieval-progress.md`):
+  1. **The doubled reply (proposed T18).** Haiku sometimes writes the reply alongside its
+     tool calls and again after the results; `compose_reply` joins every call's text, so
+     the user reads it twice: word for word in one turn, reworded in two others (one even
+     says "no lo he duplicado" after saying it recorded it). Dropping exact duplicates
+     would not be enough; proposed: the last call's text is the reply, earlier texts only
+     when it has none.
+  2. **The validation bar (proposed T19).** In both runs, after the old-coil test (2 jams
+     against 18) and the measurement, Haiku refused to validate (different shifts, one
+     coil each) and asked for the reverse test, against T17's "no pidas más datos". It
+     validated, asked for agreement and moved to action (three candidate actions, T9)
+     once the persona reported the jams coming back. Options for the user: one clear test
+     plus agreement suffices, doubts become a check in action; or keep the stricter bar.
+     The validated cause then said "en el mismo turno", which it was not.
+  3. Two `invalid_json` tool calls in one run, both recovered by the retry; 550-1,840
+     output tokens a turn for replies of 60-100 words (mostly reasoning).
 - **A slow query embedding**: the same turn logged `embed_ms=5687` (Voyage, the free tier's
   rate limiter or a slow answer), almost half of a 12 s turn. Not looked into.
 - **A clearer error for OpenRouter's 404** (no endpoint for the parameters): it is
