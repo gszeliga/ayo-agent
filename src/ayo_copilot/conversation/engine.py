@@ -177,6 +177,7 @@ class TurnEngine:
                     knowledge=knowledge,
                     field_max_chars=settings.field_max_chars,
                     phase_changed_from=hopped_from,
+                    search_tool=self._searchable(phase),
                 ),
                 messages=[*base_messages, *exchange],
                 tools=self._tools(phase),

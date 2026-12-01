@@ -11,6 +11,7 @@ from ayo_copilot.conversation.context import (
     KNOWLEDGE_FAILED,
     RECORD_INTRO,
     REFERENCE_INTRO,
+    SEARCH_GUIDANCE,
     STYLE_REMINDER,
     TAG_GUARD,
     Knowledge,
@@ -428,3 +429,12 @@ def test_every_phase_ends_with_the_style_reminder(phase: Phase) -> None:
     prompt = system_prompt(snapshot(phase))
     assert prompt.endswith(STYLE_REMINDER)
     assert prompt.count(STYLE_REMINDER) == 1
+
+
+def test_search_guidance_only_when_the_tool_is_offered() -> None:
+    case = snapshot("analyse")
+    assert SEARCH_GUIDANCE not in system_prompt(case)
+    prompt = system_prompt(case, search_tool=True)
+    assert prompt.count(SEARCH_GUIDANCE) == 1
+    assert prompt.index(PROMPTS.for_phase("analyse")) < prompt.index(SEARCH_GUIDANCE)
+    assert prompt.index(SEARCH_GUIDANCE) < prompt.index("Hoy es")

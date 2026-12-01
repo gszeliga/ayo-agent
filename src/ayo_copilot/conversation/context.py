@@ -1,7 +1,8 @@
 """What a model call sees: the system prompt and the messages.
 
 The system prompt is built per call, in this order: the base prompt, the phase prompt (and
-a line when the phase changed during this turn), today's date, a calendar of the days
+a line when the phase changed during this turn, and the search guidance when
+`search_knowledge` is offered), today's date, a calendar of the days
 around it (for relative dates), the case record, the knowledge block (only in phases that
 retrieve), the phase glossary and a short style reminder (last, where a long prompt's
 instructions are followed best).
@@ -81,6 +82,17 @@ KNOWLEDGE_FAILED = (
     "Base de conocimiento: no se ha podido consultar en este turno. Dilo si hace falta y no"
     " inventes métodos ni datos."
 )
+# After the phase prompt when `search_knowledge` is offered (RETRIEVAL_MODE=model).
+SEARCH_GUIDANCE = (
+    "Tienes la herramienta search_knowledge para consultar la base de conocimiento de AYO"
+    " (métodos y herramientas de resolución de problemas). Úsala cuando lo que vas a decir"
+    " dependa de un método: cómo analizar este tipo de problema, qué herramienta encaja, cómo"
+    " validar una causa o cómo estructurar un plan de acciones. Escribe la consulta como una"
+    " pregunta de método en pocas palabras, sin datos del caso (ni nombres, ni cifras, ni la"
+    " planta); por ejemplo: «análisis de paradas cortas por variación del material». No"
+    " busques en cada turno, solo cuando te haga falta. Si lo encontrado no sirve, no lo"
+    " uses. Si lo usas, di de qué documento sale."
+)
 # The last part of every turn prompt: a long prompt's early style rules were not followed.
 STYLE_REMINDER = (
     "Recuerda: responde en 2 a 4 frases (unas 60 palabras como máximo) y haz una sola"
@@ -123,8 +135,10 @@ def build_system_prompt(
     knowledge: Knowledge | None,
     field_max_chars: int,
     phase_changed_from: Phase | None = None,
+    search_tool: bool = False,
 ) -> str:
-    """The system prompt for one model call in the case's current phase."""
+    """The system prompt for one model call in the case's current phase; `search_tool`
+    adds the guidance for `search_knowledge` when it is offered."""
     phase = snapshot.case.state
     phase_part = prompts.for_phase(phase)
     if phase_changed_from is not None:
@@ -134,6 +148,8 @@ def build_system_prompt(
             " estar ya registrado: mira el registro antes de registrar nada y no repitas lo que"
             " ya esté."
         )
+    if search_tool:
+        phase_part += f"\n\n{SEARCH_GUIDANCE}"
     parts = [
         prompts.base,
         phase_part,

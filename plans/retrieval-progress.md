@@ -7,8 +7,9 @@ follows the test chat's side steps T9-T17 (`plans/chat-progress.md`).
 
 ## Next (resume here)
 Plan agreed 2026-12-01. R1 (variety and junk filter) and R2 (the `search_knowledge` tool,
-engine part) are done. **Next: R3** (the prompts for `RETRIEVAL_MODE=model`, then a
-comparison run, billed): write its brief first.
+engine part) are done. R3's code (the search guidance, `draft-9`) is done; **next: R3's
+comparison** (two persona runs, `engine` vs `model`, billed: the user's call; table below
+in the log once run), then R4.
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
@@ -125,3 +126,16 @@ chunks), read from the stored chunks without any Voyage call:
   failed embedding; `tool_not_offered`; the query never in the logs (caplog). Plus
   settings, the trace round trip and repr, the transcript, the API field, the UI in both
   languages. No billed call.
+- **R3, code (2026-12-01): the search guidance.** `context.SEARCH_GUIDANCE` (Spanish): when
+  a search helps (a method: how to analyse this kind of problem, which tool fits, how to
+  validate a cause, how to structure an action plan), a method question in few words and
+  without case data (no names, figures or plant: also keeps customer details out of the
+  stored queries), not every turn, ignore useless results, cite the document. Added after
+  the phase prompt only when `search_knowledge` is offered (`build_system_prompt(...,
+  search_tool=True)`, set by the engine's `_searchable`), so `engine` mode's prompt is
+  unchanged and the comparison clean. Phase prompt files unchanged. `PROMPTS_VERSION` ->
+  `draft-9`; `copilot.md`. Tests: the guidance only with the flag, after the phase prompt
+  and before the date; the engine sets it exactly when the tool is offered. Full suite
+  1810, ruff green. The comparison (billed) is next: same 15-step persona, Haiku 5.5,
+  `RETRIEVAL_PHASES=analyse`, once per mode; judged per analyse turn on useful chunks
+  (the user), citation, searches and their queries, cost and reply length.

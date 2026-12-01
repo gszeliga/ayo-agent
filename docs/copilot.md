@@ -155,7 +155,8 @@ id, tenant and turn count, never content.
    It asks for four times `RETRIEVAL_TOP_K` and keeps the first `RETRIEVAL_TOP_K` that
    pass two rules: at most `RETRIEVAL_MAX_PER_DOCUMENT` from one document, and no
    low-content chunk (a table of contents, a grid of numbers or symbols, under 40 letters).
-3. The model is called with the system prompt (base, phase prompt, today's date, a calendar
+3. The model is called with the system prompt (base, phase prompt, with
+   `RETRIEVAL_MODE=model` the search guidance, today's date, a calendar
    of the seven days before and after it for relative dates, the case record (ending with
    "Para avanzar": what each possible transition still lacks, by the rule that decides
    it), the knowledge
@@ -246,4 +247,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-8 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-9 files=8 sha256=...`), so an edit without a bump shows.

@@ -12,7 +12,7 @@ import pytest
 from psycopg_pool import ConnectionPool
 
 from ayo_copilot.conversation import engine as engine_module
-from ayo_copilot.conversation.context import KNOWLEDGE_FAILED, REFERENCE_TAG
+from ayo_copilot.conversation.context import KNOWLEDGE_FAILED, REFERENCE_TAG, SEARCH_GUIDANCE
 from ayo_copilot.conversation.engine import RETRIEVAL_EMBEDDING_FAILED
 from ayo_copilot.conversation.retrieval import pool_size
 from ayo_copilot.conversation.tools import SEARCH_TOOL
@@ -75,6 +75,7 @@ def test_offered_only_in_model_mode_and_retrieval_phases(db_pool: ConnectionPool
         make_engine(db_pool, llm, settings=settings).handle_turn(problem_id, "Hola")
 
         assert (SEARCH_TOOL in tool_names(llm)) is offered, (mode, phase)
+        assert (SEARCH_GUIDANCE in llm.calls[0].system) is offered, (mode, phase)
 
 
 def test_the_model_query_is_searched_and_its_chunks_reach_the_next_call(
