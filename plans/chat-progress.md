@@ -23,7 +23,9 @@ labelled as such, decision 42) and T7 (`seed_demo_cases.py --embedder voyage`) a
 the dev branch was reseeded with Voyage on 2026-11-27 (the user's OK; search ranks the demo
 documents by meaning now, confirmed by the user). T9 (2026-12-01: the action prompt suggests
 candidate actions, `PROMPTS_VERSION=draft-2`) is done; the findings of that day's manual
-conversation are in "Open items".
+conversation are in "Open items". T10 (2026-12-01: prompts for unknown facts, recording
+at once, answering the user, proposing analyse; `draft-3`) is done. Next proposed: T11
+(recent dates with weekdays in `date_line`, for relative dates; brief first).
 
 What the UI steps start from:
 - The approved prototype (T0 below: link, version and what it settles) and the spec's UI
@@ -341,8 +343,17 @@ state). The summary prompt has never run against a real model.
      understand, challenge or action. A product question; the user's `.env` has a
      commented `RETRIEVAL_PHASES=challenge,analyse,action` to try it.
   5. In action the model asked an open question instead of suggesting actions (T9).
+  T10 addresses 2 (and 3 below).
   Also seen: the code's transition guard was never exercised live (the model refused to
   skip on its own); analyse retrieved general method documents (similarity ~0.6).
+- **Second manual conversation (2026-12-01, `draft-2`)**, a user who does not know what to
+  do (OEE of press 2 at 68%, no standard, a vague start date). Stopped after 8 turns in
+  understand, USD ~0.001: only `since` was recorded (again "el lunes" -> 2026-11-28, a
+  Saturday: finding 1 reproduced, for T11); `what` and `where` never recorded although
+  said clearly; the standard was asked four times, then who might know it, with no way
+  forward; "¿es bueno o malo?" and "¿podemos avanzar?" went unanswered (it did explain
+  OEE when asked directly). No transition was proposed, so the guard is still untested
+  live. T10 addresses all but the date.
 - A proxy or platform in front of the service (deployment, D1) keeps its own access log:
   it must not record query strings either (`docs/operations.md`, "Logs").
 
@@ -849,3 +860,16 @@ state). The summary prompt has never run against a real model.
   `test_documents_read.py`; the prompt files test loads the edited file. Full suite and
   ruff green. Not run against a model (billed): the user checks it with the next turn of
   the same case after a restart.
+- **T10 (2026-12-01), side step: the copilot does not get stuck on missing facts.** From
+  the second manual conversation (Open items). Prompts only. `understand.md`: record each
+  clear fact in the same turn even if others are missing; for a fact the user does not
+  know, do not repeat the question, help find it, and otherwise propose a provisional value
+  from what the user knows (a general reference only as a last resort, said to be one),
+  recorded only if accepted, marked provisional with who confirms it and when. `base.md`:
+  "Preguntas antes de responder" became: ask before proposing solutions, but answer the
+  user's question or request first, briefly. `challenge.md`: propose analyse in the same
+  turn once real evidence is recorded. The code still requires all four facts (a
+  provisional standard satisfies it; "unknown" as a value was rejected as meaningless).
+  `PROMPTS_VERSION` `draft-2` -> `draft-3` (same places as T9). Tests: the version
+  assertions; the prompt files test loads the edited files. Full suite and ruff green. Not
+  run against a model (billed): the user reruns the same persona on a new case.

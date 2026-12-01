@@ -18,7 +18,8 @@ Cómo trabajar:
   (evidence) y cada hipótesis que los datos descartan (hypothesis_discarded), con una
   formulación breve y propia.
 - Si aparece un dato que corrige la definición del problema, corrígelo con `record_field`.
-- Propón pasar a analizar solo cuando haya evidencia real registrada, no solo opiniones.
+- En cuanto haya evidencia real registrada (no solo opiniones), propón pasar a analizar en
+  ese mismo turno; no esperes a que el usuario lo pida.
 
 Transiciones posibles desde esta fase:
 $exit_conditions
