@@ -431,7 +431,8 @@ state). The summary prompt has never run against a real model.
   reasoned for the whole `SUMMARY_MAX_TOKENS` (800: `reasoning_tokens=800`,
   `finish_reason=length`), wrote nothing: `empty_summary`, 502, USD 0.0009. The first
   summary against a real model. The user set `SUMMARY_MODEL` to Mistral Small 3.2 in
-  `.env` (no reasoning; the result not seen yet). T20: report `summary_truncated` when the
+  `.env` (no reasoning). It works: case `9b99048d…`, 2,481 tokens, a 1,095-character
+  summary (the user: "mistral works"), so `summary.md` has now run against a real model. T20: report `summary_truncated` when the
   cap is hit without text (the UI can then say to raise `SUMMARY_MAX_TOKENS`); maybe a
   `SUMMARY_REASONING_EFFORT` (today `LLM_REASONING_EFFORT` covers both).
 - **The hop guard's first live refusal, leaked (2026-12-01, case `9b99048d…`, turn 1,
