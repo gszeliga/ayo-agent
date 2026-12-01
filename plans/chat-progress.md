@@ -34,8 +34,11 @@ people; no re-recording after a phase change; `draft-6`) is done. Proposed next:
 done. T16 (a closing style reminder, last in the turn prompt; `draft-7`) is done; the
 `LLM_REASONING_EFFORT=none` experiment is the user's call. T17 (what counts as evidence and
 as a validated cause; `draft-8`) is done. T18 (the reply is the turn's last text, not
-all of them joined) is done; proposed next: T19 (the validation bar, the user's choice
-between the options in "Open items").
+all of them joined) is done and checked live. Proposed side steps, each briefed first:
+**T19** the validation bar (the user picks A or B, "Open items"); **T20** a clearer
+summary failure when the output cap is hit (`summary_truncated`), maybe a summary
+reasoning setting; **T21** never tell the user about a refused transition (the hop
+guard's leak). Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
 Retrieval quality continues as its own milestone: `plans/retrieval-progress.md`.
 
 What the UI steps start from:
@@ -424,6 +427,25 @@ state). The summary prompt has never run against a real model.
      The validated cause then said "en el mismo turno", which it was not.
   3. Two `invalid_json` tool calls in one run, both recovered by the retry; 550-1,840
      output tokens a turn for replies of 60-100 words (mostly reasoning).
+- **The summary with Haiku fails (2026-12-01, case `54423e03…`, proposed T20).** Haiku
+  reasoned for the whole `SUMMARY_MAX_TOKENS` (800: `reasoning_tokens=800`,
+  `finish_reason=length`), wrote nothing: `empty_summary`, 502, USD 0.0009. The first
+  summary against a real model. The user set `SUMMARY_MODEL` to Mistral Small 3.2 in
+  `.env` (no reasoning; the result not seen yet). T20: report `summary_truncated` when the
+  cap is hit without text (the UI can then say to raise `SUMMARY_MAX_TOKENS`); maybe a
+  `SUMMARY_REASONING_EFFORT` (today `LLM_REASONING_EFFORT` covers both).
+- **The hop guard's first live refusal, leaked (2026-12-01, case `9b99048d…`, turn 1,
+  proposed T21).** With the whole problem in one message, Haiku recorded the four facts,
+  moved to challenge, logged the 68% OEE as evidence and "muchas paradas cortas" as a
+  hypothesis, then proposed analyse: refused (`phase_hop_limit`, as designed). The reply
+  told the user "El paso a análisis no se ha podido hacer en este turno; lo intentaremos
+  en el siguiente mensaje". T21: a line in the base prompt (a refused transition is the
+  engine's business, never mention it; carry on in the current phase). The guard itself
+  worked.
+- **T18 checked live** (same case, 7 turns): no doubled reply.
+- **The validation bar, a third time** (same case, turn 7): 12 jams against 2 in "the
+  same shift" was not enough; Haiku asked to see the pattern repeat. (The script's
+  wording also confused which 18 stops were meant.)
 - **A slow query embedding**: the same turn logged `embed_ms=5687` (Voyage, the free tier's
   rate limiter or a slow answer), almost half of a 12 s turn. Not looked into.
 - **A clearer error for OpenRouter's 404** (no endpoint for the parameters): it is

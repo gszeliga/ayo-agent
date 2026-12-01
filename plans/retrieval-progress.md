@@ -6,13 +6,12 @@ useless to me", 2026-12-01), the diagnosis below and the decisions are the agree
 follows the test chat's side steps T9-T17 (`plans/chat-progress.md`).
 
 ## Next (resume here)
-Plan agreed 2026-12-01. R1 (variety and junk filter), R2 (the `search_knowledge` tool,
-engine part) and R3 (the search guidance, `draft-9`, and the comparison run) are done.
-The comparison (log below): `engine`'s chunks were useless (the user: "those chunks
-suck") and cost ~35% more per turn; in `model` mode Haiku never searched. Proposed next,
-the user to choose the order: the chat's T18 (the doubled reply) and T19 (the validation
-threshold), both in `plans/chat-progress.md`'s "Open items"; then R4 (cleaner chunks),
-then R6 (proposed default: `model`).
+Plan agreed 2026-12-01, extended the same day with R4b (below). R1-R3 are done. Two
+billed runs showed that retrieval does not help yet: `engine`'s chunks were useless,
+and in `model` mode Haiku searched once in 7 turns and found nothing (method queries
+score 0.41-0.44, near noise). **Next: R4b-1 (hybrid search), brief first**; then R4 with
+R4b-2 (one re-embedding), R4b-3, R6. The chat's T19 (validation bar) waits for the
+user's choice and may go first (`plans/chat-progress.md`, "Next").
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
@@ -74,12 +73,30 @@ chunks), read from the stored chunks without any Voyage call:
   placeholders and number-only content when chunking; `CHUNKER_VERSION` bump; reprocess the
   knowledge base (billed re-embedding of ~3,500 chunks, cents; the user's OK). To plan
   together with K14 (docling enrichments, `plans/kb-import-progress.md`).
+- [ ] **R4b** Make method queries find method documents (agreed 2026-12-01 after the
+  `model`-mode run; see the log). Already in place, so not options: Voyage's
+  `input_type: "query"` and the heading breadcrumb in the embedded text. Steps, in order:
+  - [ ] **R4b-1** Hybrid search: Postgres full-text next to the vector search, merged by
+    reciprocal rank fusion, for the copilot's searches (`/admin/search` stays as decision 2
+    says, unless the brief argues otherwise). A `tsvector` column (title + heading +
+    text; `spanish` config, or `simple` to cover the English documents too: the brief
+    decides) with a GIN index: one migration, no re-embedding, free to run. Checked on
+    today's three queries and a few method names ("5 porqués", "8D", "poka-yoke",
+    "Ishikawa", "SPC"); their query embeddings are billed (fractions of a cent, ask first).
+  - [ ] **R4b-2** The document title in the embedded text, in front of the breadcrumb.
+    `CHUNKER_VERSION` bump and a re-embedding: **done together with R4**, one bump, one
+    billed reprocessing (~3,500 chunks, cents, about an hour on the free tier).
+  - [ ] **R4b-3** Queries in both languages (a third of the knowledge base is English):
+    the tool's description asks for Spanish and English, or the engine searches once
+    per language (one more query embedding per search). Brief to pick one.
+  - Reranking (Voyage `rerank-2.5`, billed per search) stays in R6, ideally after R5.
 - [ ] **R5** Measure (option D): a small Spanish evaluation set (10-15 questions with the
   documents expected) run through `/admin/search`. **Blocked**: S3's case format is to be
   agreed with ayo (decision 10 in `plans/search-progress.md`); unpark only when the user
   says so. Needed before a similarity threshold or reranking.
 - [ ] **R6** Decide: the default `RETRIEVAL_MODE`, `RETRIEVAL_PHASES` (today only
   `analyse`), a threshold, reranking. Each a small step of its own, after R3-R5.
+  Proposed default after the runs: `model` (`engine` adds ~35% prompt cost and noise).
 
 ## Open items
 - A query embedding took 5.7 s in one turn (`embed_ms=5687`, Voyage free tier: the rate
@@ -88,6 +105,10 @@ chunks), read from the stored chunks without any Voyage call:
   "Value Stream Mapping": "1 seg 0,05d 1 seg 0,05d … Tasa de servicio baja …") and a list
   of process-step labels ("El Flujo convertido a VSM"): two of the five chunks of every
   `engine` turn in the R3 comparison. For R4.
+- **Haiku rarely searches**: it answers well-known methods (OEE losses, an F test) from
+  its own knowledge, which was right both times. Searching pays only for AYO's own way
+  of working; revisit the guidance after R4b, not before (no point pushing searches
+  that find nothing).
 - Retrieval only runs in `analyse` by default; whether challenge and action should search
   is part of R6 (the user's `.env` has a commented `RETRIEVAL_PHASES=challenge,analyse,action`).
 
@@ -170,3 +191,18 @@ chunks), read from the stored chunks without any Voyage call:
   value. Proposal for R6: default `model`; revisit after R4. Seen in both runs, outside
   retrieval (in `plans/chat-progress.md`): the doubled reply and a validation bar above
   T17's. Total spend of both runs about USD 0.035.
+- **A `model`-mode run with method questions (2026-12-01, billed, the user's OK; case
+  `9b99048d…`, Haiku 5.5, `draft-9` with T18, `RETRIEVAL_PHASES=challenge,analyse,action`,
+  7 turns, USD 0.011).** A script with a method question per phase. Turn 2 (OEE:
+  availability or performance?): no search, answered right from general knowledge,
+  though the knowledge base's "micro paradas" chunk had it. Turn 4 (which method?): one
+  search, a good query ("análisis de paradas repetitivas por atasco tras un cambio en el
+  proceso": short, no case data); 5 chunks at similarity 0.41-0.44 (OEE micro stops, the
+  34% availability example, two SPC run rules, an A3 fragment), none useful; the reply
+  said the knowledge base had nothing specific. Turn 6 (statistics to compare the
+  variation?): no search, F test / Levene from general knowledge. Diagnosis: method names
+  sit in document titles (not embedded) and some documents are English; short queries
+  against long slide chunks score near noise. Hence R4b (plan above). Other findings
+  (`plans/chat-progress.md`): the hop guard's first live refusal, leaked in the reply; T18
+  checked live (no doubled reply); a third run where Haiku would not validate the cause.
+  The action steps (8D, Poka-Yoke questions) were not run.
