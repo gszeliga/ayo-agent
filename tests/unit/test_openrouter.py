@@ -228,6 +228,17 @@ def test_per_call_overrides() -> None:
     assert body["max_tokens"] == 64
 
 
+def test_no_temperature_when_left_to_the_model() -> None:
+    recorder = Recorder()
+    provider = make_provider(recorder, temperature=None)
+    call(provider)
+    call(provider, temperature=0.5)
+
+    first, second = (json.loads(r.content) for r in recorder.requests)
+    assert "temperature" not in first
+    assert second["temperature"] == 0.5
+
+
 def test_data_policy_zdr_and_reasoning_when_configured() -> None:
     recorder = Recorder()
     provider = make_provider(recorder, data_collection="allow", zdr=True, reasoning_effort="none")

@@ -361,6 +361,19 @@ def test_llm_settings_load_without_admin_key_or_database(
     assert settings.llm_zdr is True
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("default", None), (" Default ", None), ("0.7", 0.7), ("", 0.2)],
+)
+def test_temperature_default_leaves_it_to_the_model(
+    monkeypatch: pytest.MonkeyPatch, value: str, expected: float | None
+) -> None:
+    # An empty value counts as unset (the 0.2 default), hence the word "default".
+    monkeypatch.setenv("LLM_TEMPERATURE", value)
+
+    assert LLMSettings(_env_file=None).llm_temperature == expected
+
+
 def test_openrouter_key_is_not_shown_in_repr() -> None:
     settings = make_settings(openrouter_api_key="sk-or-secret-value")
 
@@ -375,6 +388,7 @@ def test_openrouter_key_is_not_shown_in_repr() -> None:
         ("llm_model", ""),
         ("llm_temperature", -0.1),
         ("llm_temperature", 2.1),
+        ("llm_temperature", "warm"),
         ("llm_max_tokens", 0),
         ("llm_timeout_seconds", 0),
         ("llm_max_retries", -1),

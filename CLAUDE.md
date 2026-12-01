@@ -20,7 +20,8 @@ working rules, update this file in that step's commit.
   `PROMPTS_VERSION=draft-2`) and T10 (prompts: unknown facts, record at once, answer the
   user; `draft-3`) are done; findings of two manual conversations are in "Open items" of
   `plans/chat-progress.md`. T11 (a calendar of today ±7 days in the turn prompt for
-  relative dates; `draft-4`) is done. Otherwise nothing is active: ask the user (candidates: the "Open
+  relative dates; `draft-4`) and T12 (`LLM_TEMPERATURE=default` for models that refuse it;
+  `ayo-llm-check models` shows refused parameters) are done. Otherwise nothing is active: ask the user (candidates: the "Open
   items" below, or the parked E11, S3-S5 and D1).
 - Done (2026-11-27): the UI from another device on the network (H1: the Vite dev and
   preview servers proxy the API's paths, one origin, no CORS; the API stays on
@@ -121,7 +122,7 @@ working rules, update this file in that step's commit.
 ```sh
 uv sync                                   # install
 uv run pytest                             # unit + API + integration (testcontainers); `live` deselected
-uv run pytest -m "not integration"        # no Docker, no database
+uv run pytest -m "not integration and not live"   # no Docker, no database (a -m replaces the default "not live": keep it)
 uv run pytest -m live                     # real, BILLED Voyage + OpenRouter calls, incl. the live conversation (ask first)
 uv run ruff check . && uv run ruff format --check .
 scripts/dev_db.sh up|down                 # local dev DB: pgvector/pgvector:0.8.7-pg18-trixie on localhost:5433

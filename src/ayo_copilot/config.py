@@ -155,8 +155,9 @@ class LLMSettings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     # Default model; each call can override it.
     llm_model: str = Field(default="mistralai/mistral-small-3.2-24b-instruct", min_length=1)
-    # Always sent: upstream providers' own defaults differ (OpenRouter documents 1.0).
-    llm_temperature: float = Field(default=0.2, ge=0, le=2)
+    # Sent when set: upstream providers' own defaults differ (OpenRouter documents 1.0).
+    # "default" (None) sends none, for models whose endpoints do not accept it.
+    llm_temperature: float | None = Field(default=0.2, ge=0, le=2)
     # Reasoning tokens count against this limit too.
     llm_max_tokens: int = Field(default=1024, gt=0)
     # Read timeout per request; the connect timeout is fixed (see the provider).
@@ -174,6 +175,15 @@ class LLMSettings(BaseSettings):
     # Optional OpenRouter attribution headers (HTTP-Referer, X-OpenRouter-Title).
     llm_app_url: str | None = None
     llm_app_title: str | None = None
+
+    @field_validator("llm_temperature", mode="before")
+    @classmethod
+    def _default_temperature(cls, value: object) -> object:
+        """ "default" leaves the temperature to the model (an empty value counts as unset,
+        so it cannot mean that)."""
+        if isinstance(value, str) and value.strip().lower() == "default":
+            return None
+        return value
 
 
 class ImportSettings(BaseSettings):

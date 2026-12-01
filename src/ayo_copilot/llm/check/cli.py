@@ -138,15 +138,17 @@ def _models(args: argparse.Namespace, deps: Deps, out: TextIO) -> int:
     except CatalogError as exc:
         print(f"error: {exc}", file=out)
         return EXIT_ABORTED
+    sent = sent_parameters(settings)
     rows = []
     ok = True
     for model_id in ids:
         info = catalog.get(model_id)
         if info is None:
             ok = False
-            rows.append([model_id, "NOT LISTED", "-", "-", "-", "-", "-"])
+            rows.append([model_id, "NOT LISTED", "-", "-", "-", "-", "-", "-"])
             continue
-        ok = ok and info.tools
+        refused = unsupported(info, sent)
+        ok = ok and info.tools and not refused
         rows.append(
             [
                 model_id,
@@ -156,13 +158,36 @@ def _models(args: argparse.Namespace, deps: Deps, out: TextIO) -> int:
                 _per_million(info.completion_price),
                 "yes" if info.zdr else "no",
                 info.reasoning,
+                "?" if refused is None else ",".join(refused) or "-",
             ]
         )
-    headers = ["model", "tools", "context", "$/M in", "$/M out", "zdr", "reasoning"]
+    headers = ["model", "tools", "context", "$/M in", "$/M out", "zdr", "reasoning", "refuses"]
     print(_table(headers, rows), file=out)
     if not ok:
-        print("Some models are not listed or declare no tool support.", file=out)
+        print(
+            "Some models are not listed, declare no tool support or refuse a parameter we"
+            " send (OpenRouter then finds no endpoint: HTTP 404).",
+            file=out,
+        )
     return EXIT_OK if ok else EXIT_FAILED
+
+
+def sent_parameters(settings: LLMSettings) -> tuple[str, ...]:
+    """The optional parameters a call sends with these settings (`tools` has its own
+    column). With `require_parameters`, one the model refuses leaves no endpoint."""
+    sent = ["max_tokens", "tool_choice"]
+    if settings.llm_temperature is not None:
+        sent.append("temperature")
+    if settings.llm_reasoning_effort is not None:
+        sent.append("reasoning")
+    return tuple(sent)
+
+
+def unsupported(info: ModelInfo, sent: tuple[str, ...]) -> list[str] | None:
+    """The sent parameters the model does not list; None when it lists none at all."""
+    if info.parameters is None:
+        return None
+    return [name for name in sent if name not in info.parameters]
 
 
 def _per_million(price: float | None) -> str:

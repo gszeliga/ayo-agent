@@ -59,7 +59,7 @@ class OpenRouterProvider:
         *,
         api_key: str | None,
         model: str,
-        temperature: float = 0.2,
+        temperature: float | None = 0.2,
         max_tokens: int = 1024,
         timeout_seconds: float = 60.0,
         max_retries: int = 2,
@@ -194,7 +194,7 @@ class OpenRouterProvider:
         tools: Sequence[ToolSpec] | None,
         tool_choice: ToolChoice,
         model: str,
-        temperature: float,
+        temperature: float | None,
         max_tokens: int,
     ) -> dict[str, Any]:
         wire_messages = [{"role": "system", "content": system}] if system else []
@@ -202,9 +202,12 @@ class OpenRouterProvider:
         payload: dict[str, Any] = {
             "model": model,
             "messages": wire_messages,
-            "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        # None: the model's own default (some endpoints refuse the parameter, and with
+        # `require_parameters` sending it would leave no endpoint at all).
+        if temperature is not None:
+            payload["temperature"] = temperature
         if tools:
             payload["tools"] = [serialize_tool(t) for t in tools]
             payload["tool_choice"] = serialize_tool_choice(tool_choice)

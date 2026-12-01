@@ -25,7 +25,9 @@ documents by meaning now, confirmed by the user). T9 (2026-12-01: the action pro
 candidate actions, `PROMPTS_VERSION=draft-2`) is done; the findings of that day's manual
 conversation are in "Open items". T10 (2026-12-01: prompts for unknown facts, recording
 at once, answering the user, proposing analyse; `draft-3`) is done. T11 (2026-12-01: a calendar
-of today ±7 days in the turn prompt, for relative dates; `draft-4`) is done.
+of today ±7 days in the turn prompt, for relative dates; `draft-4`) is done. T12
+(`LLM_TEMPERATURE=default` for models that refuse it; a "refuses" column in
+`ayo-llm-check models`; decision 44) is done.
 
 What the UI steps start from:
 - The approved prototype (T0 below: link, version and what it settles) and the spec's UI
@@ -215,6 +217,11 @@ What the UI steps start from:
     checkout) and `max_idle=240` s (below Neon's suspend). No retry of failed statements
     (unsafe inside a transaction); a connection that dies mid-request still fails it.
 
+44. **`LLM_TEMPERATURE=default` leaves the temperature to the model** (T12, agreed
+    2026-12-01; deviation from its brief, told to the user): the brief had an empty value
+    meaning "not sent", but empty values count as unset here (`env_ignore_empty`), so it
+    would silently mean 0.2. The word follows the CLI's `--reasoning-effort default`.
+
 ## Order of work (one commit per step, brief first, stop after each)
 - [x] **C1** `case_id` in `POST /copilot/messages` and `GET /copilot/sessions/{session_id}`;
   this file; the spec saved untracked.
@@ -354,6 +361,14 @@ state). The summary prompt has never run against a real model.
   forward; "¿es bueno o malo?" and "¿podemos avanzar?" went unanswered (it did explain
   OEE when asked directly). No transition was proposed, so the guard is still untested
   live. T10 addresses all but the date; T11 the date.
+- **Trying a stronger model (2026-12-01).** Three prompt revisions did not make Mistral Small
+  3.2 record facts or resolve "el lunes" (`draft-4` run: nothing recorded in 4 turns, the
+  date ignored). The user set `LLM_MODEL=anthropic/claude-haiku-5.5` in `.env`; every call
+  failed (404, no endpoint accepts `temperature`), hence T12. Next: rerun the persona with
+  `LLM_TEMPERATURE=default` (billed, the user's call).
+- **A clearer error for OpenRouter's 404** (no endpoint for the parameters): it is
+  `llm_error`, `reason=http_404` now. A dedicated reason would read OpenRouter's error
+  text, which is no stable contract; not done (T12).
 - A proxy or platform in front of the service (deployment, D1) keeps its own access log:
   it must not record query strings either (`docs/operations.md`, "Logs").
 
@@ -885,3 +900,28 @@ state). The summary prompt has never run against a real model.
   Tests: the calendar's 15 days, marks and the 2026-12-01 case; crossing the year; its
   place in the parts order; the summary prompt has none. Full suite (1749) and ruff green.
   Not run against a model (billed): the user checks it with the T10 persona rerun.
+- **T12 (2026-12-01), side step: models that refuse `temperature`.** With
+  `LLM_MODEL=anthropic/claude-haiku-5.5` every message failed with 502: OpenRouter answered
+  404 (208 ms, no generation, nothing billed) because no endpoint of Haiku 5.5 (nor GPT-6
+  Luna) accepts `temperature` and we send `require_parameters`. `LLMSettings.llm_temperature`
+  is `float | None`; `LLM_TEMPERATURE=default` (any case) gives None (decision 44). The
+  provider sends `temperature` only when set; a per-call value still overrides. The startup
+  line adds `temperature=0.2|default`. `ayo-llm-check models`: `ModelInfo.parameters` (the
+  listing's `supported_parameters`), a `refuses` column with the sent parameters the model
+  does not list (`max_tokens`, `tool_choice`, `temperature` when set, `reasoning` when
+  `LLM_REASONING_EFFORT` is set; `?` when the model lists none, not a failure); a refused
+  one exits 1. Checked against the real listing (free): Haiku 5.5 refuses `temperature`
+  with the default, nothing with `LLM_TEMPERATURE=default`. Default unchanged (0.2), so
+  Mistral behaves as before. Docs: `configuration.md`, `.env.example`, `development.md`,
+  README, ADR 0003 (updated, not rewritten). Tests: payload without temperature and a
+  per-call override; settings (`default`, case, empty -> 0.2, invalid); startup line;
+  catalog parameters; the column, exit codes, `sent_parameters`, unknown parameters.
+  The 404's reason stays `http_404` (Open items).
+  Slip during the step: the first commit missed a failing integration test (the startup
+  line in `test_app_startup.py`; the exit code came from a pipe), and rerunning with
+  `-m "not integration"` replaced the default `not live` filter, so the five live tests ran
+  without the user's OK: the four OpenRouter calls got 404 (Haiku in `.env`, no generation,
+  not billed); Voyage answered 429 to the calls seen, a successful fixture embedding cannot
+  be ruled out (fractions of a cent). Told the user. Fixed: the test, and the documented
+  no-Docker command (`CLAUDE.md`, `docs/development.md`) is now
+  `-m "not integration and not live"`. Full suite 1759 passed, ruff green.

@@ -54,7 +54,7 @@ without a key, which is only needed when a model is called.
 | `OPENROUTER_API_KEY` | *(unset)* | OpenRouter API key. |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenRouter API base URL. |
 | `LLM_MODEL` | `mistralai/mistral-small-3.2-24b-instruct` | Default model (OpenRouter id); each call can override it. Provisional, to confirm with the tool-calling check. |
-| `LLM_TEMPERATURE` | `0.2` | Sent with every call (0 to 2), because upstream providers' own defaults differ. Low, so tool calls are consistent. |
+| `LLM_TEMPERATURE` | `0.2` | Sent with every call (0 to 2), because upstream providers' own defaults differ. Low, so tool calls are consistent. `default` sends none, for models whose endpoints refuse it (Claude Haiku 5.5, GPT-6 Luna: otherwise every call fails with `404`); `ayo-llm-check models` shows them. An empty value means `0.2`. |
 | `LLM_MAX_TOKENS` | `1024` | Maximum output tokens per call; reasoning tokens count against it. |
 | `LLM_TIMEOUT_SECONDS` | `60` | Read timeout per request. |
 | `LLM_MAX_RETRIES` | `2` | Retries on timeouts, connection errors, `408`, `429` and `5xx` (also when OpenRouter reports them inside a `200`), waiting as `Retry-After` asks or with exponential backoff and jitter (at most 10 s). `400`, `401`, `402` and `403` fail at once. |

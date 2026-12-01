@@ -11,7 +11,7 @@ import pytest
 from ayo_copilot.config import LLMSettings
 from ayo_copilot.llm import LLMProvider, LLMRateLimitError, LLMResponse
 from ayo_copilot.llm.check.catalog import CatalogError, ModelInfo, fetch_catalog
-from ayo_copilot.llm.check.cli import Deps, main
+from ayo_copilot.llm.check.cli import Deps, main, sent_parameters, unsupported
 from ayo_copilot.llm.check.report import REPORT_VERSION, build_report
 from ayo_copilot.llm.check.runner import run_check, summarize
 from ayo_copilot.llm.check.scenarios import build_scenarios
@@ -24,8 +24,13 @@ QWEN = "qwen/qwen3-32b"
 SECRET = "salida confidencial del modelo"
 SCENARIO_COUNT = len(build_scenarios())
 
+ACCEPTS_ALL = frozenset({"tools", "tool_choice", "max_tokens", "temperature", "reasoning"})
+NO_TEMPERATURE = ACCEPTS_ALL - {"temperature"}
+HAIKU = "anthropic/claude-haiku-5.5"
+
 CATALOG = {
-    MISTRAL: ModelInfo(MISTRAL, True, 256000, 1e-7, 3e-7, True, "-"),
+    MISTRAL: ModelInfo(MISTRAL, True, 256000, 1e-7, 3e-7, True, "-", ACCEPTS_ALL),
+    HAIKU: ModelInfo(HAIKU, True, 1000000, 1e-7, 5e-7, True, "optional", NO_TEMPERATURE),
     QWEN: ModelInfo(QWEN, True, 131072, 8e-8, 2.8e-7, True, "optional"),
     "old/no-tools": ModelInfo("old/no-tools", False, 4096, 1e-6, 1e-6, False, "-"),
 }
@@ -59,6 +64,7 @@ def answers(count: int) -> FakeLLMProvider:
 def make_deps(
     *,
     key: str | None = KEY,
+    temperature: str | None = None,
     builder: Recording | None = None,
     catalog: dict[str, ModelInfo] | Exception = CATALOG,
 ) -> tuple[Deps, io.StringIO, Recording]:
@@ -66,7 +72,8 @@ def make_deps(
     recording = builder or Recording(lambda: answers(500))
 
     def settings() -> LLMSettings:
-        return LLMSettings(_env_file=None, openrouter_api_key=key)
+        extra = {} if temperature is None else {"llm_temperature": temperature}
+        return LLMSettings(_env_file=None, openrouter_api_key=key, **extra)  # type: ignore[arg-type]
 
     def get_catalog(_: LLMSettings) -> dict[str, ModelInfo]:
         if isinstance(catalog, Exception):
@@ -117,7 +124,47 @@ def test_models_fails_without_tools_or_listing(model: str) -> None:
     deps, out, _ = make_deps()
 
     assert main(["models", "--model", MISTRAL, "--model", model], deps=deps) == 1
-    assert "not listed or declare no tool support" in out.getvalue()
+    assert "not listed, declare no tool support" in out.getvalue()
+
+
+def test_models_flags_a_refused_temperature() -> None:
+    deps, out, _ = make_deps()
+
+    assert main(["models", "--model", MISTRAL, "--model", HAIKU], deps=deps) == 1
+    text = out.getvalue()
+    assert "refuses" in text
+    haiku_row = next(line for line in text.splitlines() if line.startswith(HAIKU))
+    assert haiku_row.rstrip().endswith("temperature")
+    mistral_row = next(line for line in text.splitlines() if line.startswith(MISTRAL))
+    assert mistral_row.rstrip().endswith("-")
+    assert "HTTP 404" in text
+
+
+def test_models_passes_when_the_temperature_is_left_to_the_model() -> None:
+    deps, out, _ = make_deps(temperature="default")
+
+    assert main(["models", "--model", HAIKU], deps=deps) == 0
+    assert "HTTP 404" not in out.getvalue()
+
+
+def test_sent_parameters_follow_the_settings() -> None:
+    base = LLMSettings(_env_file=None)
+    assert sent_parameters(base) == ("max_tokens", "tool_choice", "temperature")
+    lean = LLMSettings(
+        _env_file=None,
+        llm_temperature="default",  # type: ignore[arg-type]
+        llm_reasoning_effort="none",
+    )
+    assert sent_parameters(lean) == ("max_tokens", "tool_choice", "reasoning")
+
+
+def test_unknown_parameters_are_not_a_failure() -> None:
+    info = ModelInfo("x/unlisted-params", True, 1000, 1e-7, 1e-7, False, "-")
+    assert unsupported(info, ("temperature",)) is None
+    deps, out, _ = make_deps(catalog={**CATALOG, info.id: info})
+
+    assert main(["models", "--model", info.id], deps=deps) == 0
+    assert "?" in out.getvalue()
 
 
 def test_models_reports_a_listing_failure() -> None:
@@ -176,6 +223,8 @@ def test_fetch_catalog_parses_the_listing_without_a_key() -> None:
     assert qwen.pricing is not None
     assert qwen.zdr is True
     assert qwen.reasoning == "optional"
+    assert qwen.parameters == {"tools", "tool_choice", "reasoning"}
+    assert catalog["x/default-on"].parameters is None
     other = catalog["x/mandatory"]
     assert (other.tools, other.zdr, other.reasoning) == (False, False, "mandatory")
     assert other.context_length is None

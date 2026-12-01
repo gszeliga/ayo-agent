@@ -91,7 +91,7 @@ scripts/db_shell.sh [local|remote|migrations]   # psql; remote is read-only by d
 uv run alembic upgrade head               # migrations
 uv run ayo-copilot                        # the API on http://127.0.0.1:8000
 uv run python scripts/export_openapi.py   # regenerate docs/openapi.json (--check: verify only)
-uv run ayo-llm-check models --model ID    # a model's tool support and prices (free)
+uv run ayo-llm-check models --model ID    # a model's tool support, prices, refused parameters (free)
 uv run ayo-transcript SESSION_ID          # a copilot session as Markdown in eval/conversations/
 uv run docling-import-files PATH --tenant T   # documents -> Markdown (docling) -> upload; BILLED embeddings
 uv run python scripts/seed_demo_cases.py  # demo cases for the test chat (no model call); --reset; --embedder voyage (billed)

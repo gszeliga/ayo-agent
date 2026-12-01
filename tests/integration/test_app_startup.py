@@ -170,7 +170,7 @@ def test_startup_logs_the_llm_provider_without_the_key(
     [record] = [r for r in caplog.records if r.getMessage().startswith("llm:")]
     assert record.getMessage() == (
         "llm: openrouter model=qwen/qwen3-32b data_collection=deny zdr=false"
-        " reasoning_effort=default key=set"
+        " reasoning_effort=default temperature=0.2 key=set"
     )
     assert "sk-or-v1-startup-secret" not in caplog.text
 

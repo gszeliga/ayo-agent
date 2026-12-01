@@ -1,4 +1,5 @@
-"""OpenRouter's public models listing: tool support, context length, prices and ZDR.
+"""OpenRouter's public models listing: tool support, the parameters the model accepts,
+context length, prices and ZDR.
 
 `GET /models` and `GET /models?zdr=true` (the models with a Zero Data Retention endpoint).
 The listing is public, so no key is sent. Prices are USD per token, as strings, for the
@@ -31,6 +32,8 @@ class ModelInfo:
     zdr: bool  # has at least one Zero Data Retention endpoint
     # "-" (no reasoning metadata), "optional", "default on" or "mandatory".
     reasoning: str
+    # `supported_parameters` as listed; None when the listing gives none.
+    parameters: frozenset[str] | None = None
 
     @property
     def pricing(self) -> Pricing | None:
@@ -100,4 +103,9 @@ def _model_info(model: Mapping[str, Any], *, zdr: bool) -> ModelInfo:
         completion_price=_price(model.get("pricing"), "completion"),
         zdr=zdr,
         reasoning=_reasoning(model.get("reasoning")),
+        parameters=(
+            frozenset(p for p in parameters if isinstance(p, str))
+            if isinstance(parameters, list)
+            else None
+        ),
     )

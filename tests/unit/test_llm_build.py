@@ -83,12 +83,19 @@ def test_builds_without_a_key_and_fails_only_on_use() -> None:
         (
             {},
             "llm: openrouter model=mistralai/mistral-small-3.2-24b-instruct"
-            " data_collection=deny zdr=false reasoning_effort=default key=missing",
+            " data_collection=deny zdr=false reasoning_effort=default temperature=0.2"
+            " key=missing",
         ),
         (
-            {"openrouter_api_key": KEY, "llm_zdr": True, "llm_reasoning_effort": "none"},
+            {
+                "openrouter_api_key": KEY,
+                "llm_zdr": True,
+                "llm_reasoning_effort": "none",
+                "llm_temperature": "default",
+            },
             "llm: openrouter model=mistralai/mistral-small-3.2-24b-instruct"
-            " data_collection=deny zdr=true reasoning_effort=none key=set",
+            " data_collection=deny zdr=true reasoning_effort=none temperature=default"
+            " key=set",
         ),
     ],
 )

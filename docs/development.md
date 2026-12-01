@@ -7,7 +7,7 @@ Tests, the API contract and the tool-calling check. Working conventions are in
 
 ```sh
 uv run pytest                        # everything except `live`; integration tests need Docker
-uv run pytest -m "not integration"   # no Docker, no database
+uv run pytest -m "not integration and not live"   # no Docker, no database (keep "not live": -m replaces the default)
 uv run pytest -m live                # real, billed calls: Voyage (VOYAGE_API_KEY) and OpenRouter
                                      # (OPENROUTER_API_KEY, LLM_MODEL): see "Live tests"
 uv run ruff check . && uv run ruff format --check .
@@ -133,8 +133,10 @@ and set `OPENROUTER_API_KEY` in `.env`. Check your account's privacy settings fo
 OpenRouter's own logging of prompts.
 
 ```sh
-# Free, no key needed: tool support, context, USD per million tokens, ZDR, reasoning.
-# Exits 1 if a model is not listed or declares no tool support.
+# Free, no key needed: tool support, context, USD per million tokens, ZDR, reasoning, and
+# which parameters we would send the model refuses (with `require_parameters` that leaves
+# no endpoint: every call fails with 404; set LLM_TEMPERATURE=default for temperature).
+# Exits 1 if a model is not listed, declares no tool support or refuses a parameter.
 uv run ayo-llm-check models --model mistralai/mistral-small-3.2-24b-instruct --model qwen/qwen3-32b
 
 # Real, billed calls: models x 10 scenarios x runs (60 here). Stops before calling if

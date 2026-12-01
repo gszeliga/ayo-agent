@@ -35,6 +35,7 @@ def describe_llm_provider(provider: LLMProvider, settings: LLMSettings) -> str:
             f"llm: openrouter model={provider.model} data_collection={provider.data_collection}"
             f" zdr={str(provider.zdr).lower()}"
             f" reasoning_effort={provider.reasoning_effort or 'default'}"
+            f" temperature={'default' if provider.temperature is None else provider.temperature}"
             f" key={'set' if settings.openrouter_api_key is not None else 'missing'}"
         )
     return f"llm: {type(provider).__name__}"

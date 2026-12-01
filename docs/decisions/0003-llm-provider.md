@@ -2,6 +2,7 @@
 
 - Status: accepted (2026-11-12)
 - Date: 2026-11-12
+- Updated: 2026-12-01 (`temperature` can be left to the model: `LLM_TEMPERATURE=default`)
 
 ## Context
 
@@ -70,6 +71,10 @@ others possible.
   own prompt logging is an account setting, outside this code.
 - **`temperature` always sent** (`LLM_TEMPERATURE`, default 0.2): without it the upstream
   provider's default applies (OpenRouter documents 1.0), which varies with routing.
+  *Updated 2026-12-01:* still sent by default, but `LLM_TEMPERATURE=default` leaves it
+  out. Newer models (Claude Haiku 5.5, GPT-6 Luna) list no endpoint that accepts it, so
+  with `require_parameters` sending it leaves no endpoint (OpenRouter answers 404).
+  `ayo-llm-check models` shows which sent parameters a model refuses.
 - **`reasoning.effort` only when `LLM_REASONING_EFFORT` is set**; otherwise the model's
   default. Reasoning goes to `LLMResponse.reasoning`, never to `text`, never to logs.
 - **`tool_choice: "required"` is sent as is** though undocumented; the live tests show
