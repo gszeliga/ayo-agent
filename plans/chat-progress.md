@@ -31,7 +31,8 @@ of today ±7 days in the turn prompt, for relative dates; `draft-4`) is done. T1
 facts in their own field, shorter replies; `draft-5`) is done. T14 (no hypotheses about
 people; no re-recording after a phase change; `draft-6`) is done. Proposed next: T15
 (which argument a rejected tool call failed on, as codes, in the trace; an API change) is
-done. Next: a brief for reply verbosity (the user's request; T13's rule had no effect).
+done. T16 (a closing style reminder, last in the turn prompt; `draft-7`) is done; the
+`LLM_REASONING_EFFORT=none` experiment is the user's call.
 
 What the UI steps start from:
 - The approved prototype (T0 below: link, version and what it settles) and the spec's UI
@@ -387,6 +388,14 @@ state). The summary prompt has never run against a real model.
   (4) replies still 190-2,300 output tokens, USD 0.0114 for 10 turns; (5) the guard still
   untested live. T14 addresses 1-2; T15 proposed for 3. Also open: a provisional standard
   without a figure could prompt for an approximate one.
+- **Where a Haiku turn's output tokens go (2026-12-01, turn 11 of `7e0e5d9a…`, from the
+  `llm call:` log lines)**: call 1 620 completion tokens, 321 of them reasoning (Haiku 5.5
+  reasons by default with `reasoning` unset), the rest two `log_event` calls; call 2 the
+  reply, 162 tokens. Replies of that case average 444 characters (max 850). Reasoning
+  tokens are only in the logs: a `turn_traces` column would need a migration, API and UI
+  changes (not done). Experiment offered: `LLM_REASONING_EFFORT=none` (no code).
+- **A slow query embedding**: the same turn logged `embed_ms=5687` (Voyage, the free tier's
+  rate limiter or a slow answer), almost half of a 12 s turn. Not looked into.
 - **A clearer error for OpenRouter's 404** (no endpoint for the parameters): it is
   `llm_error`, `reason=http_404` now. A dedicated reason would read OpenRouter's error
   text, which is no stable contract; not done (T12).
@@ -983,3 +992,11 @@ state). The summary prompt has never run against a real model.
   the repr; the engine stores codes only (a secret value absent from the trace); the trace
   round trip and old rows; the API field; the transcript; the UI in both languages.
   Full suite (1776), ruff, the OpenAPI and `gen:api` checks and `pnpm check` green.
+- **T16 (2026-12-01), side step: a closing style reminder.** T13's brevity rule sits early
+  in an ~8k-token prompt and was not followed. `context.STYLE_REMINDER` is now the last
+  part of every turn prompt (after the glossary): 2 to 4 sentences, about 60 words at most,
+  one question, longer only when the user asks for an explanation. The summary prompt is
+  unchanged. No `max_tokens` cap (it covers reasoning and tool arguments too, and would
+  cut calls). `PROMPTS_VERSION` -> `draft-7`; `docs/copilot.md` lists the part. Tests: the
+  reminder is last, once, in every phase; the parts order. Full suite 1781, ruff green.
+  Not run against a model.

@@ -24,8 +24,8 @@ working rules, update this file in that step's commit.
   `ayo-llm-check models` shows refused parameters) and T13 ("Para avanzar" in the case
   record, facts in their own field, shorter replies; `draft-5`) and T14 (no hypotheses about
   people, no re-recording after a hop; `draft-6`) and T15 (a refused tool call's
-  `argument_errors` codes in the trace, the API and the Trace tab) are done; next: a brief
-  for reply verbosity. Otherwise nothing is active: ask the user (candidates: the "Open
+  `argument_errors` codes in the trace, the API and the Trace tab) and T16 (a closing style
+  reminder; `draft-7`) are done. Otherwise nothing is active: ask the user (candidates: the "Open
   items" below, or the parked E11, S3-S5 and D1).
 - Done (2026-11-27): the UI from another device on the network (H1: the Vite dev and
   preview servers proxy the API's paths, one origin, no CORS; the API stays on

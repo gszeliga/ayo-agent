@@ -152,7 +152,7 @@ id, tenant and turn count, never content.
    of the seven days before and after it for relative dates, the case record (ending with
    "Para avanzar": what each possible transition still lacks, by the rule that decides
    it), the knowledge
-   found, the glossary), the messages of the current visit to the phase (at most
+   found, the glossary and a short style reminder, last), the messages of the current visit to the phase (at most
    `CONTEXT_MAX_MESSAGES`) and the phase's tools.
 4. Each tool call is checked and applied to the snapshot in memory, and its result goes
    back to the model, which is called again until it answers without tools. If a
@@ -236,4 +236,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-6 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-7 files=8 sha256=...`), so an edit without a bump shows.

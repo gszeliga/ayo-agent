@@ -3,7 +3,8 @@
 The system prompt is built per call, in this order: the base prompt, the phase prompt (and
 a line when the phase changed during this turn), today's date, a calendar of the days
 around it (for relative dates), the case record, the knowledge block (only in phases that
-retrieve) and the phase glossary.
+retrieve), the phase glossary and a short style reminder (last, where a long prompt's
+instructions are followed best).
 
 The case record comes from user text and the knowledge block from customer documents, so
 both are data inside the system prompt: each sits between its own tags, after a line
@@ -80,6 +81,11 @@ KNOWLEDGE_FAILED = (
     "Base de conocimiento: no se ha podido consultar en este turno. Dilo si hace falta y no"
     " inventes métodos ni datos."
 )
+# The last part of every turn prompt: a long prompt's early style rules were not followed.
+STYLE_REMINDER = (
+    "Recuerda: responde en 2 a 4 frases (unas 60 palabras como máximo) y haz una sola"
+    " pregunta. Más largo solo si el usuario pide una explicación."
+)
 UNRECORDED = "(sin registrar)"
 NONE_YET = "- (ninguna)"
 # The record's "Para avanzar" section: what each transition still lacks (phases.missing_for).
@@ -138,6 +144,7 @@ def build_system_prompt(
     if knowledge is not None:
         parts.append(knowledge_block(knowledge))
     parts.append(prompts.glossary)
+    parts.append(STYLE_REMINDER)
     return "\n\n".join(parts)
 
 

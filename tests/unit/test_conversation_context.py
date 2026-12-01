@@ -11,6 +11,7 @@ from ayo_copilot.conversation.context import (
     KNOWLEDGE_FAILED,
     RECORD_INTRO,
     REFERENCE_INTRO,
+    STYLE_REMINDER,
     TAG_GUARD,
     Knowledge,
     build_messages,
@@ -93,10 +94,12 @@ def test_parts_come_in_the_spec_order() -> None:
         prompt.index("<registro_caso>"),
         prompt.index("<referencia>"),
         prompt.index(PROMPTS.glossary),
+        prompt.index(STYLE_REMINDER),
     ]
     assert positions == sorted(positions)
     assert prompt.startswith(PROMPTS.base)
-    assert prompt.endswith(PROMPTS.glossary)
+    assert prompt.endswith("\n\n" + STYLE_REMINDER)
+    assert prompt.count(STYLE_REMINDER) == 1
 
 
 def test_phases_without_retrieval_get_no_knowledge_part() -> None:
@@ -418,3 +421,10 @@ def test_reopening_a_phase_does_not_replay_its_earlier_visit() -> None:
     ]
     # Within the turn that reopened it (the reply is not stored yet): only the user message.
     assert roles_and_texts(build_messages(history[:5], "action", "x", 12)) == [("user", "x")]
+
+
+@pytest.mark.parametrize("phase", ["understand", "challenge", "analyse", "action", "followup"])
+def test_every_phase_ends_with_the_style_reminder(phase: Phase) -> None:
+    prompt = system_prompt(snapshot(phase))
+    assert prompt.endswith(STYLE_REMINDER)
+    assert prompt.count(STYLE_REMINDER) == 1
