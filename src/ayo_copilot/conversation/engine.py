@@ -37,6 +37,7 @@ from ayo_copilot.conversation.context import Knowledge, build_messages, build_sy
 from ayo_copilot.conversation.prompt_files import PromptSet
 from ayo_copilot.conversation.query import build_query
 from ayo_copilot.conversation.reply import compose_reply
+from ayo_copilot.conversation.retrieval import pool_size, select_chunks
 from ayo_copilot.conversation.store import TurnCommit, commit_turn, load_snapshot
 from ayo_copilot.conversation.tools import ToolOutcome, execute_tool, tools_for_phase
 from ayo_copilot.db.conversations import RetrievedTrace, ToolCallTrace, TraceRecord
@@ -255,7 +256,7 @@ class TurnEngine:
                 self._embedder,
                 settings,
                 query=build_query(snapshot, user_text),
-                top_k=settings.retrieval_top_k,
+                top_k=pool_size(settings.retrieval_top_k),
                 tenants=tenants,
                 min_similarity=settings.retrieval_min_similarity,
             )
@@ -267,7 +268,12 @@ class TurnEngine:
             )
             retrieval.error = RETRIEVAL_EMBEDDING_FAILED
             return Knowledge(failed=True)
-        for result in outcome.results:
+        selected = select_chunks(
+            outcome.results,
+            top_k=settings.retrieval_top_k,
+            max_per_document=settings.retrieval_max_per_document,
+        )
+        for result in selected:
             retrieval.retrieved.setdefault(
                 result.hit.chunk_id,
                 RetrievedTrace(
@@ -276,7 +282,7 @@ class TurnEngine:
                     doc_id=result.hit.doc_id,
                 ),
             )
-        return Knowledge(results=tuple(outcome.results))
+        return Knowledge(results=selected)
 
 
 def _trace(

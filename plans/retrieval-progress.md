@@ -6,9 +6,8 @@ useless to me", 2026-12-01), the diagnosis below and the decisions are the agree
 follows the test chat's side steps T9-T17 (`plans/chat-progress.md`).
 
 ## Next (resume here)
-Plan agreed 2026-12-01. **Next: R1** (variety and junk filter); its brief was approved in
-outline; confirm the cap (2 per document), the pool factor (x4) and the junk rule before
-starting.
+Plan agreed 2026-12-01. R1 (variety and junk filter) is done. **Next: R2** (the
+`search_knowledge` tool, engine part): write its brief first.
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
@@ -40,11 +39,16 @@ chunks), read from the stored chunks without any Voyage call:
    step.
 5. **Billed runs stay the user's call** (persona runs, re-embedding, evaluation queries):
    call counts and a cost estimate first.
+6. **The junk rule's letter minimum is 40, not the brief's 80** (R1, 2026-12-01, told to
+   the user): on the dev branch's 3,486 chunks, 80 letters skipped 31% including real short
+   sentences ("Possible causes documented in structured form and completed in Ishikawa
+   diagram(s)"); 40 skips 21% (518 too short, 142 mostly digits or symbols, 59 tables of
+   contents), and the samples were table borders, form templates and number rows.
 
 ## Plan (one commit per step, brief first, stop after each)
-- [ ] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
+- [x] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
   `select_chunks(results, top_k, max_per_document)` and `is_low_content(text)` (after
-  dropping `<!-- image -->`: fewer than 80 letters, letters under half the characters, or a
+  dropping `<!-- image -->`: fewer than 40 letters (decision 6), letters under half the characters, or a
   dot leader of 6+ dots). The engine asks `search()` for `top_k x 4` (at most 50) and keeps
   `RETRIEVAL_TOP_K`. Setting `RETRIEVAL_MAX_PER_DOCUMENT` (default 2). No billed call;
   checked on the stored pools of existing traces.
@@ -79,3 +83,18 @@ chunks), read from the stored chunks without any Voyage call:
 - **Plan (2026-12-01).** Diagnosis from the stored chunks of case `f76b0b5b…`; options B, A,
   C, D proposed in the chat; the user asked for a trackable plan before starting. This
   file; `CLAUDE.md` points to it.
+- **R1 (2026-12-01): variety and a junk filter at retrieval.** New
+  `conversation/retrieval.py`: `pool_size` (`top_k x POOL_FACTOR` (4), at most 50),
+  `is_low_content` (image placeholders dropped, then a dot leader of 6+ dots or `……`,
+  fewer than `MIN_LETTERS` (40) letters, or letters under half the visible characters) and
+  `select_chunks` (search order, at most `max_per_document` per document, junk skipped,
+  ranked again from 1, fewer when the pool runs out). The engine asks for the pool and
+  keeps `RETRIEVAL_TOP_K`; the trace and the reference block get the selection. Setting
+  `RETRIEVAL_MAX_PER_DOCUMENT` (default 2, 1-50; `.env.example`, `configuration.md`);
+  `copilot.md`. `POST /admin/search` unchanged (decision 2). Calibrated on the dev branch's
+  chunks read locally (decision 6); the brief's check on stored pools was not possible (a
+  trace keeps only the 5 chunks kept, not the pool), so the effect on a conversation shows
+  in the next persona run. Tests: the junk shapes and kept prose, the pool size, the cap
+  and order, junk skipped, `top_k`; the engine's pool request and two chunks of one
+  document; settings. The engine tests' one-line chunk fixtures became sentences (they
+  were junk by the new rule). Full suite 1798, ruff green. No billed call.

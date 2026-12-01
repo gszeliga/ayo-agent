@@ -148,6 +148,9 @@ id, tenant and turn count, never content.
    A closed case stops here with `409 case_closed`.
 2. In a phase of `RETRIEVAL_PHASES`, the knowledge base is searched once with a query
    built from the case (what, where, the message, the latest evidence and hypotheses).
+   It asks for four times `RETRIEVAL_TOP_K` and keeps the first `RETRIEVAL_TOP_K` that
+   pass two rules: at most `RETRIEVAL_MAX_PER_DOCUMENT` from one document, and no
+   low-content chunk (a table of contents, a grid of numbers or symbols, under 40 letters).
 3. The model is called with the system prompt (base, phase prompt, today's date, a calendar
    of the seven days before and after it for relative dates, the case record (ending with
    "Para avanzar": what each possible transition still lacks, by the rule that decides

@@ -74,6 +74,7 @@ malformed JSON) stop the app at startup.
 | `RETRIEVAL_PHASES` | `analyse` | Comma-separated phases whose turns search the knowledge base: `understand`, `challenge`, `analyse`, `action`, `followup`. Empty: no phase searches. |
 | `RETRIEVAL_TOP_K` | `5` | Chunks retrieved per turn, 1 to 50. |
 | `RETRIEVAL_MIN_SIMILARITY` | *(unset: keep all)* | Drop retrieved chunks below this similarity, 0 to 1. No validated value yet. |
+| `RETRIEVAL_MAX_PER_DOCUMENT` | `2` | At most this many of a turn's chunks from one document (1 to 50), so one long document cannot fill every slot. Low-content chunks (tables of contents, number grids, image placeholders) are skipped too; the search asks for four times `RETRIEVAL_TOP_K` (at most 50) to have enough left. `POST /admin/search` is not filtered. |
 | `COMMON_TENANT` | `ayo` | Tenant searched together with the case's own: the shared knowledge. Never another customer's. |
 | `CONTEXT_MAX_MESSAGES` | `12` | Messages of the current phase sent to the model, at most. |
 | `MAX_TOOL_ROUNDS` | `6` | Model calls per turn, at most. |

@@ -24,6 +24,7 @@ from ayo_copilot.conversation.phases import describe_missing, missing_for
 from ayo_copilot.conversation.prompt_files import load_prompts
 from ayo_copilot.conversation.query import build_query
 from ayo_copilot.conversation.reply import CLOSED_REPLY, FALLBACK_REPLY
+from ayo_copilot.conversation.retrieval import pool_size
 from ayo_copilot.conversation.store import (
     CaseChanged,
     CaseNotFound,
@@ -597,14 +598,46 @@ def test_no_retrieval_outside_the_retrieval_phases(
     assert traces(db_pool, problem_id)[0]["retrieved"] == []
 
 
+def test_retrieval_keeps_at_most_two_chunks_of_one_document(db_pool: ConnectionPool) -> None:
+    problem_id = new_case(db_pool)
+    advance_case(db_pool, problem_id, "analyse")
+    texts = [
+        f"Guía de paradas cortas, apartado {n}: registra cada parada con su causa y duración."
+        for n in range(1, 5)
+    ]
+    stored = store_chunks(db_pool, "ayo", texts)
+    llm = FakeLLMProvider([text_response("Veamos las paradas.")])
+
+    make_engine(db_pool, llm).handle_turn(problem_id, "¿Cómo analizo las paradas?")
+
+    (trace,) = traces(db_pool, problem_id)[1:]
+    retrieved = [UUID(r["chunk_id"]) for r in trace["retrieved"]]
+    assert len(retrieved) == SETTINGS.retrieval_max_per_document == 2
+    assert set(retrieved) <= set(stored)
+    reference = llm.calls[0].system
+    assert sum(f"apartado {n}:" in reference for n in range(1, 5)) == 2
+
+
 def test_retrieval_in_analyse_searches_own_and_common_tenant_only(
     db_pool: ConnectionPool, search_spy: list[dict[str, Any]]
 ) -> None:
     problem_id = new_case(db_pool)
     advance_case(db_pool, problem_id, "analyse")
-    own = store_chunks(db_pool, TENANT, ["Calibración del sensor de nivel de la llenadora"])
-    common = store_chunks(db_pool, "ayo", ["Método de los cinco porqués"])
-    store_chunks(db_pool, "cliente-otro", ["Secreto industrial del cliente otro"])
+    own = store_chunks(
+        db_pool,
+        TENANT,
+        ["Calibración del sensor de nivel de la llenadora: comprobar el cero antes de cada turno."],
+    )
+    common = store_chunks(
+        db_pool,
+        "ayo",
+        ["Método de los cinco porqués: preguntar por qué hasta llegar a la causa raíz."],
+    )
+    store_chunks(
+        db_pool,
+        "cliente-otro",
+        ["Secreto industrial del cliente otro: la receta y los ajustes de su línea de envasado."],
+    )
     embedder = FakeEmbedder(dimensions=SETTINGS.embedding_dimensions)
     llm = FakeLLMProvider([text_response("Revisemos la calibración.")])
     user_text = "¿Puede ser el sensor?"
@@ -615,7 +648,7 @@ def test_retrieval_in_analyse_searches_own_and_common_tenant_only(
     (call,) = search_spy
     assert call["tenants"] == [TENANT, "ayo"]
     assert call["query"] == expected_query
-    assert call["top_k"] == SETTINGS.retrieval_top_k
+    assert call["top_k"] == pool_size(SETTINGS.retrieval_top_k)
     assert call["min_similarity"] is None
     assert embedder.query_calls == [expected_query]
     system = llm.calls[0].system
@@ -662,7 +695,11 @@ def test_hop_into_a_retrieving_phase_retrieves_once(
 ) -> None:
     problem_id = new_case(db_pool)
     advance_case(db_pool, problem_id, "challenge")
-    store_chunks(db_pool, TENANT, ["Calibración del sensor de nivel"])
+    store_chunks(
+        db_pool,
+        TENANT,
+        ["Calibración del sensor de nivel: comprobar el cero de la sonda antes de cada turno."],
+    )
     llm = FakeLLMProvider(
         [
             tool_calls_response(
@@ -689,7 +726,11 @@ def test_hop_out_of_a_retrieving_phase_drops_the_knowledge(
 ) -> None:
     problem_id = new_case(db_pool)
     advance_case(db_pool, problem_id, "analyse")
-    store_chunks(db_pool, TENANT, ["Calibración del sensor de nivel"])
+    store_chunks(
+        db_pool,
+        TENANT,
+        ["Calibración del sensor de nivel: comprobar el cero de la sonda antes de cada turno."],
+    )
     llm = FakeLLMProvider(
         [
             tool_calls_response(
@@ -720,7 +761,9 @@ def test_trace_and_log_hold_metrics_and_no_content(
 ) -> None:
     problem_id = new_case(db_pool)
     advance_case(db_pool, problem_id, "analyse")
-    chunk_ids = store_chunks(db_pool, TENANT, [f"Fragmento {SENTINEL}"])
+    chunk_ids = store_chunks(
+        db_pool, TENANT, [f"Fragmento de la guía de mantenimiento de la llenadora: {SENTINEL}"]
+    )
     llm = FakeLLMProvider(
         [
             tool_calls_response(

@@ -209,6 +209,8 @@ class ConversationSettings(BaseSettings):
     retrieval_top_k: int = Field(default=5, ge=1, le=MAX_SEARCH_TOP_K)
     # Unset keeps every result: no validated threshold yet.
     retrieval_min_similarity: float | None = Field(default=None, ge=0, le=1)
+    # At most this many of a turn's chunks from one document (`conversation/retrieval.py`).
+    retrieval_max_per_document: int = Field(default=2, ge=1, le=MAX_SEARCH_TOP_K)
     # Searched with the case's own tenant: the shared knowledge (AYO's method).
     common_tenant: str = "ayo"
     # Messages of the current phase sent to the model, at most.
