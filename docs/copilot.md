@@ -230,4 +230,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-1 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-2 files=8 sha256=...`), so an edit without a bump shows.

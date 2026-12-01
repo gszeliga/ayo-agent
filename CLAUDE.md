@@ -16,7 +16,9 @@ working rules, update this file in that step's commit.
   `plans/chat-progress.md`) and T7 (`seed_demo_cases.py --embedder voyage`, billed, opt-in)
   are done; the dev branch was reseeded with Voyage (2026-11-27). T8 (the pool checks each
   connection before handing it out, so Neon closing idle ones no longer fails a request;
-  decision 43) is done. Otherwise nothing is active: ask the user (candidates: the "Open
+  decision 43) is done. T9 (2026-12-01: the action prompt suggests candidate actions,
+  `PROMPTS_VERSION=draft-2`) is done; findings of a manual conversation are in "Open
+  items" of `plans/chat-progress.md`. Otherwise nothing is active: ask the user (candidates: the "Open
   items" below, or the parked E11, S3-S5 and D1).
 - Done (2026-11-27): the UI from another device on the network (H1: the Vite dev and
   preview servers proxy the API's paths, one origin, no CORS; the API stays on

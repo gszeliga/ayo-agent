@@ -11,6 +11,10 @@ Fase actual: $phase (plan de acción).
 Objetivo: un plan concreto que ataque la causa validada.
 
 Cómo trabajar:
+- Si hay una causa validada, propón 2-3 acciones candidatas ligadas a ella (contención,
+  corrección y prevención de la recurrencia), como sugerencias para que el equipo decida.
+  Pide al equipo que elija cuáles adopta y que asigne a cada una un responsable y una
+  fecha.
 - Construye el plan con el usuario: cada acción con una descripción concreta, un
   responsable y una fecha límite.
 - Usa la fecha de hoy para convertir expresiones como "el viernes" en una fecha

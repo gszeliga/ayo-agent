@@ -21,7 +21,9 @@ step, decision 40) is done (2026-11-23). T5a (the Summary tab) and T5b
 "Final report" below. Side steps after it (2026-11-27): T6 (the fake embedder's vectors
 labelled as such, decision 42) and T7 (`seed_demo_cases.py --embedder voyage`) are done;
 the dev branch was reseeded with Voyage on 2026-11-27 (the user's OK; search ranks the demo
-documents by meaning now, confirmed by the user).
+documents by meaning now, confirmed by the user). T9 (2026-12-01: the action prompt suggests
+candidate actions, `PROMPTS_VERSION=draft-2`) is done; the findings of that day's manual
+conversation are in "Open items".
 
 What the UI steps start from:
 - The approved prototype (T0 below: link, version and what it settles) and the spec's UI
@@ -326,6 +328,21 @@ state). The summary prompt has never run against a real model.
   review; no real model has run it yet. A manual try is billed: ask first.
 - Migrations 0003 and 0004 are on the Neon dev branch (applied by the user, reported
   2026-11-19).
+- **Findings of a manual conversation (2026-12-01, tenant `ayo`, dev branch, `draft-1`)**,
+  a leaking-bags case taken from understand to action. Not fixed (T9 fixed the fifth):
+  1. "El lunes" became 2026-11-28 (a Saturday; it was the 30th) although the prompt has
+     today's date and weekday. The user's correction was applied. Options: the last seven
+     dates with weekdays in `date_line`, or a rule to confirm a resolved date.
+  2. In challenge, with two evidence events recorded, the model did not propose analyse;
+     the user had to ask.
+  3. Turn 1 recorded no fact although the message held what, where and since (caught up
+     in turn 2).
+  4. Retrieval runs only in analyse (`RETRIEVAL_PHASES` default): nothing is retrieved in
+     understand, challenge or action. A product question; the user's `.env` has a
+     commented `RETRIEVAL_PHASES=challenge,analyse,action` to try it.
+  5. In action the model asked an open question instead of suggesting actions (T9).
+  Also seen: the code's transition guard was never exercised live (the model refused to
+  skip on its own); analyse retrieved general method documents (similarity ~0.6).
 - A proxy or platform in front of the service (deployment, D1) keeps its own access log:
   it must not record query strings either (`docs/operations.md`, "Logs").
 
@@ -819,3 +836,16 @@ state). The summary prompt has never run against a real model.
   form of the reported error (checked). The unit check that `open_pool` sets `check`
   from the brief was dropped: the integration test covers the behaviour. Full suite and
   ruff green. Not checked against Neon (the upload that failed can be retried; billed).
+- **T9 (2026-12-01), side step: the action prompt suggests candidate actions.** From a
+  manual conversation: with a validated cause, the model asked "¿qué acciones proponen?"
+  instead of offering options. `prompts/action.md` gains a first rule: with a validated
+  cause, propose 2-3 candidate actions tied to it (containment, correction, prevention of
+  recurrence) as suggestions, and ask the team to choose and give each an owner and a date.
+  The other rules and the base prompt's red lines are unchanged. `PROMPTS_VERSION` default
+  `draft-1` -> `draft-2` (`config.py`, `.env.example`, `docs/configuration.md`, the startup
+  log example in `docs/copilot.md`); sample `draft-1` values in OpenAPI examples and
+  fixtures left as they are. Retrieval in the action phase is not part of this step
+  (Open items). Tests: the default in `test_config.py` and the settings endpoint in
+  `test_documents_read.py`; the prompt files test loads the edited file. Full suite and
+  ruff green. Not run against a model (billed): the user checks it with the next turn of
+  the same case after a restart.
