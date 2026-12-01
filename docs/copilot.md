@@ -166,6 +166,8 @@ id, tenant and turn count, never content.
    back to the model, which is called again until it answers without tools. If a
    transition is accepted, the next call runs under the new phase's prompt and tools
    (searching again if that phase retrieves). Closing the case ends the turn.
+   The reply is the last text the model wrote: a text written alongside tool calls is
+   sent only when no later call has one.
 5. `MAX_TOOL_ROUNDS` calls and `TURN_TIMEOUT_SECONDS` cap the turn: the reply then ends
    with a fallback message, and what was accepted is kept.
 6. One transaction stores the user message, the annotations, the actions, the new phase,

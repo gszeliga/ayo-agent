@@ -33,7 +33,9 @@ people; no re-recording after a phase change; `draft-6`) is done. Proposed next:
 (which argument a rejected tool call failed on, as codes, in the trace; an API change) is
 done. T16 (a closing style reminder, last in the turn prompt; `draft-7`) is done; the
 `LLM_REASONING_EFFORT=none` experiment is the user's call. T17 (what counts as evidence and
-as a validated cause; `draft-8`) is done.
+as a validated cause; `draft-8`) is done. T18 (the reply is the turn's last text, not
+all of them joined) is done; proposed next: T19 (the validation bar, the user's choice
+between the options in "Open items").
 Retrieval quality continues as its own milestone: `plans/retrieval-progress.md`.
 
 What the UI steps start from:
@@ -407,7 +409,7 @@ state). The summary prompt has never run against a real model.
   two judgement errors.
 - **The R3 comparison runs (2026-12-01, Haiku 5.5, `draft-9`, cases `d49f15af…` and
   `54423e03…`)**, outside retrieval (that part is in `plans/retrieval-progress.md`):
-  1. **The doubled reply (proposed T18).** Haiku sometimes writes the reply alongside its
+  1. **The doubled reply (T18, done).** Haiku sometimes writes the reply alongside its
      tool calls and again after the results; `compose_reply` joins every call's text, so
      the user reads it twice: word for word in one turn, reworded in two others (one even
      says "no lo he duplicado" after saying it recorded it). Dropping exact duplicates
@@ -1038,3 +1040,13 @@ state). The summary prompt has never run against a real model.
   action. No content check in code (observations without figures are real evidence).
   `PROMPTS_VERSION` -> `draft-8`. Test: the wording reaches the `log_event` spec. Full
   suite 1782, ruff green. Not run against a model.
+- **T18 (2026-12-01), side step: one reply per turn.** Seen in the R3 runs: Haiku wrote
+  the reply with its tool calls and again after their results, and `compose_reply` joined
+  both. Now the reply is the last non-empty text; an earlier one is used only when the
+  last call has none; the fallback still follows the last text of a capped turn and
+  `CLOSED_REPLY` is unchanged. Earlier texts stay in the model's exchange. Accepted price:
+  a hop turn loses its pre-hop sentence when the post-hop call writes (it restates it).
+  No prompt change, no trace change. `docs/copilot.md` (flow step 4). Tests: the last text
+  wins, the same text twice sent once, a reworded pair, an earlier text when the last call
+  has none, capped; the engine's hop test expects the last text only. Full suite 1812,
+  ruff green. No billed call.

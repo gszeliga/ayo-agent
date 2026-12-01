@@ -219,7 +219,7 @@ def test_accepted_transition_runs_the_next_call_under_the_new_phase(
 
     result = make_engine(db_pool, llm).handle_turn(problem_id, "Merma del 4 % en la línea 2")
 
-    assert result.reply == "Queda claro el problema.\n\n¿Qué datos tenéis de la llenadora?"
+    assert result.reply == "¿Qué datos tenéis de la llenadora?"  # the last text only (T18)
     assert (result.phase_before, result.phase_after) == ("understand", "challenge")
     first, second = llm.calls
     assert names(first.tools) == names(tools_for_phase("understand"))

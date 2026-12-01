@@ -1,4 +1,8 @@
-"""The reply sent to the user: the texts of the turn's model calls, in order."""
+"""The reply sent to the user: the last text the model wrote in the turn.
+
+A model may write text alongside its tool calls and then again after their results, often
+the same answer reworded (T18): only the last text is sent. Earlier texts stay in the
+model's own context."""
 
 from collections.abc import Iterable
 
@@ -15,10 +19,11 @@ CLOSED_REPLY = "Caso cerrado. Si el problema vuelve a aparecer, abre una convers
 
 
 def compose_reply(texts: Iterable[str | None], *, capped: bool, closed: bool = False) -> str:
-    """The non-empty texts, trimmed and joined by a blank line; the fallback is appended
-    when the turn was capped, and replaces a reply that would be empty. A turn that closed
-    the case and has no text gets `CLOSED_REPLY` instead."""
-    parts = [text.strip() for text in texts if text and text.strip()]
+    """The last non-empty text, trimmed; the fallback is appended after it when the turn
+    was capped, and replaces a reply that would be empty. A turn that closed the case and
+    has no text gets `CLOSED_REPLY` instead."""
+    non_empty = [text.strip() for text in texts if text and text.strip()]
+    parts = non_empty[-1:]
     if closed and not parts and not capped:
         return CLOSED_REPLY
     if capped or not parts:
