@@ -13,7 +13,8 @@ working rules, update this file in that step's commit.
   decisions, plan and log in `plans/retrieval-progress.md`. R1-R3 done; billed runs showed
   retrieval does not help yet. **Next: R4b-1 (hybrid search), brief first.** Chat side
   steps waiting (`plans/chat-progress.md`, "Next"): T19 (validation bar, the user picks A
-  or B), T20 (summary truncated), T21 (the hop guard's leak). T18 (one reply per turn) done.
+  or B), T20 (summary truncated), T21 (the hop guard's leak), T22 (prompt caching). T18 (one reply per
+  turn) done.
 - Done (2026-11-30): U14, **Download** (Markdown) on a document's Content tab (edit offline,
   then Replace); log in `plans/ui-progress.md`. Online editing was evaluated, not planned.
 - **Side steps of the test chat (2026-11-27):** T6 (the fake embedder's vectors are

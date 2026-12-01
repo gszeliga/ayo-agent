@@ -38,7 +38,7 @@ all of them joined) is done and checked live. Proposed side steps, each briefed 
 **T19** the validation bar (the user picks A or B, "Open items"); **T20** a clearer
 summary failure when the output cap is hit (`summary_truncated`), maybe a summary
 reasoning setting; **T21** never tell the user about a refused transition (the hop
-guard's leak). Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
+guard's leak). **T22** prompt caching (below). Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
 Retrieval quality continues as its own milestone: `plans/retrieval-progress.md`.
 
 What the UI steps start from:
@@ -446,6 +446,22 @@ state). The summary prompt has never run against a real model.
 - **The validation bar, a third time** (same case, turn 7): 12 jams against 2 in "the
   same shift" was not enough; Haiku asked to see the pattern repeat. (The script's
   wording also confused which 18 stops were meant.)
+- **Prompt caching (proposed T22, 2026-12-01).** No call is cached today: Anthropic models
+  through OpenRouter need explicit `cache_control` markers and we send none. Haiku 5.5:
+  minimum prefix 512 tokens, reads ~0.1x input, writes 1.25x, 5-minute TTL refreshed on
+  each hit. The system prompt's order (base, phase, search guidance, date, calendar, case
+  record, `<referencia>`, glossary, style reminder) caches at most up to the case record,
+  which changes on most calls; the static glossary sits after it. T22: (1) move the
+  glossary before the date line, so the stable block is base, phase, guidance, glossary,
+  date, calendar, and the tail is the case record, `<referencia>` and the style reminder
+  (still last, T16); (2) `build_system_prompt` returns the two parts and the OpenRouter
+  serializer marks the stable one `cache_control: {type: "ephemeral"}` (other models
+  ignore it); (3) cached tokens (`prompt_tokens_details.cached_tokens`) in `Usage`, the
+  `llm call:` line and probably the trace, so the effect can be seen. A `PROMPTS_VERSION`
+  bump (the order changes). Estimate from case `9b99048d…` (input ~63% of the cost):
+  ~30-40% off input, ~20-25% off the total, lower time to first token. Then one billed
+  persona run (the user's call) comparing caching and `LLM_REASONING_EFFORT=low`
+  (reasoning is most of the output, which costs 5x input).
 - **A slow query embedding**: the same turn logged `embed_ms=5687` (Voyage, the free tier's
   rate limiter or a slow answer), almost half of a 12 s turn. Not looked into.
 - **A clearer error for OpenRouter's 404** (no endpoint for the parameters): it is
