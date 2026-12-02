@@ -123,6 +123,7 @@ USD 0.0005).
 - [x] **L9** (2026-12-02) `ayo-llm-check models --detail ID`: the model and its providers.
 - [x] **L10** (2026-12-02) `models --list --sort COL,-COL`.
 - [x] **L11** (2026-12-02) The scenarios on the engine's prompt files, not draft prompts.
+- [x] **L13** (2026-12-02) A run is a turn: follow-up calls after tool calls.
 - [x] **L12** (2026-12-02) Seven scenarios from the manual conversations' findings (T19 and
   T21 left out until decided/done).
 - [ ] **L7** Manual run with the user's key; results and the final report; default model
@@ -300,3 +301,33 @@ USD 0.0005).
   current. In CLAUDE.md ("Conventions"), the module docstring and `docs/development.md`:
   when a step changes what a phase expects or a manual conversation finds a new model
   mistake, update or add a scenario in that step; ids stay stable.
+- **First billed run on the engine's prompts (2026-12-02, the user's, report
+  `eval/llm/20261202T164413Z.json`, `draft-9`, 17 scenarios x 3 runs).** Haiku 5.5 41/51,
+  DeepSeek v4.1 Flash (`-1017`) 40/51, but 15 of the 21 failures were the check's: every
+  `missing_text` came from a run that called `log_event` (as the prompt asks) and stopped
+  at `finish_reason=tool_calls`; the engine would have sent the result back and the model
+  would have written the question then. Real failures: Haiku 6 (`analyse_validated_cause`
+  0/3: no `validated_cause` after a conclusive test, the T19 validation bar again; one
+  truncated at 1,024 tokens with 851 reasoning; one `since` not recorded; one analyse not
+  proposed), DeepSeek 1 (one analyse not proposed). Cost per call reported: Haiku
+  $0.000584, DeepSeek $0.000314 (listed price $0.000097: the serving providers charge ~3x);
+  p50 2.8 s vs 1.8 s. Hence L13.
+- **L13 (2026-12-02).** A run is now a turn, as the engine plays it (`run_once`): after
+  tool calls, each runs with `execute_tool` on a deep copy of the scenario's case
+  (`Scenario.snapshot`), the assistant message and the tool results go back, and the next
+  call's prompt is rebuilt from the updated case (`Scenario.system_for`), until a response
+  without tools, an accepted phase change (the run stops: the next phase is out of scope)
+  or `MAX_CALLS_PER_RUN` (6, the engine's `MAX_TOOL_ROUNDS` default). The user asked to go
+  straight to implementation (no brief). `evaluate_turn` judges every tool call of the turn
+  and the reply: the last non-empty text (the engine's `compose_reply` is not used: its
+  fallback contains a "?"). `RunResult` sums tokens, cost, latency and attempts over the
+  calls and gains `llm_calls`; model and provider are the last ones reported. Summaries
+  gain `llm_calls`; the table's columns become per run (`cost/run`, `approx/run`) with a
+  `calls` column; progress lines show the calls when more than one. Report version 4
+  (`llm_calls` in runs and models). `--max-calls` still counts runs (first calls), the
+  plan line says follow-ups come on top (at most 6 a run). Example report updated by hand.
+  Tests: the reply from the call after the tool calls (the billed run's failure), the
+  exchange's messages, the prompt rebuilt with the logged hypothesis, the verdict over
+  every call, a refused transition continues and an accepted one ends the run, the cap,
+  the last text as the reply, summed usage, an error on a follow-up, runs never share the
+  case. Next: rerun the six affected scenarios on both models (billed, the user's OK).

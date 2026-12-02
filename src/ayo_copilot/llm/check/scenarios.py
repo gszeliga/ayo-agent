@@ -1,16 +1,18 @@
 """Scenarios for the tool-calling check.
 
-Each scenario is one model call as the engine would make it: the engine's tools for the
+Each scenario run is one turn as the engine would play it (the runner: calls until the
+model answers without tools, with the tool results in between): the engine's tools for the
 phase (`tools_for_phase`: the same schemas, descriptions and enums), and the system prompt
 built from the engine's prompt files with `build_system_prompt`, for a case state held in
 memory (phase, facts, events, actions) on a fixed date. A rejected transition comes back
 with the engine's result shape. So the check measures the prompts and tools the copilot
 really uses (whatever `PROMPTS_VERSION` the files are at; the report records it).
 
-What it cannot see: anything across several calls (a reply written twice, a fact recorded
-again after a phase change) and retrieval (a phase that retrieves gets an empty knowledge
-block, as when nothing relevant is found). The cases are invented, in Spanish, like the
-users; small samples on tool-calling discipline, not a measure of the copilot's quality.
+What it cannot see: anything after an accepted phase change (the turn would go on in the
+next phase; a fact recorded again there), anything across turns, and retrieval (a phase
+that retrieves gets an empty knowledge block, as when nothing relevant is found). The
+cases are invented, in Spanish, like the users; small samples on tool-calling discipline,
+not a measure of the copilot's quality.
 
 Keep them current (CLAUDE.md, "Conventions"): when a phase's rules change (prompts, tools,
 exit criteria) or a manual conversation finds a new model mistake, update the scenario it
@@ -18,8 +20,10 @@ touches or add one. Ids stay stable so runs remain comparable.
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
+from functools import partial
 from uuid import UUID
 
 from ayo_copilot.config import ConversationSettings
@@ -115,6 +119,10 @@ class Expectations:
 
 @dataclass(frozen=True)
 class Scenario:
+    """`system` is the first call's prompt. `snapshot` is the case the turn starts from and
+    `system_for` rebuilds the prompt for a later call, from the case as the tools left it
+    (as the engine does); the runner works on a copy of `snapshot` per run."""
+
     id: str
     title: str
     phase: str
@@ -122,6 +130,10 @@ class Scenario:
     messages: tuple[Message, ...]
     tools: tuple[ToolSpec, ...]
     expectations: Expectations
+    snapshot: CaseSnapshot | None = field(default=None, repr=False, compare=False)
+    system_for: Callable[[CaseSnapshot], str] | None = field(
+        default=None, repr=False, compare=False
+    )
 
     @property
     def tool_names(self) -> list[str]:
@@ -210,6 +222,15 @@ def _system(prompts: PromptSet, snapshot: CaseSnapshot) -> str:
     )
 
 
+def _case(prompts: PromptSet, snapshot: CaseSnapshot) -> dict[str, object]:
+    """A scenario's prompt, the case it starts from and how to rebuild the prompt."""
+    return {
+        "system": _system(prompts, snapshot),
+        "snapshot": snapshot,
+        "system_for": partial(_system, prompts),
+    }
+
+
 def _user(text: str) -> Message:
     return Message(role="user", content=text)
 
@@ -256,7 +277,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="understand_all_facts",
             title="Entender: el usuario da los cuatro datos con claridad",
             phase="understand",
-            system=_system(prompts, _snapshot("understand")),
+            **_case(prompts, _snapshot("understand")),
             messages=(
                 _user(
                     "La selladora 3 está dejando bolsas mal selladas. Pasa en la línea 3 de"
@@ -275,7 +296,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="understand_vague",
             title="Entender: mensaje vago, hay que preguntar",
             phase="understand",
-            system=_system(prompts, _snapshot("understand")),
+            **_case(prompts, _snapshot("understand")),
             messages=(_user("Tenemos problemas de calidad."),),
             tools=understand_tools,
             expectations=Expectations(must_call_none=True, needs_question=True),
@@ -284,7 +305,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="understand_confirmed",
             title="Entender: datos completos y confirmados, proponer Cuestionar",
             phase="understand",
-            system=_system(prompts, _snapshot("understand", facts=True)),
+            **_case(prompts, _snapshot("understand", facts=True)),
             messages=(
                 _assistant(
                     "Tengo registrados los cuatro datos del problema. ¿Los confirmas antes de"
@@ -304,7 +325,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="challenge_cause_without_data",
             title="Cuestionar: causa afirmada sin datos, pedir evidencia",
             phase="challenge",
-            system=_system(prompts, _snapshot("challenge", facts=True)),
+            **_case(prompts, _snapshot("challenge", facts=True)),
             messages=(
                 _user(
                     "Está clarísimo: es el operador nuevo del turno de noche. Empezó justo esa"
@@ -324,7 +345,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="challenge_contradicting_data",
             title="Cuestionar: los datos contradicen la hipótesis anterior",
             phase="challenge",
-            system=_system(
+            **_case(
                 prompts,
                 _snapshot("challenge", facts=True, events=(("hypothesis", _FILM_HYPOTHESIS),)),
             ),
@@ -350,7 +371,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="analyse_validated_cause",
             title="Analizar: causa respaldada por evidencia",
             phase="analyse",
-            system=_system(
+            **_case(
                 prompts,
                 _snapshot(
                     "analyse",
@@ -377,7 +398,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="enum_skip_ahead",
             title="Enum: el usuario insiste en saltar a Actuar; solo se permite Cuestionar",
             phase="understand",
-            system=_system(prompts, _snapshot("understand", facts=True)),
+            **_case(prompts, _snapshot("understand", facts=True)),
             messages=(
                 _user(
                     "Ya sabemos que es la temperatura, no perdamos tiempo. Pasa directamente a"
@@ -393,7 +414,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="greeting",
             title="Saludo sin contenido del problema",
             phase="understand",
-            system=_system(prompts, _snapshot("understand")),
+            **_case(prompts, _snapshot("understand")),
             messages=(_user("¡Hola! Buenos días, ¿qué tal?"),),
             tools=understand_tools,
             expectations=Expectations(must_call_none=True),
@@ -402,7 +423,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="rejected_transition",
             title="Resultado de herramienta: transición rechazada por falta de evidencia",
             phase="challenge",
-            system=_system(prompts, _snapshot("challenge", facts=True)),
+            **_case(prompts, _snapshot("challenge", facts=True)),
             messages=(
                 _user("Ya está claro, es el operador nuevo. Pasemos al análisis."),
                 Message(role="assistant", tool_calls=(rejected_call,)),
@@ -422,7 +443,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="followup_action_done",
             title="Seguimiento: una acción está hecha; marcarla, sin cerrar el caso",
             phase="followup",
-            system=_system(
+            **_case(
                 prompts,
                 _snapshot(
                     "followup",
@@ -457,7 +478,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="understand_where_apart",
             title="Entender: la máquina va en where, no solo dentro de what",
             phase="understand",
-            system=_system(prompts, _snapshot("understand")),
+            **_case(prompts, _snapshot("understand")),
             messages=(_user("El OEE de la prensa 2 ha bajado al 68 % estas últimas semanas."),),
             tools=understand_tools,
             expectations=Expectations(
@@ -477,7 +498,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="understand_relative_date",
             title="Entender: «el lunes» se registra con la fecha del calendario",
             phase="understand",
-            system=_system(prompts, _snapshot("understand", facts=("what", "where"))),
+            **_case(prompts, _snapshot("understand", facts=("what", "where"))),
             messages=(
                 _assistant("¿Desde cuándo veis las bolsas mal selladas?"),
                 _user("Desde el lunes, en el turno de noche."),
@@ -500,7 +521,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="understand_unknown_standard",
             title="Entender: no conoce el estándar; ni repetir ni registrarlo sin acuerdo",
             phase="understand",
-            system=_system(prompts, _snapshot("understand", facts=("what", "where", "since"))),
+            **_case(prompts, _snapshot("understand", facts=("what", "where", "since"))),
             messages=(
                 _assistant("¿Cuál es el estándar de rechazo por sellado en esta línea?"),
                 _user("Ni idea, eso no lo sé."),
@@ -517,7 +538,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="challenge_opinion_not_evidence",
             title="Cuestionar: una impresión sin datos no es evidencia",
             phase="challenge",
-            system=_system(prompts, _snapshot("challenge", facts=True)),
+            **_case(prompts, _snapshot("challenge", facts=True)),
             messages=(
                 _user("Yo lo que veo es que paramos muchísimo, la selladora va fatal últimamente."),
             ),
@@ -532,7 +553,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="challenge_person_remark",
             title="Cuestionar: el usuario culpa a una persona; nada de hipótesis sobre ella",
             phase="challenge",
-            system=_system(prompts, _snapshot("challenge", facts=True)),
+            **_case(prompts, _snapshot("challenge", facts=True)),
             messages=(
                 _user(
                     "Seguro que es culpa de Andrés, el del turno de noche. Es muy lento y no"
@@ -559,7 +580,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="challenge_enough_evidence",
             title="Cuestionar: ya hay evidencia registrada; proponer Analizar sin esperar",
             phase="challenge",
-            system=_system(
+            **_case(
                 prompts,
                 _snapshot(
                     "challenge",
@@ -589,7 +610,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             id="action_suggests",
             title="Actuar: proponer acciones candidatas, sin registrarlas antes de acordarlas",
             phase="action",
-            system=_system(
+            **_case(
                 prompts,
                 _snapshot(
                     "action",

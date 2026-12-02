@@ -126,8 +126,12 @@ and a rejected transition comes back with the engine's result. Their system prom
 **the engine's own**, built from its prompt files (`conversation/prompts/`, at whatever
 `PROMPTS_VERSION` they are) for a case state held in memory, on a fixed date
 (2026-11-12) so the calendar is the same every run; analyse gets the empty knowledge
-block. Each scenario is one model call: nothing across calls (a doubled reply, a fact
-recorded again after a phase change) and no retrieval. The cases are invented. The
+block. Each run is one turn, as the engine plays it: when the model calls tools, they run
+on a copy of the case (the engine's own handlers), the results go back and the model is
+called again with the prompt rebuilt, until it answers without tools (at most 6 calls,
+the engine's `MAX_TOOL_ROUNDS` default). The verdict covers every tool call of the turn
+and the reply (the last text). A run stops at an accepted phase change: nothing of the
+next phase, nothing across turns, no retrieval. The cases are invented. The
 numbers compare tool-calling discipline, not the quality of the copilot; a prompt change
 changes them, so compare runs on the same `prompts_sha256`. **Keep the scenarios
 current**: when a phase's rules change or a manual conversation finds a new model mistake,
@@ -164,8 +168,10 @@ uv run ayo-llm-check models --list --match mistral --sort in,-context
 # none is usable or the model is unknown.
 uv run ayo-llm-check models --detail mistralai/mistral-small-3.2-24b-instruct
 
-# Real, billed calls: models x 17 scenarios x runs (102 here). Stops before calling if
-# that is above --max-calls (default 200) unless --yes. Cents for this example.
+# Real, billed calls: models x 17 scenarios x runs (102 runs here), each run a turn: one
+# call, plus a follow-up after each round of tool calls (often about twice the runs in
+# all). Stops before calling if the runs are above --max-calls (default 200) unless --yes.
+# Cents for this example.
 uv run ayo-llm-check run --models mistralai/mistral-small-3.2-24b-instruct,qwen/qwen3-32b --runs 3
 
 # Options: --scenarios greeting,enum_skip_ahead   --reasoning-effort none|low|...|default
@@ -176,20 +182,21 @@ Other settings come from `LLM_*` as usual (temperature, `max_tokens`, data polic
 `--reasoning-effort` overrides `LLM_REASONING_EFFORT` for one run, to compare a reasoning
 model with and without it.
 
-**Reading the output.** One progress line per call (`PASS`, `FAIL` with reasons, or `ERROR`
-with the exception), then a table per model and a scenario x model table of passes:
+**Reading the output.** One progress line per run (`PASS`, `FAIL` with reasons, or `ERROR`
+with the exception; the number of calls when there was more than one), then a table per model and a scenario x model table of passes:
 
 - **pass (95% CI)**: runs that met every expectation, out of the runs without a provider
   error, with a 95% Wilson interval. Samples are small: if two models' intervals overlap,
   the check cannot rank them; rerun with more `--runs` if it matters.
 - **bad args**: tool calls with invalid JSON or arguments that break the tool's schema
   (enums included), out of all tool calls.
-- **errors**: calls that failed at the provider (rate limits, outages, `402`), counted
+- **calls**: model calls in all, follow-ups included.
+- **errors**: runs whose call failed at the provider (rate limits, outages, `402`), counted
   apart, not as model failures. **truncated**: answers cut at `LLM_MAX_TOKENS`
   (`finish_reason=length`), typically a reasoning model that spent the budget thinking.
-- **p50/p95 ms**, **tokens in/out/reasoning** (averages per call), **cost/call** (what
-  OpenRouter reported) and **approx/call** (tokens x listed prices: approximate, the
-  serving endpoint may price differently).
+- **p50/p95 ms**, **tokens in/out/reasoning**, **cost/run** (what OpenRouter reported)
+  and **approx/run** (tokens x listed prices: approximate, the serving endpoint may price
+  differently): per run, a run's calls summed.
 - Failure reasons: `invalid_json`, `schema_violation`, `unexpected_tool` (not offered),
   `wrong_tool` (forbidden here, or any tool when none was expected), `missing_tool`,
   `wrong_arguments` (valid, but not what the scenario expects; some scenarios also look

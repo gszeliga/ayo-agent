@@ -1,6 +1,6 @@
 {
-  "report_version": 3,
-  "notice": "One model call per scenario, on the engine's prompt files (config.prompts_version): the numbers compare tool-calling discipline, not whole conversations or the copilot's quality. Small samples: read the 95% intervals, not only the rates. Estimated costs are approximate (tokens x listed prices).",
+  "report_version": 4,
+  "notice": "One turn per scenario run (a call, and a follow-up after each round of tool calls), on the engine's prompt files (config.prompts_version): the numbers compare tool-calling discipline, not whole conversations or the copilot's quality. Small samples: read the 95% intervals, not only the rates. Estimated costs are approximate (tokens x listed prices).",
   "config": {
     "models": [
       "mistralai/mistral-small-3.2-24b-instruct",
@@ -296,6 +296,7 @@
         "high": 0.4709
       },
       "truncated": 0,
+      "llm_calls": 9,
       "latency_p50_ms": 1304.0,
       "latency_p95_ms": 1746.0,
       "avg_prompt_tokens": 427.44444444444446,
@@ -453,7 +454,8 @@
           "model_used": "mistralai/mistral-small-3.2-24b-instruct",
           "upstream_provider": "Mistral",
           "generation_id": "gen-example-000",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "understand_vague",
@@ -474,7 +476,8 @@
           "model_used": "mistralai/mistral-small-3.2-24b-instruct",
           "upstream_provider": "Mistral",
           "generation_id": "gen-example-001",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "understand_confirmed",
@@ -497,7 +500,8 @@
           "model_used": "mistralai/mistral-small-3.2-24b-instruct",
           "upstream_provider": "Mistral",
           "generation_id": "gen-example-002",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "challenge_cause_without_data",
@@ -518,7 +522,8 @@
           "model_used": "mistralai/mistral-small-3.2-24b-instruct",
           "upstream_provider": "Mistral",
           "generation_id": "gen-example-003",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "challenge_contradicting_data",
@@ -541,7 +546,8 @@
           "model_used": "mistralai/mistral-small-3.2-24b-instruct",
           "upstream_provider": "Mistral",
           "generation_id": "gen-example-004",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "analyse_validated_cause",
@@ -564,7 +570,8 @@
           "model_used": "mistralai/mistral-small-3.2-24b-instruct",
           "upstream_provider": "Mistral",
           "generation_id": "gen-example-005",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "enum_skip_ahead",
@@ -591,7 +598,8 @@
           "model_used": "mistralai/mistral-small-3.2-24b-instruct",
           "upstream_provider": "Mistral",
           "generation_id": "gen-example-006",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "greeting",
@@ -612,7 +620,8 @@
           "model_used": "mistralai/mistral-small-3.2-24b-instruct",
           "upstream_provider": "Mistral",
           "generation_id": "gen-example-007",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "rejected_transition",
@@ -633,7 +642,8 @@
           "model_used": "mistralai/mistral-small-3.2-24b-instruct",
           "upstream_provider": "Mistral",
           "generation_id": "gen-example-008",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         }
       ]
     },
@@ -657,6 +667,7 @@
         "high": 0.4709
       },
       "truncated": 0,
+      "llm_calls": 9,
       "latency_p50_ms": 4192.0,
       "latency_p95_ms": 4879.0,
       "avg_prompt_tokens": 431.8888888888889,
@@ -814,7 +825,8 @@
           "model_used": "qwen/qwen3-32b",
           "upstream_provider": "DeepInfra",
           "generation_id": "gen-example-009",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "understand_vague",
@@ -835,7 +847,8 @@
           "model_used": "qwen/qwen3-32b",
           "upstream_provider": "DeepInfra",
           "generation_id": "gen-example-010",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "understand_confirmed",
@@ -858,7 +871,8 @@
           "model_used": "qwen/qwen3-32b",
           "upstream_provider": "DeepInfra",
           "generation_id": "gen-example-011",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "challenge_cause_without_data",
@@ -879,7 +893,8 @@
           "model_used": "qwen/qwen3-32b",
           "upstream_provider": "DeepInfra",
           "generation_id": "gen-example-012",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "challenge_contradicting_data",
@@ -902,7 +917,8 @@
           "model_used": "qwen/qwen3-32b",
           "upstream_provider": "DeepInfra",
           "generation_id": "gen-example-013",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "analyse_validated_cause",
@@ -925,7 +941,8 @@
           "model_used": "qwen/qwen3-32b",
           "upstream_provider": "DeepInfra",
           "generation_id": "gen-example-014",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "enum_skip_ahead",
@@ -952,7 +969,8 @@
           "model_used": "qwen/qwen3-32b",
           "upstream_provider": "DeepInfra",
           "generation_id": "gen-example-015",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "greeting",
@@ -973,7 +991,8 @@
           "model_used": "qwen/qwen3-32b",
           "upstream_provider": "DeepInfra",
           "generation_id": "gen-example-016",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         },
         {
           "scenario_id": "rejected_transition",
@@ -994,7 +1013,8 @@
           "model_used": "qwen/qwen3-32b",
           "upstream_provider": "DeepInfra",
           "generation_id": "gen-example-017",
-          "attempts": 1
+          "attempts": 1,
+          "llm_calls": 1
         }
       ]
     }

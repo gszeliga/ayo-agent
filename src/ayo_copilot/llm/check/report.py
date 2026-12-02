@@ -14,13 +14,16 @@ from ayo_copilot.llm.check.runner import ModelSummary, RunResult
 from ayo_copilot.llm.check.scenarios import Expectations, Scenario, TextRule, ValueRule
 
 # 2: the engine's prompt files instead of draft prompts; config.prompts_version and
-# config.prompts_sha256. 3: expectations gain required_text and forbidden_text.
-REPORT_VERSION = 3
+# config.prompts_sha256. 3: expectations gain required_text and forbidden_text. 4: a run
+# is a turn (follow-up calls after tool calls): runs gain llm_calls, models llm_calls;
+# tokens, cost and latency are per run.
+REPORT_VERSION = 4
 REPORT_NOTICE = (
-    "One model call per scenario, on the engine's prompt files (config.prompts_version):"
-    " the numbers compare tool-calling discipline, not whole conversations or the copilot's"
-    " quality. Small samples: read the 95% intervals, not only the rates. Estimated costs"
-    " are approximate (tokens x listed prices)."
+    "One turn per scenario run (a call, and a follow-up after each round of tool calls), on"
+    " the engine's prompt files (config.prompts_version): the numbers compare tool-calling"
+    " discipline, not whole conversations or the copilot's quality. Small samples: read the"
+    " 95% intervals, not only the rates. Estimated costs are approximate (tokens x listed"
+    " prices)."
 )
 
 _RUN_FIELDS = (
@@ -43,6 +46,7 @@ _RUN_FIELDS = (
     "upstream_provider",
     "generation_id",
     "attempts",
+    "llm_calls",
 )
 
 

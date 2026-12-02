@@ -1,29 +1,47 @@
 """Run the scenarios against models and compute the metrics.
 
+A run is a turn, as the engine plays it: when the model calls tools, they run on a copy of
+the scenario's case (`execute_tool`, the engine's own), their results go back and the
+model is called again with the prompt rebuilt from the updated case, until it answers
+without tools. The run stops early at an accepted phase change (the engine would go on in
+the next phase, with other tools: out of the scenario's scope) and after
+`MAX_CALLS_PER_RUN` calls (the engine's `MAX_TOOL_ROUNDS` default). The verdict covers
+every tool call of the turn and the reply the user would read (the last text).
+
 A run that raises `LLMError` is an error (rate limit, outage, ...), not a model failure:
 it is reported apart and left out of the pass rate. Rates come with a 95% Wilson interval,
 because the samples are small: overlapping intervals mean the check cannot tell the
 models apart.
 """
 
+import copy
 import math
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from ayo_copilot.llm.check.evaluate import FAILURE_REASONS, FailureReason, evaluate
+from ayo_copilot.config import ConversationSettings
+from ayo_copilot.conversation.case import TurnChanges
+from ayo_copilot.conversation.tools import execute_tool
+from ayo_copilot.llm.check.evaluate import FAILURE_REASONS, FailureReason, evaluate_turn
 from ayo_copilot.llm.check.scenarios import Scenario
 from ayo_copilot.llm.errors import LLMError
 from ayo_copilot.llm.provider import LLMProvider
+from ayo_copilot.llm.types import LLMResponse, Message
 
+# The engine's cap on model calls in one turn.
+MAX_CALLS_PER_RUN: int = ConversationSettings.model_fields["max_tool_rounds"].default
 # Two-sided 95% normal quantile.
 Z_95 = 1.959963984540054
 
 
 @dataclass(frozen=True)
 class RunResult:
-    """One call: a model, a scenario, a run number (from 1). `passed` is None on error.
-    `text` and `raw_arguments` are kept in memory only; reports omit them by default."""
+    """One run (a turn of one or more calls): a model, a scenario, a run number (from 1).
+    `passed` is None on error. Tokens, cost, latency and attempts are summed over the
+    calls; `finish_reason` and the generation id are the last call's, the model and
+    provider the last ones reported. `text` (the reply) and `raw_arguments` are kept in
+    memory only; reports omit them by default."""
 
     model: str
     scenario_id: str
@@ -45,6 +63,7 @@ class RunResult:
     upstream_provider: str | None = None
     generation_id: str | None = None
     attempts: int | None = None
+    llm_calls: int = 1
     text: str | None = field(default=None, repr=False)
     raw_arguments: tuple[str, ...] = field(default=(), repr=False)
 
@@ -58,6 +77,8 @@ class Pricing:
 
 
 def planned_calls(models: Sequence[str], scenarios: Sequence[Scenario], runs: int) -> int:
+    """The runs, so the first calls: follow-up calls come on top, at most
+    `MAX_CALLS_PER_RUN` calls per run in all."""
     return len(models) * len(scenarios) * runs
 
 
@@ -85,26 +106,57 @@ def run_check(
 
 
 def run_once(provider: LLMProvider, *, model: str, scenario: Scenario, run: int) -> RunResult:
-    try:
-        response = provider.complete(
-            system=scenario.system,
-            messages=list(scenario.messages),
-            tools=list(scenario.tools),
-            tool_choice="auto",
-            model=model,
+    snapshot = copy.deepcopy(scenario.snapshot) if scenario.snapshot is not None else None
+    changes = TurnChanges()
+    start_phase = snapshot.case.state if snapshot is not None else None
+    system = scenario.system
+    exchange: list[Message] = []
+    responses: list[LLMResponse] = []
+    while True:
+        try:
+            response = provider.complete(
+                system=system,
+                messages=[*scenario.messages, *exchange],
+                tools=list(scenario.tools),
+                tool_choice="auto",
+                model=model,
+            )
+        except LLMError as exc:
+            return RunResult(
+                model=model,
+                scenario_id=scenario.id,
+                run=run,
+                passed=None,
+                error=type(exc).__name__,
+                attempts=_sum([r.attempts for r in responses] + [exc.attempts]),
+                generation_id=exc.generation_ids[-1] if exc.generation_ids else None,
+                llm_calls=len(responses) + 1,
+            )
+        responses.append(response)
+        if not response.tool_calls or snapshot is None or len(responses) >= MAX_CALLS_PER_RUN:
+            break
+        exchange.append(
+            Message(role="assistant", content=response.text, tool_calls=response.tool_calls)
         )
-    except LLMError as exc:
-        return RunResult(
-            model=model,
-            scenario_id=scenario.id,
-            run=run,
-            passed=None,
-            error=type(exc).__name__,
-            attempts=exc.attempts,
-            generation_id=exc.generation_ids[-1] if exc.generation_ids else None,
-        )
-    verdict = evaluate(scenario, response)
-    usage = response.usage
+        for call in response.tool_calls:
+            outcome = execute_tool(snapshot, changes, call)
+            exchange.append(Message(role="tool", content=outcome.content(), tool_call_id=call.id))
+        if snapshot.case.state != start_phase:
+            break  # an accepted transition: the rest of the turn is another phase's
+        if scenario.system_for is not None:
+            system = scenario.system_for(snapshot)
+    return _result(model, scenario, run, responses)
+
+
+def _result(
+    model: str, scenario: Scenario, run: int, responses: Sequence[LLMResponse]
+) -> RunResult:
+    calls = [call for response in responses for call in response.tool_calls]
+    texts = [r.text.strip() for r in responses if r.text and r.text.strip()]
+    reply = texts[-1] if texts else None
+    verdict = evaluate_turn(scenario, calls, reply)
+    usages = [r.usage for r in responses]
+    last = responses[-1]
     return RunResult(
         model=model,
         scenario_id=scenario.id,
@@ -112,22 +164,33 @@ def run_once(provider: LLMProvider, *, model: str, scenario: Scenario, run: int)
         passed=verdict.passed,
         failures=verdict.failures,
         details=verdict.details,
-        tool_names=tuple(response.tool_names),
+        tool_names=tuple(call.name for call in calls),
         tool_calls=verdict.tool_calls,
         bad_argument_calls=verdict.bad_argument_calls,
-        finish_reason=response.finish_reason,
-        latency_ms=response.latency_ms,
-        prompt_tokens=usage.prompt_tokens,
-        completion_tokens=usage.completion_tokens,
-        reasoning_tokens=usage.reasoning_tokens,
-        cost=usage.cost,
-        model_used=response.model,
-        upstream_provider=response.upstream_provider,
-        generation_id=response.generation_id,
-        attempts=response.attempts,
-        text=response.text,
-        raw_arguments=tuple(c.raw_arguments for c in response.tool_calls),
+        finish_reason=last.finish_reason,
+        latency_ms=sum(r.latency_ms for r in responses),
+        prompt_tokens=_sum([u.prompt_tokens for u in usages]),
+        completion_tokens=_sum([u.completion_tokens for u in usages]),
+        reasoning_tokens=_sum([u.reasoning_tokens for u in usages]),
+        cost=_sum([u.cost for u in usages]),
+        model_used=_last_known([r.model for r in responses]),
+        upstream_provider=_last_known([r.upstream_provider for r in responses]),
+        generation_id=last.generation_id,
+        attempts=sum(r.attempts for r in responses),
+        llm_calls=len(responses),
+        text=reply,
+        raw_arguments=tuple(call.raw_arguments for call in calls),
     )
+
+
+def _last_known(values: Sequence[str | None]) -> str | None:
+    return next((v for v in reversed(values) if v is not None), None)
+
+
+def _sum[T: (int, float)](values: Sequence[T | None]) -> T | None:
+    """The sum of the known values; None when none is known."""
+    known = [v for v in values if v is not None]
+    return sum(known) if known else None  # type: ignore[return-value]
 
 
 # --- Metrics ----------------------------------------------------------------
@@ -196,13 +259,15 @@ class ModelSummary:
     tool_calls: int
     bad_argument_rate: Rate  # calls with invalid JSON or a schema violation / tool calls
     truncated: int  # runs that stopped at the token limit (finish_reason "length")
+    llm_calls: int  # model calls, follow-ups included, errors' included
     latency_p50_ms: float | None
     latency_p95_ms: float | None
+    # Averages per run (a run's tokens are summed over its calls).
     avg_prompt_tokens: float | None
     avg_completion_tokens: float | None
     avg_reasoning_tokens: float | None
-    avg_cost_reported: float | None  # what OpenRouter reported, per call
-    avg_cost_estimated: float | None  # APPROXIMATE: tokens x listed prices, per call
+    avg_cost_reported: float | None  # what OpenRouter reported, per run (all its calls)
+    avg_cost_estimated: float | None  # APPROXIMATE: tokens x listed prices, per run
     upstream_providers: dict[str, int]
     scenarios: list[ScenarioSummary]
 
@@ -250,6 +315,7 @@ def _summarize_model(
         tool_calls=tool_calls,
         bad_argument_rate=rate(sum(r.bad_argument_calls for r in done), tool_calls),
         truncated=sum(1 for r in done if r.finish_reason == "length"),
+        llm_calls=sum(r.llm_calls for r in results),
         latency_p50_ms=percentile(latencies, 50),
         latency_p95_ms=percentile(latencies, 95),
         avg_prompt_tokens=_average(r.prompt_tokens for r in done),

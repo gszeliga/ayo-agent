@@ -651,7 +651,7 @@ def test_run_stops_above_max_calls_without_calling(tmp_path: Path) -> None:
 
     planned = 2 * SCENARIO_COUNT * 20
     assert code == 2
-    assert f"= {planned} calls" in out.getvalue()
+    assert f"= {planned} runs: {planned} calls" in out.getvalue()
     assert "above --max-calls 200" in out.getvalue()
     assert recording.providers == []
     assert list(tmp_path.iterdir()) == []
@@ -731,7 +731,7 @@ def test_run_writes_the_report_and_prints_the_tables(tmp_path: Path) -> None:
     (provider,) = recording.providers
     assert isinstance(provider, FakeLLMProvider)
     assert [c.model for c in provider.calls] == [MISTRAL] * 6 + [QWEN] * 6
-    assert "Plan: 2 model(s) x 3 scenario(s) x 2 run(s) = 12 calls" in text
+    assert "Plan: 2 model(s) x 3 scenario(s) x 2 run(s) = 12 runs: 12 calls" in text
     assert f"[1/12] {MISTRAL} understand_vague #1 PASS" in text
     assert f"[3/12] {MISTRAL} understand_confirmed #1 FAIL missing_tool" in text
     assert "67% (" in text  # 4 of 6 runs pass per model
@@ -896,7 +896,9 @@ def test_the_example_report_matches_the_current_structure(tmp_path: Path) -> Non
 def test_build_report_is_reachable_from_a_fake_run() -> None:
     """Guards the helpers the example report was generated with."""
     scenarios = build_scenarios()[:1]
-    provider = FakeLLMProvider([tool_calls_response(tool_call("record_field", {}))])
+    provider = FakeLLMProvider(
+        [tool_calls_response(tool_call("record_field", {})), text_response("¿Qué ocurre?")]
+    )
     results = run_check(provider, models=[MISTRAL], scenarios=scenarios, runs=1)
 
     report = build_report(

@@ -1,4 +1,4 @@
-"""Judge one model response against a scenario.
+"""Judge a model's turn (one or more calls) against a scenario.
 
 Every call is checked (offered tool, valid JSON, valid against the tool's schema, enums
 included), then the scenario's expectations. A run passes only with no failure at all;
@@ -6,7 +6,7 @@ otherwise every reason found is listed. Details name tools and schema locations 
 never argument values or text: they go into reports and logs.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -48,12 +48,19 @@ class Verdict:
 
 
 def evaluate(scenario: Scenario, response: LLMResponse) -> Verdict:
+    """One response on its own (a turn of one call)."""
+    return evaluate_turn(scenario, response.tool_calls, response.text)
+
+
+def evaluate_turn(scenario: Scenario, tool_calls: Sequence[ToolCall], reply: str | None) -> Verdict:
+    """A whole turn: every tool call of every call in it, and the reply the user reads (the
+    engine's: the last call's text, or an earlier one when it has none)."""
     found: list[tuple[FailureReason, str]] = []
     offered = {tool.name: tool for tool in scenario.tools}
     valid_calls: list[ToolCall] = []
     bad_arguments = 0
 
-    for call in response.tool_calls:
+    for call in tool_calls:
         if call.name not in offered:
             found.append(("unexpected_tool", "a call to a tool that was not offered"))
             continue
@@ -69,7 +76,7 @@ def evaluate(scenario: Scenario, response: LLMResponse) -> Verdict:
         valid_calls.append(call)
 
     exp = scenario.expectations
-    names = [call.name for call in response.tool_calls]
+    names = [call.name for call in tool_calls]
     if exp.must_call_none and names:
         found.append(("wrong_tool", "a tool was called where none was expected"))
     if exp.must_call_any and not exp.must_call_any.intersection(names):
@@ -81,13 +88,13 @@ def evaluate(scenario: Scenario, response: LLMResponse) -> Verdict:
             found.append(("wrong_arguments", f"{_rule(rule)} is not allowed here"))
     for rule in exp.required_values:
         calls = [c for c in valid_calls if c.name == rule.tool]
-        if not any(c.name == rule.tool for c in response.tool_calls):
+        if not any(c.name == rule.tool for c in tool_calls):
             found.append(("missing_tool", f"{rule.tool} was not called"))
         elif not any(_value_in(c, rule) for c in calls):
             found.append(("wrong_arguments", f"no {rule.tool} call with {_rule(rule)}"))
     if exp.must_cover is not None:
         rule = exp.must_cover
-        if not any(c.name == rule.tool for c in response.tool_calls):
+        if not any(c.name == rule.tool for c in tool_calls):
             found.append(("missing_tool", f"{rule.tool} was not called"))
         else:
             seen = {_field(c, rule.field) for c in valid_calls if c.name == rule.tool}
@@ -97,21 +104,21 @@ def evaluate(scenario: Scenario, response: LLMResponse) -> Verdict:
                     ("wrong_arguments", f"{rule.tool}.{rule.field} never set to {missing}")
                 )
     for text_rule in exp.required_text:
-        if not any(c.name == text_rule.tool for c in response.tool_calls):
+        if not any(c.name == text_rule.tool for c in tool_calls):
             found.append(("missing_tool", f"{text_rule.tool} was not called"))
         elif not any(_text_in(c, text_rule) for c in valid_calls):
             found.append(("wrong_arguments", f"no {_text_rule(text_rule)}"))
     for text_rule in exp.forbidden_text:
         if any(_text_in(c, text_rule) for c in valid_calls):
             found.append(("wrong_arguments", f"{_text_rule(text_rule)} is not allowed here"))
-    if exp.needs_question and "?" not in (response.text or ""):
+    if exp.needs_question and "?" not in (reply or ""):
         found.append(("missing_text", "the text asks no question"))
 
     reasons = {reason for reason, _ in found}
     return Verdict(
         failures=tuple(r for r in FAILURE_REASONS if r in reasons),
         details=tuple(detail for _, detail in found),
-        tool_calls=len(response.tool_calls),
+        tool_calls=len(tool_calls),
         bad_argument_calls=bad_arguments,
     )
 

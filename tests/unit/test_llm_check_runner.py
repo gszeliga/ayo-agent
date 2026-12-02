@@ -8,17 +8,25 @@ import pytest
 from ayo_copilot.llm import LLMRateLimitError, LLMResponse, Message, ToolSpec, Usage
 from ayo_copilot.llm.check.report import REPORT_NOTICE, build_report
 from ayo_copilot.llm.check.runner import (
+    MAX_CALLS_PER_RUN,
     Pricing,
     RunResult,
     percentile,
     planned_calls,
     rate,
     run_check,
+    run_once,
     summarize,
     wilson_interval,
 )
 from ayo_copilot.llm.check.scenarios import build_scenarios
-from ayo_copilot.llm.fake import invalid_tool_call, text_response, tool_call, tool_calls_response
+from ayo_copilot.llm.fake import (
+    FakeLLMProvider,
+    invalid_tool_call,
+    text_response,
+    tool_call,
+    tool_calls_response,
+)
 
 SCENARIOS = build_scenarios()
 S = {s.id: s for s in SCENARIOS}
@@ -72,8 +80,8 @@ def rate_limited() -> LLMRateLimitError:
 
 
 def script_a() -> list[LLMResponse | Exception]:
-    """Model A: greeting pass (truncated) + fail (invalid JSON, wrong tool); confirmed pass +
-    error."""
+    """Model A: greeting pass (truncated) + fail (invalid JSON, wrong tool; then a reply to
+    the error); confirmed pass + error."""
     return [
         with_usage(
             text_response(f"¡Hola! {SECRET}"),
@@ -91,6 +99,8 @@ def script_a() -> list[LLMResponse | Exception]:
             latency_ms=300,
             upstream_provider="Mistral",
         ),
+        # The engine sends the error back; the model answers (no usage: sums unchanged).
+        text_response("¿En qué problema trabajamos?"),
         with_usage(
             transition(),
             prompt_tokens=300,
@@ -137,7 +147,144 @@ def test_runs_every_model_scenario_and_run_in_order() -> None:
     expected = [(m, s.id, run) for m in (MODEL_A, MODEL_B) for s in SUBSET for run in (1, 2)]
     assert seen == expected
     assert [(r.model, r.scenario_id, r.run) for r in results] == expected
-    assert provider.models == [MODEL_A] * 4 + [MODEL_B] * 4
+    # Model A's failing greeting gets a follow-up call after its tool call.
+    assert provider.models == [MODEL_A] * 5 + [MODEL_B] * 4
+
+
+# --- A run is a turn ---------------------------------------------------------
+
+
+def hypothesis(content: str = "Método de trabajo del turno de noche") -> LLMResponse:
+    return tool_calls_response(
+        tool_call("log_event", {"event_type": "hypothesis", "content": content}, call_id="c-log")
+    )
+
+
+def one_run(scenario_id: str, *responses: LLMResponse) -> tuple[FakeLLMProvider, RunResult]:
+    provider = FakeLLMProvider(responses)
+    result = run_once(provider, model=MODEL_A, scenario=S[scenario_id], run=1)
+    return provider, result
+
+
+def test_after_tool_calls_the_reply_comes_from_the_next_call() -> None:
+    """The run's failure in the first billed run: a hypothesis logged, the question to come."""
+    provider, result = one_run(
+        "challenge_person_remark",
+        hypothesis(),
+        text_response("¿Qué hace distinto el turno de noche?"),
+    )
+
+    assert result.passed is True
+    assert result.llm_calls == 2
+    assert result.tool_names == ("log_event",)
+    first, second = provider.calls
+    # The engine's exchange: the assistant's calls, then each tool's result.
+    assistant, tool = second.messages[-2:]
+    assert assistant.role == "assistant" and assistant.tool_calls[0].id == "c-log"
+    assert tool.role == "tool" and tool.tool_call_id == "c-log"
+    assert json.loads(tool.content or "")["ok"] is True
+    # The prompt is rebuilt from the case as the tool left it.
+    assert "Método de trabajo del turno de noche" not in first.system
+    assert "- Método de trabajo del turno de noche" in second.system
+    assert second.tools == first.tools
+
+
+def test_the_verdict_covers_every_call_of_the_turn() -> None:
+    _, result = one_run(
+        "challenge_person_remark",
+        hypothesis(),
+        calls_then_text(("propose_transition", {"target_state": "analyse", "reasoning": "x"})),
+        text_response("¿Datos?"),
+    )
+
+    assert result.failures == ("wrong_tool",)
+    assert result.tool_names == ("log_event", "propose_transition")
+    assert result.llm_calls == 3  # the transition was refused (no evidence): the turn goes on
+
+
+def calls_then_text(*specs: tuple[str, dict[str, Any]]) -> LLMResponse:
+    return tool_calls_response(
+        *(tool_call(n, a, call_id=f"x{i}") for i, (n, a) in enumerate(specs))
+    )
+
+
+def test_an_accepted_transition_ends_the_run() -> None:
+    provider, result = one_run("understand_confirmed", transition())
+
+    assert result.passed is True
+    assert result.llm_calls == 1
+    assert len(provider.calls) == 1
+
+
+def test_a_run_stops_at_the_engines_call_cap() -> None:
+    responses = [hypothesis(f"Hipótesis {n}") for n in range(MAX_CALLS_PER_RUN + 2)]
+    provider, result = one_run("challenge_person_remark", *responses)
+
+    assert MAX_CALLS_PER_RUN == 6
+    assert result.llm_calls == MAX_CALLS_PER_RUN
+    assert len(provider.calls) == MAX_CALLS_PER_RUN
+    assert result.failures == ("missing_text",)  # no reply came
+
+
+def test_the_reply_is_the_last_text() -> None:
+    _, result = one_run(
+        "challenge_person_remark",
+        tool_calls_response(
+            tool_call("log_event", {"event_type": "hypothesis", "content": "x"}), text="¿Uno?"
+        ),
+        text_response("Anotado como condición del proceso."),
+    )
+
+    assert result.text == "Anotado como condición del proceso."
+    assert result.failures == ("missing_text",)
+
+
+def test_usage_is_summed_over_the_calls() -> None:
+    _, result = one_run(
+        "challenge_person_remark",
+        with_usage(
+            hypothesis(),
+            prompt_tokens=100,
+            completion_tokens=10,
+            cost=0.001,
+            latency_ms=50,
+            upstream_provider="Venice",
+        ),
+        with_usage(
+            text_response("¿Algo?"),
+            prompt_tokens=120,
+            completion_tokens=5,
+            cost=0.002,
+            latency_ms=70,
+        ),
+    )
+
+    assert (result.prompt_tokens, result.completion_tokens) == (220, 15)
+    assert result.cost == pytest.approx(0.003)
+    assert result.latency_ms == 120
+    assert result.attempts == 2
+    assert result.upstream_provider == "Venice"  # the last one reported
+
+
+def test_an_error_on_a_follow_up_is_an_error_run() -> None:
+    provider = ScriptedProvider([hypothesis(), rate_limited()])
+
+    result = run_once(provider, model=MODEL_A, scenario=S["challenge_person_remark"], run=1)
+
+    assert result.passed is None
+    assert result.error == "LLMRateLimitError"
+    assert result.llm_calls == 2
+    assert result.attempts == 4  # 1 + the error's 3
+
+
+def test_runs_never_share_the_case() -> None:
+    scenario = S["challenge_person_remark"]
+    provider = FakeLLMProvider([hypothesis(), text_response("¿Uno?")] * 2)
+
+    run_check(provider, models=[MODEL_A], scenarios=[scenario], runs=2)
+
+    assert scenario.snapshot is not None and scenario.snapshot.events == []
+    assert provider.calls[0].system == provider.calls[2].system == scenario.system
 
 
 def test_run_results() -> None:
@@ -297,7 +444,7 @@ def report(include_raw: bool = False) -> dict[str, Any]:
 def test_report_structure() -> None:
     data = json.loads(json.dumps(report()))  # JSON-serializable, round-trips
 
-    assert data["report_version"] == 3
+    assert data["report_version"] == 4
     assert data["notice"] == REPORT_NOTICE
     assert data["config"] == {**CONFIG, "include_raw": False}
     assert [s["id"] for s in data["scenarios"]] == ["greeting", "understand_confirmed"]

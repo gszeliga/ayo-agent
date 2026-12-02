@@ -205,7 +205,7 @@ src/ayo_copilot/
   llm/build.py         build_llm_provider (no request, no key check), describe_llm_provider (startup log)
   llm/fake.py          FakeLLMProvider (scripted, records calls) and response helpers
   llm/check/           ayo-llm-check core: scenarios.py (the engine's tools and prompt files, 17 scenarios),
-                       evaluate.py (verdicts), runner.py (runs, metrics, Wilson CIs), report.py,
+                       evaluate.py (verdicts), runner.py (runs as turns, follow-up calls; metrics, Wilson CIs), report.py,
                        catalog.py (models listing, per-model endpoints), cli.py (ayo-llm-check)
   conversation/case.py     CaseSnapshot (Case, Event, Action) and TurnChanges (what a turn accepted)
   conversation/phases.py   TRANSITIONS, exit criteria (missing_for), describe_missing / describe_targets

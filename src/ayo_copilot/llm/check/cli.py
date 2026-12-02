@@ -35,6 +35,7 @@ from ayo_copilot.llm.check.catalog import (
 )
 from ayo_copilot.llm.check.report import build_report
 from ayo_copilot.llm.check.runner import (
+    MAX_CALLS_PER_RUN,
     ModelSummary,
     Rate,
     RunResult,
@@ -166,7 +167,10 @@ def _parser() -> argparse.ArgumentParser:
         "--max-calls",
         type=_positive_int,
         default=DEFAULT_MAX_CALLS,
-        help=f"stop before calling if more are planned (default {DEFAULT_MAX_CALLS})",
+        help=(
+            "stop before calling if more runs (first calls) are planned; follow-ups come on"
+            f" top (default {DEFAULT_MAX_CALLS})"
+        ),
     )
     run.add_argument("--yes", action="store_true", help="run even above --max-calls")
     run.add_argument("--scenarios", type=_id_list, help="comma-separated scenario ids")
@@ -488,12 +492,13 @@ def _run(args: argparse.Namespace, deps: Deps, out: TextIO) -> int:
 
     print(
         f"Plan: {len(models)} model(s) x {len(scenarios)} scenario(s) x {args.runs} run(s)"
-        f" = {total} calls. Real calls, billed by OpenRouter.",
+        f" = {total} runs: {total} calls, plus a follow-up after each round of tool calls"
+        f" (at most {MAX_CALLS_PER_RUN} calls a run). Real calls, billed by OpenRouter.",
         file=out,
     )
     if total > args.max_calls and not args.yes:
         print(
-            f"Stopped: {total} calls is above --max-calls {args.max_calls}."
+            f"Stopped: {total} runs is above --max-calls {args.max_calls}."
             " Lower --runs, or pass --yes.",
             file=out,
         )
@@ -538,7 +543,7 @@ def _run(args: argparse.Namespace, deps: Deps, out: TextIO) -> int:
     for line in _failure_lines(summaries):
         print(line, file=out)
     print(
-        f"\nOne call per scenario on the engine's prompts ({PROMPTS_VERSION}): these numbers"
+        f"\nOne turn per run on the engine's prompts ({PROMPTS_VERSION}): these numbers"
         " compare tool-calling discipline, not whole conversations. Read the 95% intervals;"
         " overlapping intervals cannot rank models. Approximate costs use the listed prices.",
         file=out,
@@ -616,7 +621,8 @@ def _progress_line(result: RunResult) -> str:
     else:
         status = "FAIL " + ",".join(result.failures)
     latency = f" {result.latency_ms} ms" if result.latency_ms is not None else ""
-    return f"{result.model} {result.scenario_id} #{result.run} {status}{latency}"
+    calls = f" ({result.llm_calls} calls)" if result.llm_calls > 1 else ""
+    return f"{result.model} {result.scenario_id} #{result.run} {status}{latency}{calls}"
 
 
 def _table(headers: list[str], rows: list[list[str]]) -> str:
@@ -649,10 +655,11 @@ def _model_table(summaries: Sequence[ModelSummary]) -> str:
         "bad args (95% CI)",
         "errors",
         "truncated",
+        "calls",
         "p50/p95 ms",
         "tokens in/out/reasoning",
-        "cost/call",
-        "approx/call",
+        "cost/run",
+        "approx/run",
     ]
     rows = [
         [
@@ -661,6 +668,7 @@ def _model_table(summaries: Sequence[ModelSummary]) -> str:
             _rate(s.bad_argument_rate),
             str(s.errors),
             str(s.truncated),
+            str(s.llm_calls),
             f"{_number(s.latency_p50_ms)}/{_number(s.latency_p95_ms)}",
             "/".join(
                 _number(v)
