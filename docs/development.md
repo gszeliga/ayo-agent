@@ -144,6 +144,15 @@ uv run ayo-llm-check models --model mistralai/mistral-small-3.2-24b-instruct --m
 # model; --match TEXT (repeatable, any case) keeps ids containing it. Always exits 0.
 uv run ayo-llm-check models --list --match mistral --match qwen
 
+# Free too: one model in detail (modality, tokenizer, cutoff, max output, cache prices, the
+# model's default parameters, every supported parameter with ours marked *, the first line
+# of its description), then one row per provider: quantization, context, prices, ZDR,
+# uptime over a day, the parameters it refuses (tools included) and whether it can take
+# our calls. With require_parameters OpenRouter only routes to those: a model can look
+# usable while only some of its providers are (some do not list tool_choice). Exits 1 when
+# none is usable or the model is unknown.
+uv run ayo-llm-check models --detail mistralai/mistral-small-3.2-24b-instruct
+
 # Real, billed calls: models x 10 scenarios x runs (60 here). Stops before calling if
 # that is above --max-calls (default 200) unless --yes. Cents for this example.
 uv run ayo-llm-check run --models mistralai/mistral-small-3.2-24b-instruct,qwen/qwen3-32b --runs 3

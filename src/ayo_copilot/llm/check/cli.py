@@ -2,6 +2,7 @@
 
     ayo-llm-check models [--model ID ...]
     ayo-llm-check models --list [--all] [--match TEXT ...]
+    ayo-llm-check models --detail ID
     ayo-llm-check run --models A,B [--runs 3] [--out eval/llm/] [--max-calls 200] [--yes]
                       [--scenarios ID,ID] [--reasoning-effort EFFORT] [--include-raw]
 
@@ -23,7 +24,14 @@ from typing import Any, TextIO, get_args
 
 from ayo_copilot.config import LLMSettings, ReasoningEffort
 from ayo_copilot.llm.build import build_llm_provider
-from ayo_copilot.llm.check.catalog import CatalogError, ModelInfo, catalog_client, fetch_catalog
+from ayo_copilot.llm.check.catalog import (
+    CatalogError,
+    EndpointInfo,
+    ModelInfo,
+    catalog_client,
+    fetch_catalog,
+    fetch_endpoints,
+)
 from ayo_copilot.llm.check.report import build_report
 from ayo_copilot.llm.check.runner import (
     ModelSummary,
@@ -46,6 +54,11 @@ def _default_catalog(settings: LLMSettings) -> dict[str, ModelInfo]:
         return fetch_catalog(client)
 
 
+def _default_endpoints(settings: LLMSettings, model_id: str) -> list[EndpointInfo] | None:
+    with catalog_client(settings.openrouter_base_url) as client:
+        return fetch_endpoints(client, model_id)
+
+
 @dataclass
 class Deps:
     """What the command talks to; tests replace these."""
@@ -53,6 +66,7 @@ class Deps:
     settings: Callable[[], LLMSettings] = LLMSettings
     build_provider: Callable[[LLMSettings], LLMProvider] = build_llm_provider
     catalog: Callable[[LLMSettings], dict[str, ModelInfo]] = _default_catalog
+    endpoints: Callable[[LLMSettings, str], list[EndpointInfo] | None] = _default_endpoints
     now: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
     stdout: TextIO = field(default_factory=lambda: sys.stdout)
 
@@ -90,7 +104,9 @@ def _parser() -> argparse.ArgumentParser:
             " LLM_MODEL): tool support, context, prices, ZDR, reasoning and the parameters we"
             " send that each model refuses; exits 1 if a model is not listed, declares no"
             " tool support or refuses a parameter. With --list: the models these settings can"
-            " use (or every model with --all), sorted by id; always exits 0."
+            " use (or every model with --all), sorted by id; always exits 0. With --detail:"
+            " one model's details and its providers; exits 0 if at least one provider can"
+            " take our calls, 1 otherwise."
         ),
     )
     which = models.add_mutually_exclusive_group()
@@ -105,6 +121,9 @@ def _parser() -> argparse.ArgumentParser:
         "--list",
         action="store_true",
         help="list the models our calls can use (tools, no refused parameter, ZDR if LLM_ZDR)",
+    )
+    which.add_argument(
+        "--detail", metavar="ID", help="one model in detail, with one row per provider"
     )
     models.add_argument("--all", action="store_true", help="with --list: every listed model")
     models.add_argument(
@@ -165,6 +184,8 @@ def _models(args: argparse.Namespace, deps: Deps, out: TextIO) -> int:
         print(f"error: {exc}", file=out)
         return EXIT_ABORTED
     sent = sent_parameters(settings)
+    if args.detail:
+        return _detail(args.detail, deps, settings, catalog, sent, out)
     if args.list:
         return _list_models(args, settings, catalog, sent, out)
     ids = list(dict.fromkeys(args.models or [settings.llm_model]))
@@ -235,6 +256,120 @@ def usable(info: ModelInfo, refused: list[str] | None, *, zdr_required: bool) ->
     """Tools, no sent parameter refused (unknown parameters pass, as in the check) and a
     ZDR endpoint when `LLM_ZDR` asks for one."""
     return info.tools and not refused and (info.zdr or not zdr_required)
+
+
+ENDPOINT_HEADERS = [
+    "provider",
+    "tag",
+    "quant",
+    "context",
+    "max out",
+    "$/M in",
+    "$/M out",
+    "zdr",
+    "uptime 1d",
+    "refuses",
+    "usable",
+]
+
+
+def _detail(
+    model_id: str,
+    deps: Deps,
+    settings: LLMSettings,
+    catalog: dict[str, ModelInfo],
+    sent: tuple[str, ...],
+    out: TextIO,
+) -> int:
+    """One model and its providers. Exit 0 when at least one provider can take our calls."""
+    try:
+        endpoints = deps.endpoints(settings, model_id)
+    except CatalogError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_ABORTED
+    info = catalog.get(model_id)
+    if info is None and endpoints is None:
+        print(f"{model_id}: NOT LISTED", file=out)
+        return EXIT_FAILED
+    if info is None:
+        print(f"{model_id}: not in the models listing; its providers:", file=out)
+    else:
+        for label, value in _detail_lines(info, sent):
+            print(f"{label + ':':<15}{value}", file=out)
+    print(file=out)
+    endpoints = endpoints or []
+    usable_count = 0
+    rows = []
+    for endpoint in endpoints:
+        refused = endpoint_refuses(endpoint, sent)
+        ok = None if refused is None else not refused and (endpoint.zdr or not settings.llm_zdr)
+        usable_count += ok is True
+        rows.append(
+            [
+                endpoint.provider,
+                endpoint.tag,
+                endpoint.quantization or "-",
+                f"{endpoint.context_length:,}" if endpoint.context_length else "-",
+                f"{endpoint.max_completion_tokens:,}" if endpoint.max_completion_tokens else "-",
+                _per_million(endpoint.prompt_price),
+                _per_million(endpoint.completion_price),
+                "yes" if endpoint.zdr else "no",
+                "-" if endpoint.uptime_1d is None else f"{endpoint.uptime_1d:.1f}%",
+                "?" if refused is None else ",".join(refused) or "-",
+                "?" if ok is None else "yes" if ok else "no",
+            ]
+        )
+    if rows:
+        print(_table(ENDPOINT_HEADERS, rows), file=out)
+    print(f"{usable_count} of {len(endpoints)} endpoints usable with these settings.", file=out)
+    return EXIT_OK if usable_count else EXIT_FAILED
+
+
+def _detail_lines(info: ModelInfo, sent: tuple[str, ...]) -> list[tuple[str, str]]:
+    refused = unsupported(info, sent)
+    marked = {"tools", *sent}
+    parameters = (
+        "-"
+        if info.parameters is None
+        else ", ".join(f"{p}*" if p in marked else p for p in sorted(info.parameters))
+    )
+    cache = [
+        f"{label} {_per_million(price)}"
+        for label, price in (("read", info.cache_read_price), ("write", info.cache_write_price))
+        if price is not None
+    ]
+    return [
+        ("model", info.id if info.name is None else f"{info.id} ({info.name})"),
+        ("modality", info.modality or "-"),
+        ("tokenizer", info.tokenizer or "-"),
+        ("cutoff", info.knowledge_cutoff or "-"),
+        ("context", f"{info.context_length:,}" if info.context_length else "-"),
+        (
+            "max out",
+            f"{info.max_completion_tokens:,}" if info.max_completion_tokens else "-",
+        ),
+        ("moderated", "-" if info.moderated is None else "yes" if info.moderated else "no"),
+        (
+            "$/M in, out",
+            f"{_per_million(info.prompt_price)}, {_per_million(info.completion_price)}",
+        ),
+        ("$/M cache", ", ".join(cache) or "-"),
+        ("zdr", "yes" if info.zdr else "no"),
+        ("tools", "yes" if info.tools else "NO"),
+        ("reasoning", info.reasoning),
+        ("defaults", ", ".join(f"{k} {v}" for k, v in info.default_parameters) or "-"),
+        ("parameters", f"{parameters}  (* we send)"),
+        ("refuses", "?" if refused is None else ",".join(refused) or "-"),
+        ("description", info.description or "-"),
+    ]
+
+
+def endpoint_refuses(endpoint: EndpointInfo, sent: tuple[str, ...]) -> list[str] | None:
+    """`tools` and the sent parameters the endpoint does not list; None when it lists none.
+    With `require_parameters`, OpenRouter routes only to endpoints that list them all."""
+    if endpoint.parameters is None:
+        return None
+    return [name for name in ("tools", *sent) if name not in endpoint.parameters]
 
 
 def sent_parameters(settings: LLMSettings) -> tuple[str, ...]:

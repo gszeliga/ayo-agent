@@ -10,7 +10,13 @@ import pytest
 
 from ayo_copilot.config import LLMSettings
 from ayo_copilot.llm import LLMProvider, LLMRateLimitError, LLMResponse
-from ayo_copilot.llm.check.catalog import CatalogError, ModelInfo, fetch_catalog
+from ayo_copilot.llm.check.catalog import (
+    CatalogError,
+    EndpointInfo,
+    ModelInfo,
+    fetch_catalog,
+    fetch_endpoints,
+)
 from ayo_copilot.llm.check.cli import Deps, main, sent_parameters, unsupported
 from ayo_copilot.llm.check.report import REPORT_VERSION, build_report
 from ayo_copilot.llm.check.runner import run_check, summarize
@@ -68,6 +74,7 @@ def make_deps(
     zdr: bool = False,
     builder: Recording | None = None,
     catalog: dict[str, ModelInfo] | Exception = CATALOG,
+    endpoints: dict[str, list[EndpointInfo]] | Exception | None = None,
 ) -> tuple[Deps, io.StringIO, Recording]:
     out = io.StringIO()
     recording = builder or Recording(lambda: answers(500))
@@ -83,10 +90,16 @@ def make_deps(
             raise catalog
         return catalog
 
+    def get_endpoints(_: LLMSettings, model_id: str) -> list[EndpointInfo] | None:
+        if isinstance(endpoints, Exception):
+            raise endpoints
+        return (endpoints or {}).get(model_id)
+
     deps = Deps(
         settings=settings,
         build_provider=recording,
         catalog=get_catalog,
+        endpoints=get_endpoints,
         now=lambda: datetime(2026, 11, 12, 10, 30, 0, tzinfo=UTC),
         stdout=out,
     )
@@ -254,6 +267,122 @@ def test_models_help_explains_both_modes(capsys: pytest.CaptureFixture[str]) -> 
     assert "no key" in text
 
 
+# --- models --detail ---------------------------------------------------------
+
+DETAILED = ModelInfo(
+    MISTRAL,
+    True,
+    256000,
+    7.5e-8,
+    2e-7,
+    True,
+    "-",
+    ACCEPTS_ALL | {"top_p"},
+    name="Mistral: Mistral Small 3.2 24B",
+    modality="text+image->text",
+    tokenizer="Mistral",
+    knowledge_cutoff="2023-10-31",
+    max_completion_tokens=16384,
+    moderated=False,
+    cache_read_price=1e-8,
+    default_parameters=(("temperature", "0.3"),),
+    description="Un modelo de 24B parámetros.",
+)
+EVERYTHING = frozenset({"tools", "tool_choice", "max_tokens", "temperature"})
+
+
+def endpoint(
+    provider: str,
+    tag: str,
+    parameters: frozenset[str] | None = EVERYTHING,
+    *,
+    zdr: bool = True,
+) -> EndpointInfo:
+    return EndpointInfo(provider, tag, "fp8", 128000, 16384, 6e-8, 1.6e-7, zdr, parameters, 99.9)
+
+
+ENDPOINTS = {
+    MISTRAL: [
+        endpoint("DeepInfra", "deepinfra/fp8"),
+        endpoint("DeepInfra", "deepinfra/fp8/flex", EVERYTHING - {"tool_choice"}),
+        endpoint("Parasail", "parasail/bf16", frozenset({"max_tokens"})),
+        endpoint("Venice", "venice/fp8", zdr=False),
+        endpoint("Odd", "odd", None),
+    ]
+}
+
+
+def row(text: str, start: str) -> str:
+    return next(line for line in text.splitlines() if line.startswith(start + " "))
+
+
+def test_detail_shows_the_model_and_its_providers() -> None:
+    deps, out, _ = make_deps(catalog={MISTRAL: DETAILED}, endpoints=ENDPOINTS)
+
+    assert main(["models", "--detail", MISTRAL], deps=deps) == 0
+    text = out.getvalue()
+    assert "Mistral: Mistral Small 3.2 24B" in text
+    assert "text+image->text" in text
+    assert "2023-10-31" in text
+    assert "16,384" in text
+    assert "read 0.010" in text  # cached input, USD per million
+    assert "temperature 0.3" in text
+    params = row(text, "parameters:")
+    assert "tools*" in params and "tool_choice*" in params and "temperature*" in params
+    assert "top_p" in params and "top_p*" not in params
+    assert "Un modelo de 24B parámetros." in text
+    assert row(text, "DeepInfra  deepinfra/fp8").rstrip().endswith("yes")
+    flex = row(text, "DeepInfra  deepinfra/fp8/flex").split()
+    assert flex[-2:] == ["tool_choice", "no"]
+    assert row(text, "Parasail").split()[-2:] == ["tools,tool_choice,temperature", "no"]
+    assert row(text, "Venice").rstrip().endswith("yes")  # ZDR not required by default
+    assert row(text, "Odd").split()[-2:] == ["?", "?"]
+    assert "2 of 5 endpoints usable with these settings." in text
+
+
+def test_detail_follows_llm_zdr_and_the_temperature() -> None:
+    deps, out, _ = make_deps(
+        catalog={MISTRAL: DETAILED}, endpoints=ENDPOINTS, zdr=True, temperature="default"
+    )
+
+    assert main(["models", "--detail", MISTRAL], deps=deps) == 0
+    text = out.getvalue()
+    assert row(text, "Venice").rstrip().endswith("no")
+    assert row(text, "Parasail").split()[-2] == "tools,tool_choice"
+    assert "temperature*" not in row(text, "parameters:")
+    assert "1 of 5 endpoints usable" in text
+
+
+def test_detail_fails_when_no_provider_is_usable() -> None:
+    only_flex = {MISTRAL: ENDPOINTS[MISTRAL][1:3]}
+    deps, out, _ = make_deps(catalog={MISTRAL: DETAILED}, endpoints=only_flex)
+
+    assert main(["models", "--detail", MISTRAL], deps=deps) == 1
+    assert "0 of 2 endpoints usable" in out.getvalue()
+
+
+def test_detail_of_an_unknown_model() -> None:
+    deps, out, _ = make_deps(endpoints={})
+
+    assert main(["models", "--detail", "made/up"], deps=deps) == 1
+    assert "made/up: NOT LISTED" in out.getvalue()
+
+
+def test_detail_with_providers_but_no_listing_entry() -> None:
+    deps, out, _ = make_deps(catalog={}, endpoints=ENDPOINTS)
+
+    assert main(["models", "--detail", MISTRAL], deps=deps) == 0
+    assert "not in the models listing" in out.getvalue()
+
+
+def test_detail_reports_an_endpoints_failure() -> None:
+    error = CatalogError("OpenRouter models listing returned HTTP 503")
+    deps, out, _ = make_deps(endpoints=error)
+
+    assert main(["models", "--detail", MISTRAL], deps=deps) == 2
+    assert "HTTP 503" in out.getvalue()
+
+
 # --- catalog ----------------------------------------------------------------
 
 
@@ -328,6 +457,130 @@ def test_fetch_catalog_errors(response: httpx2.Response) -> None:
     )
     with pytest.raises(CatalogError):
         fetch_catalog(client)
+
+
+def test_fetch_catalog_keeps_the_detail_fields() -> None:
+    model = {
+        "id": MISTRAL,
+        "name": "Mistral: Mistral Small 3.2 24B",
+        "architecture": {"modality": "text+image->text", "tokenizer": "Mistral"},
+        "knowledge_cutoff": "2023-10-31",
+        "top_provider": {"max_completion_tokens": 16384, "is_moderated": False},
+        "pricing": {"prompt": "0.000000075", "completion": "0.0000002", "input_cache_read": "1e-8"},
+        "default_parameters": {"temperature": 0.3, "top_p": None, "nested": {"a": 1}},
+        "description": "Primera línea.\n\nSegunda línea.",
+    }
+    client = httpx2.Client(
+        base_url="https://or.test/api/v1",
+        transport=httpx2.MockTransport(lambda r: httpx2.Response(200, json=listing([model]))),
+    )
+
+    info = fetch_catalog(client)[MISTRAL]
+
+    assert info.name == "Mistral: Mistral Small 3.2 24B"
+    assert (info.modality, info.tokenizer) == ("text+image->text", "Mistral")
+    assert info.knowledge_cutoff == "2023-10-31"
+    assert (info.max_completion_tokens, info.moderated) == (16384, False)
+    assert info.cache_read_price == pytest.approx(1e-8)
+    assert info.cache_write_price is None
+    assert info.default_parameters == (("temperature", "0.3"),)
+    assert info.description == "Primera línea."
+
+
+def endpoints_client(
+    endpoints: httpx2.Response, zdr: httpx2.Response, requests: list[httpx2.Request]
+) -> httpx2.Client:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return zdr if request.url.path.endswith("/endpoints/zdr") else endpoints
+
+    return httpx2.Client(base_url="https://or.test/api/v1", transport=httpx2.MockTransport(handler))
+
+
+def test_fetch_endpoints_parses_providers_and_zdr_without_a_key() -> None:
+    raw = {
+        "data": {
+            "id": MISTRAL,
+            "endpoints": [
+                {
+                    "provider_name": "DeepInfra",
+                    "tag": "deepinfra/fp8",
+                    "quantization": "fp8",
+                    "context_length": 128000,
+                    "max_completion_tokens": 16384,
+                    "pricing": {"prompt": "0.00000006", "completion": "0.00000016"},
+                    "supported_parameters": ["tools", "tool_choice"],
+                    "uptime_last_1d": 99.9,
+                },
+                {"provider_name": "Odd", "tag": "odd", "uptime_last_1d": None},
+                {"no": "provider"},
+            ],
+        }
+    }
+    zdr = {
+        "data": [{"model_id": MISTRAL, "tag": "deepinfra/fp8"}, {"model_id": QWEN, "tag": "odd"}]
+    }
+    requests: list[httpx2.Request] = []
+    client = endpoints_client(
+        httpx2.Response(200, json=raw), httpx2.Response(200, json=zdr), requests
+    )
+
+    found = fetch_endpoints(client, MISTRAL)
+
+    assert found is not None
+    first, odd = found
+    assert (first.provider, first.tag, first.quantization) == ("DeepInfra", "deepinfra/fp8", "fp8")
+    assert (first.context_length, first.max_completion_tokens) == (128000, 16384)
+    assert first.prompt_price == pytest.approx(6e-8)
+    assert first.zdr is True and first.tools is True
+    assert first.uptime_1d == pytest.approx(99.9)
+    assert (odd.zdr, odd.parameters, odd.tools, odd.uptime_1d) == (False, None, False, None)
+    assert all("authorization" not in r.headers for r in requests)
+    assert [str(r.url) for r in requests] == [
+        f"https://or.test/api/v1/models/{MISTRAL}/endpoints",
+        "https://or.test/api/v1/endpoints/zdr",
+    ]
+
+
+def test_fetch_endpoints_of_an_unknown_model_is_none() -> None:
+    requests: list[httpx2.Request] = []
+    client = endpoints_client(httpx2.Response(404), httpx2.Response(500), requests)
+
+    assert fetch_endpoints(client, "made/up") is None
+    assert len(requests) == 1
+
+
+@pytest.mark.parametrize(
+    ("endpoints", "zdr"),
+    [
+        (httpx2.Response(500), httpx2.Response(200, json={"data": []})),
+        (
+            httpx2.Response(200, json={"data": {"endpoints": {}}}),
+            httpx2.Response(200, json={"data": []}),
+        ),
+        (httpx2.Response(200, json={"data": {"endpoints": []}}), httpx2.Response(503)),
+        (
+            httpx2.Response(200, json={"data": {"endpoints": []}}),
+            httpx2.Response(200, json={"data": {}}),
+        ),
+    ],
+)
+def test_fetch_endpoints_errors(endpoints: httpx2.Response, zdr: httpx2.Response) -> None:
+    client = endpoints_client(endpoints, zdr, [])
+    with pytest.raises(CatalogError) as excinfo:
+        fetch_endpoints(client, MISTRAL)
+    assert "<" not in str(excinfo.value)
+
+
+def test_fetch_endpoints_unreachable() -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("boom")
+
+    client = httpx2.Client(
+        base_url="https://or.test/api/v1", transport=httpx2.MockTransport(handler)
+    )
+    with pytest.raises(CatalogError, match="unreachable"):
+        fetch_endpoints(client, MISTRAL)
 
 
 # --- run --------------------------------------------------------------------
@@ -543,6 +796,9 @@ def test_run_warns_about_unlisted_or_toolless_models(tmp_path: Path) -> None:
         ["models", "--list", "--model", MISTRAL],
         ["models", "--all"],
         ["models", "--model", MISTRAL, "--match", "mistral"],
+        ["models", "--detail", MISTRAL, "--model", MISTRAL],
+        ["models", "--detail", MISTRAL, "--list"],
+        ["models", "--detail", MISTRAL, "--all"],
     ],
 )
 def test_bad_arguments_exit_two(argv: list[str]) -> None:

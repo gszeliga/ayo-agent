@@ -120,6 +120,8 @@ USD 0.0005).
 - [x] **L8** (2026-12-02, added after the milestone) `ayo-llm-check models --list`: the
   models these settings can use, `--all`, `--match`.
 - [x] **L8b** (2026-12-02) The `models` help: both modes, exit codes, free.
+- [x] **L9** (2026-12-02) `ayo-llm-check models --detail ID`: the model and its providers.
+- [ ] **L10** Sorting `models --list` by a column (requested 2026-12-02; brief next).
 - [ ] **L7** Manual run with the user's key; results and the final report; default model
   revisited. **Paused (2026-11-12)**: see "Next".
 
@@ -226,3 +228,21 @@ USD 0.0005).
   `models --help` gains a description: free, no key; `--model` exits 1 on an unusable
   model, `--list` always exits 0. A test checks the description. No doc change (the README
   and `docs/development.md` already say it).
+- **L9 (2026-12-02).** `ayo-llm-check models --detail ID`: the listing's fields one per
+  line (name, modality, tokenizer, cutoff, context, max output on the top provider,
+  moderation, prices including cached input, zdr, tools, reasoning, the model's default
+  parameters, every supported parameter with the sent ones marked `*`, refused ones, the
+  description's first line), then a table with one row per provider from
+  `GET /models/{id}/endpoints`, ZDR from `GET /endpoints/zdr` (matched by model and tag):
+  quantization, context, max output, prices, zdr, uptime over a day, the parameters it
+  refuses among `tools` and the sent ones, and whether it is usable (nothing refused, ZDR
+  when `LLM_ZDR`; `?` when the provider lists no parameters). Exit 0 with a usable
+  provider, 1 with none or an unknown model (404), 2 when the listing fails.
+  `catalog.py`: `ModelInfo` gains the detail fields (defaults, so `--model` and `--list`
+  are unchanged), `EndpointInfo`, `fetch_endpoints`, a shared `_get_data`; the model id
+  is URL-quoted. **Finding** (public listing, free): Mistral Small 3.2 has 5 providers, but
+  only 2 list `tool_choice` (DeepInfra fp8, Venice) and Parasail lists no `tools`; with
+  `require_parameters` only those 2 take our calls. Whether OpenRouter's routing reads
+  `supported_parameters` or the endpoints' separate `supports_tool_choice` for
+  `tool_choice` is not documented; the check uses `supported_parameters`, as `--model`
+  does.
