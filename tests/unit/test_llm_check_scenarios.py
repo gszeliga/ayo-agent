@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from uuid import uuid4
 
 import pytest
@@ -6,8 +7,23 @@ from jsonschema import Draft202012Validator
 
 from ayo_copilot.conversation.case import PHASES as ENGINE_PHASES
 from ayo_copilot.conversation.case import Case, CaseSnapshot, TurnChanges
+from ayo_copilot.conversation.context import (
+    KNOWLEDGE_EMPTY,
+    RECORD_TAG,
+    STYLE_REMINDER,
+    calendar_block,
+    date_line,
+)
+from ayo_copilot.conversation.prompt_files import load_prompts
 from ayo_copilot.conversation.tools import execute_tool, tools_for_phase
-from ayo_copilot.llm.check.scenarios import PHASES, Scenario, build_scenarios
+from ayo_copilot.llm.check.scenarios import (
+    CHECK_TIMEZONE,
+    CHECK_TODAY,
+    PHASES,
+    RETRIEVAL_PHASES,
+    Scenario,
+    build_scenarios,
+)
 from ayo_copilot.llm.provider import check_request
 
 SCENARIOS = build_scenarios()
@@ -81,13 +97,46 @@ def test_rejected_transition_history_ends_with_the_tool_result() -> None:
 def test_followup_scenario_lists_the_actions_it_names() -> None:
     scenario = BY_ID["followup_action_done"]
 
-    assert "[7]" in scenario.system and "[8]" in scenario.system
+    assert "id 7 · Recalibrar" in scenario.system
+    assert "id 8 · Añadir" in scenario.system
+    assert "vencida: no" in scenario.system  # due after CHECK_TODAY
     assert "update_action" in scenario.tool_names
 
 
-def test_scenarios_are_marked_as_drafts() -> None:
+PROMPTS = load_prompts()
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s.id)
+def test_scenarios_use_the_engines_prompt(scenario: Scenario) -> None:
+    """Built as a turn builds it: base, phase prompt, date, calendar, record, (knowledge),
+    glossary, style reminder."""
+    system = scenario.system
+    assert system.startswith(PROMPTS.base)
+    assert PROMPTS.for_phase(scenario.phase) in system  # type: ignore[arg-type]
+    assert date_line(CHECK_TODAY, CHECK_TIMEZONE) in system
+    assert calendar_block(CHECK_TODAY) in system
+    assert f"<{RECORD_TAG}>" in system
+    assert system.endswith(PROMPTS.glossary + "\n\n" + STYLE_REMINDER)
+    # Retrieval phases get the empty knowledge block, as when nothing relevant is found.
+    assert (KNOWLEDGE_EMPTY in system) == (scenario.phase in RETRIEVAL_PHASES)
+
+
+def test_scenarios_follow_the_prompts_given() -> None:
+    marked = replace(PROMPTS, base="BASE-MARKER")
+
+    assert all(s.system.startswith("BASE-MARKER") for s in build_scenarios(marked))
+
+
+def test_recorded_facts_reach_the_record() -> None:
+    record = BY_ID["understand_confirmed"].system
+    assert "- where: línea 3 de envasado, planta de Burgos" in record
+    assert "- challenge: se cumple; propón la transición" in record
+    assert "- what: (sin registrar)" in BY_ID["understand_vague"].system
+    assert "- Temperatura de sellado insuficiente" in BY_ID["analyse_validated_cause"].system
+
+
+def test_no_draft_prompts_left() -> None:
     from ayo_copilot.llm.check import scenarios
 
-    doc = " ".join((scenarios.__doc__ or "").split())
-    assert "DRAFT" in doc
-    assert "NOT the production prompts" in doc
+    assert not hasattr(scenarios, "_PHASE_PROMPTS")
+    assert not hasattr(scenarios, "_BASE")

@@ -122,6 +122,10 @@ USD 0.0005).
 - [x] **L8b** (2026-12-02) The `models` help: both modes, exit codes, free.
 - [x] **L9** (2026-12-02) `ayo-llm-check models --detail ID`: the model and its providers.
 - [x] **L10** (2026-12-02) `models --list --sort COL,-COL`.
+- [x] **L11** (2026-12-02) The scenarios on the engine's prompt files, not draft prompts.
+- [ ] **L12** New scenarios from the manual conversations' findings (brief agreed in outline
+  2026-12-02: where apart, relative date, unknown standard, opinion not evidence, person
+  remark, enough evidence, action suggests; T19 and T21 left out until decided/done).
 - [ ] **L7** Manual run with the user's key; results and the final report; default model
   revisited. **Paused (2026-11-12)**: see "Next".
 
@@ -256,3 +260,20 @@ USD 0.0005).
   reads a separate value with a leading `-` (`--sort -in`) as an option, so `main` joins
   `--sort VALUE` into `--sort=VALUE` first; both forms work. Unknown, repeated or empty
   columns and `--sort` without `--list` exit 2.
+- **L11 (2026-12-02).** The scenarios' system prompts are now the engine's: each scenario
+  holds a case state in memory (`_snapshot`: phase, the four facts, events, the two
+  actions with ids 7 and 8) and its prompt is `build_system_prompt` over `load_prompts()`
+  on a fixed date (`CHECK_TODAY` 2026-11-12, `Europe/Madrid`), with the engine's defaults
+  for `FIELD_MAX_CHARS` and `RETRIEVAL_PHASES` (analyse gets the empty knowledge block).
+  The draft prompts are gone (the decision to use drafts dates from before the prompt
+  files existed). Same ten ids, messages and expectations; two consistency fixes in the
+  case: "lunes 3 de noviembre" -> "martes" (2026-11-03 is a Tuesday, and the prompt now has
+  a calendar), and analyse and followup start with the evidence (and, in followup, the
+  validated cause) that reaching those phases needs. `build_scenarios(prompts=None)`.
+  Report version 2: `config.prompts_version` (the code default of `PROMPTS_VERSION`) and
+  `config.prompts_sha256` (the files' hash); the notice and the closing line no longer say
+  "draft". System prompts grew from ~1 KB to 5-6 KB (~1,500 tokens): a run costs more in
+  input; still cents. `eval/llm/example-report.json` updated by hand (version, notice, the
+  two keys). Tests: the prompt's parts in order for every scenario, the knowledge block
+  only in retrieval phases, a given `PromptSet` is used, facts and "Para avanzar" reach the
+  record, the actions' ids.

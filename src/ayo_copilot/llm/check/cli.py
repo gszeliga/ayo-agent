@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, TextIO, get_args
 
 from ayo_copilot.config import LLMSettings, ReasoningEffort
+from ayo_copilot.conversation.prompt_files import load_prompts
 from ayo_copilot.llm.build import build_llm_provider
 from ayo_copilot.llm.check.catalog import (
     CatalogError,
@@ -41,7 +42,7 @@ from ayo_copilot.llm.check.runner import (
     run_check,
     summarize,
 )
-from ayo_copilot.llm.check.scenarios import build_scenarios
+from ayo_copilot.llm.check.scenarios import PROMPTS_VERSION, build_scenarios
 from ayo_copilot.llm.provider import LLMProvider
 
 DEFAULT_OUT = Path("eval/llm")
@@ -106,7 +107,7 @@ def _join_sort(argv: list[str]) -> list[str]:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ayo-llm-check",
-        description="Check how reliably models call tools (OpenRouter). Draft scenarios.",
+        description="Check how reliably models call tools (OpenRouter), on the engine's prompts.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -473,7 +474,8 @@ def _run(args: argparse.Namespace, deps: Deps, out: TextIO) -> int:
     if args.reasoning_effort is not None:
         effort = None if args.reasoning_effort == "default" else args.reasoning_effort
         settings = settings.model_copy(update={"llm_reasoning_effort": effort})
-    scenarios = build_scenarios()
+    prompts = load_prompts()
+    scenarios = build_scenarios(prompts)
     if args.scenarios:
         known = {s.id for s in scenarios}
         unknown = [s for s in args.scenarios if s not in known]
@@ -536,9 +538,9 @@ def _run(args: argparse.Namespace, deps: Deps, out: TextIO) -> int:
     for line in _failure_lines(summaries):
         print(line, file=out)
     print(
-        "\nDraft scenarios and prompts: these numbers compare tool-calling discipline only."
-        " Read the 95% intervals; overlapping intervals cannot rank models. Approximate"
-        " costs use the listed prices.",
+        f"\nOne call per scenario on the engine's prompts ({PROMPTS_VERSION}): these numbers"
+        " compare tool-calling discipline, not whole conversations. Read the 95% intervals;"
+        " overlapping intervals cannot rank models. Approximate costs use the listed prices.",
         file=out,
     )
 
@@ -553,6 +555,8 @@ def _run(args: argparse.Namespace, deps: Deps, out: TextIO) -> int:
         "data_collection": settings.llm_data_collection,
         "zdr": settings.llm_zdr,
         "base_url": settings.openrouter_base_url,
+        "prompts_version": PROMPTS_VERSION,
+        "prompts_sha256": prompts.sha256,
         "prices_per_token": {
             m: (
                 {"prompt": catalog[m].prompt_price, "completion": catalog[m].completion_price}

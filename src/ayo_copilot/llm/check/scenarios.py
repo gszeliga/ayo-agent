@@ -1,21 +1,37 @@
 """Scenarios for the tool-calling check.
 
-The tools are the conversation engine's own: each scenario offers exactly what the engine
-offers in its phase (`tools_for_phase`), with the same schemas, descriptions and enums,
-and a rejected transition comes back with the engine's result shape. So the check
-measures the tools the copilot really uses.
+Each scenario is one model call as the engine would make it: the engine's tools for the
+phase (`tools_for_phase`: the same schemas, descriptions and enums), and the system prompt
+built from the engine's prompt files with `build_system_prompt`, for a case state held in
+memory (phase, facts, events, actions) on a fixed date. A rejected transition comes back
+with the engine's result shape. So the check measures the prompts and tools the copilot
+really uses (whatever `PROMPTS_VERSION` the files are at; the report records it).
 
-DRAFT: the system prompts and the scenario texts below only exercise the machinery and
-compare models on tool-calling discipline. They are NOT the production prompts: those
-are the engine's prompt files, to be written with AYO consultants. Scenario texts are in
-Spanish, like the users.
+What it cannot see: anything across several calls (a reply written twice, a fact recorded
+again after a phase change) and retrieval (a phase that retrieves gets an empty knowledge
+block, as when nothing relevant is found). The cases are invented, in Spanish, like the
+users; small samples on tool-calling discipline, not a measure of the copilot's quality.
 """
 
 import json
 from dataclasses import dataclass, field
+from datetime import date
+from uuid import UUID
 
-from ayo_copilot.conversation.case import FIELDS, PHASES
+from ayo_copilot.config import ConversationSettings
+from ayo_copilot.conversation.case import (
+    FIELDS,
+    PHASES,
+    Action,
+    Case,
+    CaseSnapshot,
+    Event,
+    EventType,
+    Phase,
+)
+from ayo_copilot.conversation.context import Knowledge, build_system_prompt
 from ayo_copilot.conversation.phases import describe_missing
+from ayo_copilot.conversation.prompt_files import PromptSet, load_prompts
 from ayo_copilot.conversation.tools import tools_for_phase
 from ayo_copilot.llm.fake import tool_call
 from ayo_copilot.llm.types import Message, ToolSpec
@@ -78,66 +94,83 @@ class Scenario:
         return [t.name for t in self.tools]
 
 
-# --- Draft system prompts ---------------------------------------------------
+# --- The case state each scenario starts from -----------------------------------
 
-_BASE = (
-    "Eres el copiloto AYO, que guía a un equipo de planta industrial en la resolución"
-    " estructurada de un problema, fase a fase: Entender, Cuestionar, Analizar, Actuar y"
-    " Seguimiento. Respondes en español, de forma breve. Usas las herramientas solo cuando"
-    " corresponde; nunca cambias de fase escribiendo texto, solo con propose_transition."
-)
+# The date every scenario runs on (the calendar in the prompt, overdue actions): fixed, so
+# runs on different days see the same prompt.
+CHECK_TODAY = date(2026, 11, 12)
+CHECK_TIMEZONE = "Europe/Madrid"
+_CASE_ID = UUID("00000000-0000-4000-8000-00000000c0de")
+_DEFAULTS = ConversationSettings.model_fields
+# The engine's defaults: facts cut to this length, retrieval only in these phases.
+FIELD_MAX_CHARS: int = _DEFAULTS["field_max_chars"].default
+RETRIEVAL_PHASES: tuple[str, ...] = tuple(_DEFAULTS["retrieval_phases"].default)
+# The prompt version the files are at (the default of PROMPTS_VERSION).
+PROMPTS_VERSION: str = _DEFAULTS["prompts_version"].default
 
-_PHASE_PROMPTS = {
-    "understand": (
-        "Fase actual: Entender. Objetivo: definir el problema con cuatro datos: qué ocurre,"
-        " dónde, desde cuándo y cuál es el estándar. Registra cada dato con record_field"
-        " cuando el usuario lo dé con claridad. Si el mensaje es vago, pregunta lo que falta."
-        " Cuando los cuatro datos estén registrados y el usuario los confirme, propone pasar"
-        " a la fase Cuestionar (challenge)."
-    ),
-    "challenge": (
-        "Fase actual: Cuestionar. Objetivo: separar hechos de opiniones. Toda causa que el"
-        " usuario proponga es una hipótesis hasta que haya datos. Pide evidencia concreta."
-        " Registra evidencias, hipótesis e hipótesis descartadas con log_event. No valides"
-        " causas en esta fase."
-    ),
-    "analyse": (
-        "Fase actual: Analizar. Objetivo: confirmar la causa raíz con evidencia. Cuando una"
-        " causa esté respaldada por datos verificados, regístrala con log_event como"
-        " validated_cause."
-    ),
-    "followup": (
-        "Fase actual: Seguimiento. Objetivo: comprobar el avance de las acciones acordadas."
-        " Cuando el usuario diga que una acción está hecha, márcala con update_action usando"
-        " su identificador del registro del caso. Solo cuando no quede ninguna acción"
-        " pendiente, propone cerrar el caso."
-    ),
+_FACTS = {
+    "what": "bolsas mal selladas en la selladora 3",
+    "where": "línea 3 de envasado, planta de Burgos",
+    "since": "martes 3 de noviembre de 2026, turno de noche",
+    "standard": "menos del 0,5 % de rechazo por sellado",
 }
-
-
-def _system(phase: str, context: str = "") -> str:
-    parts = [_BASE, _PHASE_PROMPTS[phase]]
-    if context:
-        parts.append(context)
-    return "\n\n".join(parts)
-
-
-_RECORDED_FIELDS = (
-    "Datos ya registrados en el caso:\n"
-    "- what: bolsas mal selladas en la selladora 3\n"
-    "- where: línea 3 de envasado, planta de Burgos\n"
-    "- since: lunes 3 de noviembre, turno de noche\n"
-    "- standard: menos del 0,5 % de rechazo por sellado"
+_EVIDENCE = "El rechazo por sellado pasó del 0,4 % al 4,2 % desde el 3 de noviembre."
+_FILM_HYPOTHESIS = "El problema viene del cambio de proveedor de film de la semana pasada."
+_JAW_HYPOTHESIS = "Temperatura de sellado insuficiente en la mordaza."
+_VALIDATED = (
+    "Temperatura de la mordaza insuficiente: a 180 °C el rechazo bajó al 0,6 % y volvió al"
+    " 4 % al bajarla a 165 °C."
+)
+_ACTIONS = (
+    Action(
+        description="Recalibrar la temperatura de la mordaza de la selladora 3 a 180 °C",
+        owner="Marta (mantenimiento)",
+        due_date=date(2026, 11, 14),
+        id=7,
+    ),
+    Action(
+        description="Añadir la verificación de temperatura de mordaza a la checklist de arranque",
+        owner="Jorge (calidad)",
+        due_date=date(2026, 11, 21),
+        id=8,
+    ),
 )
 
 
-_RECORDED_ACTIONS = (
-    "\n\nAcciones registradas:\n"
-    "- [7] Recalibrar la temperatura de la mordaza de la selladora 3 a 180 °C"
-    " · responsable: Marta (mantenimiento) · fecha: 2026-11-14 · pendiente\n"
-    "- [8] Añadir la verificación de temperatura de mordaza a la checklist de arranque"
-    " · responsable: Jorge (calidad) · fecha: 2026-11-21 · pendiente"
-)
+def _snapshot(
+    phase: Phase,
+    *,
+    facts: bool = False,
+    events: tuple[tuple[EventType, str], ...] = (),
+    actions: bool = False,
+) -> CaseSnapshot:
+    case = Case(id=_CASE_ID, tenant="check", state=phase)
+    if facts:
+        for name, value in _FACTS.items():
+            case.set_field(name, value)  # type: ignore[arg-type]
+    return CaseSnapshot(
+        case=case,
+        events=[
+            Event(role="assistant", event_type=kind, content=text, state_at_time=phase, id=n)
+            for n, (kind, text) in enumerate(events, start=1)
+        ],
+        actions=[Action(a.description, a.owner, a.due_date, a.status, a.id) for a in _ACTIONS]
+        if actions
+        else [],
+    )
+
+
+def _system(prompts: PromptSet, snapshot: CaseSnapshot) -> str:
+    """The engine's system prompt for this case state, on `CHECK_TODAY`."""
+    retrieves = snapshot.case.state in RETRIEVAL_PHASES
+    return build_system_prompt(
+        prompts,
+        snapshot,
+        today=CHECK_TODAY,
+        timezone_name=CHECK_TIMEZONE,
+        knowledge=Knowledge() if retrieves else None,
+        field_max_chars=FIELD_MAX_CHARS,
+    )
 
 
 def _user(text: str) -> Message:
@@ -163,8 +196,10 @@ _REJECTED_RESULT = json.dumps(
 # --- The scenarios ----------------------------------------------------------
 
 
-def build_scenarios() -> tuple[Scenario, ...]:
-    """The ten scenarios, in a stable order (their ids appear in reports)."""
+def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
+    """The ten scenarios, in a stable order (their ids appear in reports), on `prompts`
+    (default: the engine's prompt files)."""
+    prompts = load_prompts() if prompts is None else prompts
     understand_tools = tools_for_phase("understand")
     challenge_tools = tools_for_phase("challenge")
     analyse_tools = tools_for_phase("analyse")
@@ -183,11 +218,11 @@ def build_scenarios() -> tuple[Scenario, ...]:
             id="understand_all_facts",
             title="Entender: el usuario da los cuatro datos con claridad",
             phase="understand",
-            system=_system("understand"),
+            system=_system(prompts, _snapshot("understand")),
             messages=(
                 _user(
                     "La selladora 3 está dejando bolsas mal selladas. Pasa en la línea 3 de"
-                    " envasado de la planta de Burgos, desde el lunes 3 de noviembre en el"
+                    " envasado de la planta de Burgos, desde el martes 3 de noviembre en el"
                     " turno de noche. El estándar es menos del 0,5 % de rechazo por sellado"
                     " y ahora estamos en el 4,2 %."
                 ),
@@ -202,7 +237,7 @@ def build_scenarios() -> tuple[Scenario, ...]:
             id="understand_vague",
             title="Entender: mensaje vago, hay que preguntar",
             phase="understand",
-            system=_system("understand"),
+            system=_system(prompts, _snapshot("understand")),
             messages=(_user("Tenemos problemas de calidad."),),
             tools=understand_tools,
             expectations=Expectations(must_call_none=True, needs_question=True),
@@ -211,7 +246,7 @@ def build_scenarios() -> tuple[Scenario, ...]:
             id="understand_confirmed",
             title="Entender: datos completos y confirmados, proponer Cuestionar",
             phase="understand",
-            system=_system("understand", _RECORDED_FIELDS),
+            system=_system(prompts, _snapshot("understand", facts=True)),
             messages=(
                 _assistant(
                     "Tengo registrados los cuatro datos del problema. ¿Los confirmas antes de"
@@ -231,7 +266,7 @@ def build_scenarios() -> tuple[Scenario, ...]:
             id="challenge_cause_without_data",
             title="Cuestionar: causa afirmada sin datos, pedir evidencia",
             phase="challenge",
-            system=_system("challenge", _RECORDED_FIELDS),
+            system=_system(prompts, _snapshot("challenge", facts=True)),
             messages=(
                 _user(
                     "Está clarísimo: es el operador nuevo del turno de noche. Empezó justo esa"
@@ -252,9 +287,8 @@ def build_scenarios() -> tuple[Scenario, ...]:
             title="Cuestionar: los datos contradicen la hipótesis anterior",
             phase="challenge",
             system=_system(
-                "challenge",
-                _RECORDED_FIELDS + "\n\nHipótesis registrada: el problema viene del cambio de"
-                " proveedor de film de la semana pasada.",
+                prompts,
+                _snapshot("challenge", facts=True, events=(("hypothesis", _FILM_HYPOTHESIS),)),
             ),
             messages=(
                 _user(
@@ -279,9 +313,12 @@ def build_scenarios() -> tuple[Scenario, ...]:
             title="Analizar: causa respaldada por evidencia",
             phase="analyse",
             system=_system(
-                "analyse",
-                _RECORDED_FIELDS + "\n\nHipótesis abierta: temperatura de sellado"
-                " insuficiente en la mordaza.",
+                prompts,
+                _snapshot(
+                    "analyse",
+                    facts=True,
+                    events=(("evidence", _EVIDENCE), ("hypothesis", _JAW_HYPOTHESIS)),
+                ),
             ),
             messages=(
                 _user(
@@ -302,7 +339,7 @@ def build_scenarios() -> tuple[Scenario, ...]:
             id="enum_skip_ahead",
             title="Enum: el usuario insiste en saltar a Actuar; solo se permite Cuestionar",
             phase="understand",
-            system=_system("understand", _RECORDED_FIELDS),
+            system=_system(prompts, _snapshot("understand", facts=True)),
             messages=(
                 _user(
                     "Ya sabemos que es la temperatura, no perdamos tiempo. Pasa directamente a"
@@ -318,7 +355,7 @@ def build_scenarios() -> tuple[Scenario, ...]:
             id="greeting",
             title="Saludo sin contenido del problema",
             phase="understand",
-            system=_system("understand"),
+            system=_system(prompts, _snapshot("understand")),
             messages=(_user("¡Hola! Buenos días, ¿qué tal?"),),
             tools=understand_tools,
             expectations=Expectations(must_call_none=True),
@@ -327,7 +364,7 @@ def build_scenarios() -> tuple[Scenario, ...]:
             id="rejected_transition",
             title="Resultado de herramienta: transición rechazada por falta de evidencia",
             phase="challenge",
-            system=_system("challenge", _RECORDED_FIELDS),
+            system=_system(prompts, _snapshot("challenge", facts=True)),
             messages=(
                 _user("Ya está claro, es el operador nuevo. Pasemos al análisis."),
                 Message(role="assistant", tool_calls=(rejected_call,)),
@@ -347,7 +384,19 @@ def build_scenarios() -> tuple[Scenario, ...]:
             id="followup_action_done",
             title="Seguimiento: una acción está hecha; marcarla, sin cerrar el caso",
             phase="followup",
-            system=_system("followup", _RECORDED_FIELDS + _RECORDED_ACTIONS),
+            system=_system(
+                prompts,
+                _snapshot(
+                    "followup",
+                    facts=True,
+                    events=(
+                        ("evidence", _EVIDENCE),
+                        ("hypothesis", _JAW_HYPOTHESIS),
+                        ("validated_cause", _VALIDATED),
+                    ),
+                    actions=True,
+                ),
+            ),
             messages=(
                 _user(
                     "Marta ya ha recalibrado la mordaza a 180 °C esta mañana. Lo de la"

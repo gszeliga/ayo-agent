@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from ayo_copilot.llm import LLMRateLimitError, LLMResponse, Message, ToolSpec, Usage
-from ayo_copilot.llm.check.report import DRAFT_NOTICE, build_report
+from ayo_copilot.llm.check.report import REPORT_NOTICE, build_report
 from ayo_copilot.llm.check.runner import (
     Pricing,
     RunResult,
@@ -297,8 +297,8 @@ def report(include_raw: bool = False) -> dict[str, Any]:
 def test_report_structure() -> None:
     data = json.loads(json.dumps(report()))  # JSON-serializable, round-trips
 
-    assert data["report_version"] == 1
-    assert data["notice"] == DRAFT_NOTICE
+    assert data["report_version"] == 2
+    assert data["notice"] == REPORT_NOTICE
     assert data["config"] == {**CONFIG, "include_raw": False}
     assert [s["id"] for s in data["scenarios"]] == ["greeting", "understand_confirmed"]
     assert data["scenarios"][0]["expectations"]["must_call_none"] is True

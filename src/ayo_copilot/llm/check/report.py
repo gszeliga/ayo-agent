@@ -13,11 +13,14 @@ from typing import Any
 from ayo_copilot.llm.check.runner import ModelSummary, RunResult
 from ayo_copilot.llm.check.scenarios import Expectations, Scenario, ValueRule
 
-REPORT_VERSION = 1
-DRAFT_NOTICE = (
-    "Draft scenarios and prompts: they compare models on tool-calling discipline only and"
-    " are not the production prompts. Small samples: read the 95% intervals, not only the"
-    " rates. Estimated costs are approximate (tokens x listed prices)."
+# 2: the engine's prompt files instead of draft prompts; config.prompts_version and
+# config.prompts_sha256.
+REPORT_VERSION = 2
+REPORT_NOTICE = (
+    "One model call per scenario, on the engine's prompt files (config.prompts_version):"
+    " the numbers compare tool-calling discipline, not whole conversations or the copilot's"
+    " quality. Small samples: read the 95% intervals, not only the rates. Estimated costs"
+    " are approximate (tokens x listed prices)."
 )
 
 _RUN_FIELDS = (
@@ -52,10 +55,10 @@ def build_report(
     include_raw: bool = False,
 ) -> dict[str, Any]:
     """`config` is whatever the command ran with (models, runs, temperature, max_tokens,
-    reasoning effort, data policy, zdr, timestamps); it must be JSON-serializable."""
+    reasoning effort, data policy, zdr, prompts, timestamps); it must be JSON-serializable."""
     return {
         "report_version": REPORT_VERSION,
-        "notice": DRAFT_NOTICE,
+        "notice": REPORT_NOTICE,
         "config": {**config, "include_raw": include_raw},
         "scenarios": [_scenario(s) for s in scenarios],
         "models": [

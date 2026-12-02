@@ -737,7 +737,7 @@ def test_run_writes_the_report_and_prints_the_tables(tmp_path: Path) -> None:
     assert "67% (" in text  # 4 of 6 runs pass per model
     assert "understand_confirmed  0/2" in text
     assert "Failures:" in text
-    assert "Draft scenarios" in text
+    assert "on the engine's prompts (draft-" in text
     (path,) = tmp_path.iterdir()
     assert path.name == "20261112T103000Z.json"
     assert f"Report: {path}" in text

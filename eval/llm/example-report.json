@@ -1,6 +1,6 @@
 {
-  "report_version": 1,
-  "notice": "Draft scenarios and prompts: they compare models on tool-calling discipline only and are not the production prompts. Small samples: read the 95% intervals, not only the rates. Estimated costs are approximate (tokens x listed prices).",
+  "report_version": 2,
+  "notice": "One model call per scenario, on the engine's prompt files (config.prompts_version): the numbers compare tool-calling discipline, not whole conversations or the copilot's quality. Small samples: read the 95% intervals, not only the rates. Estimated costs are approximate (tokens x listed prices).",
   "config": {
     "models": [
       "mistralai/mistral-small-3.2-24b-instruct",
@@ -25,6 +25,8 @@
     "data_collection": "deny",
     "zdr": false,
     "base_url": "https://openrouter.ai/api/v1",
+    "prompts_version": "draft-9",
+    "prompts_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
     "prices_per_token": {
       "mistralai/mistral-small-3.2-24b-instruct": {
         "prompt": 1e-07,

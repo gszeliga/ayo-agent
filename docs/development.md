@@ -122,10 +122,14 @@ invented tools, no tool call when it should ask instead. `ayo-llm-check` measure
 candidate models through OpenRouter. Its ten scenarios
 (`src/ayo_copilot/llm/check/scenarios.py`, in Spanish) offer **the engine's real tools**:
 in each scenario's phase, exactly the tools, schemas and enums the copilot offers there,
-and a rejected transition comes back with the engine's result. Their system prompts and
-texts are **drafts that only exercise the machinery; they are not the production
-prompts** (the engine's prompt files, to be written with AYO consultants). The numbers
-compare tool-calling discipline, not the quality of the copilot.
+and a rejected transition comes back with the engine's result. Their system prompts are
+**the engine's own**, built from its prompt files (`conversation/prompts/`, at whatever
+`PROMPTS_VERSION` they are) for a case state held in memory, on a fixed date
+(2026-11-12) so the calendar is the same every run; analyse gets the empty knowledge
+block. Each scenario is one model call: nothing across calls (a doubled reply, a fact
+recorded again after a phase change) and no retrieval. The cases are invented. The
+numbers compare tool-calling discipline, not the quality of the copilot; a prompt change
+changes them, so compare runs on the same `prompts_sha256`.
 
 **Key.** Create one at <https://openrouter.ai/settings/keys>, add credit (a run costs cents;
 free `:free` models are rate limited and usually excluded by `LLM_DATA_COLLECTION=deny`),
@@ -189,7 +193,7 @@ with the exception), then a table per model and a scenario x model table of pass
   question in the text: a crude "?" check).
 
 Each run writes `eval/llm/<UTC timestamp>.json` (git-ignored): the config (models, runs,
-scenarios, settings, prices used, times), the scenarios and their expectations, the
+scenarios, settings, prompts version and hash, prices used, times), the scenarios and their expectations, the
 summaries, and every run (verdict, failure reasons, tool names, finish reason, latency,
 tokens, cost, upstream provider, OpenRouter generation id). It holds no model text or
 tool arguments unless `--include-raw`. `eval/llm/example-report.json` shows the format
