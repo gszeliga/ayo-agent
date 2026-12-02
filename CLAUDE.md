@@ -142,6 +142,7 @@ uv run alembic upgrade head               # migrations (uses MIGRATIONS_DATABASE
 uv run ayo-copilot                        # run the API on 127.0.0.1:8000
 uv run python scripts/export_openapi.py   # regenerate docs/openapi.json (--check: verify only)
 uv run ayo-llm-check models --model ID     # OpenRouter listing: tools, context, prices, ZDR (free)
+uv run ayo-llm-check models --list [--match TEXT] [--all]   # every usable model (--all: every listed one; free)
 uv run ayo-transcript SESSION_ID          # a session's transcript -> eval/conversations/ (reads only)
 uv sync --group convert                   # docling + onnxruntime, optional (torch): plain `uv sync` removes it
 uv run docling-import-files PATH --tenant T [--out DIR] [-r] [--dry-run] [--no-upload] [-v] [--office-converter PATH] [--delay S] [--timeout S] [--threads N]   # docling -> Markdown -> upload (BILLED embeddings; ask first)

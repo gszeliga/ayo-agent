@@ -117,6 +117,8 @@ USD 0.0005).
   schema validation (`jsonschema`, runtime dependency), metrics and report structure.
 - [x] **L6** `ayo-llm-check models|run` CLI (with a ZDR column in `models`), call cap,
   `eval/llm/` reports (git-ignored except an example), README.
+- [x] **L8** (2026-12-02, added after the milestone) `ayo-llm-check models --list`: the
+  models these settings can use, `--all`, `--match`.
 - [ ] **L7** Manual run with the user's key; results and the final report; default model
   revisited. **Paused (2026-11-12)**: see "Next".
 
@@ -209,3 +211,13 @@ USD 0.0005).
   structure) and the 404 message in `test_openrouter.py`.
 - **Paused (2026-11-12)** before L7, at the user's request (no spend yet). The default model
   stays `mistralai/mistral-small-3.2-24b-instruct` (provisional) until L7 runs.
+- **L8 (2026-12-02).** At the user's request, `ayo-llm-check models --list` lists the
+  available models (sorted by id, the same table as `--model`). By default only the models
+  our calls can use: tool support, no sent parameter refused (a model listing no parameters
+  passes, as in the check), and a ZDR endpoint when `LLM_ZDR=true`; `--all` shows every
+  model, `--match TEXT` (repeatable, case-insensitive substring of the id) narrows it. A
+  last line gives "N of M ... shown"; it exits 0 even when empty (a listing, not a check).
+  `--list` with `--model` and `--all`/`--match` without `--list` exit 2. Tried for real
+  (free, public listing): 386 of 465 models usable with the current settings, 22 matching
+  `mistral`. Docs: README, `docs/development.md`, CLAUDE.md. Tests in
+  `tests/unit/test_llm_check_cli.py`.

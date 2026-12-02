@@ -1,6 +1,7 @@
 """`ayo-llm-check`: check how reliably models call tools, through OpenRouter.
 
     ayo-llm-check models [--model ID ...]
+    ayo-llm-check models --list [--all] [--match TEXT ...]
     ayo-llm-check run --models A,B [--runs 3] [--out eval/llm/] [--max-calls 200] [--yes]
                       [--scenarios ID,ID] [--reasoning-effort EFFORT] [--include-raw]
 
@@ -64,7 +65,10 @@ def entrypoint() -> None:
 
 def main(argv: Sequence[str] | None = None, *, deps: Deps | None = None) -> int:
     deps = deps or Deps()
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
+    if args.command == "models" and not args.list and (args.all or args.match):
+        parser.error("--all and --match need --list")
     out = deps.stdout
     if args.command == "models":
         return _models(args, deps, out)
@@ -79,12 +83,25 @@ def _parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     models = sub.add_parser("models", help="tool support, context, prices and ZDR per model")
-    models.add_argument(
+    which = models.add_mutually_exclusive_group()
+    which.add_argument(
         "--model",
         action="append",
         dest="models",
         metavar="ID",
         help="repeatable; default LLM_MODEL",
+    )
+    which.add_argument(
+        "--list",
+        action="store_true",
+        help="list the models our calls can use (tools, no refused parameter, ZDR if LLM_ZDR)",
+    )
+    models.add_argument("--all", action="store_true", help="with --list: every listed model")
+    models.add_argument(
+        "--match",
+        action="append",
+        metavar="TEXT",
+        help="with --list: ids containing TEXT (any case); repeatable, any of them",
     )
 
     run = sub.add_parser("run", help="run the scenarios against models (real, billed calls)")
@@ -132,13 +149,15 @@ def _positive_int(value: str) -> int:
 
 def _models(args: argparse.Namespace, deps: Deps, out: TextIO) -> int:
     settings = deps.settings()
-    ids = list(dict.fromkeys(args.models or [settings.llm_model]))
     try:
         catalog = deps.catalog(settings)
     except CatalogError as exc:
         print(f"error: {exc}", file=out)
         return EXIT_ABORTED
     sent = sent_parameters(settings)
+    if args.list:
+        return _list_models(args, settings, catalog, sent, out)
+    ids = list(dict.fromkeys(args.models or [settings.llm_model]))
     rows = []
     ok = True
     for model_id in ids:
@@ -149,20 +168,8 @@ def _models(args: argparse.Namespace, deps: Deps, out: TextIO) -> int:
             continue
         refused = unsupported(info, sent)
         ok = ok and info.tools and not refused
-        rows.append(
-            [
-                model_id,
-                "yes" if info.tools else "NO",
-                f"{info.context_length:,}" if info.context_length else "-",
-                _per_million(info.prompt_price),
-                _per_million(info.completion_price),
-                "yes" if info.zdr else "no",
-                info.reasoning,
-                "?" if refused is None else ",".join(refused) or "-",
-            ]
-        )
-    headers = ["model", "tools", "context", "$/M in", "$/M out", "zdr", "reasoning", "refuses"]
-    print(_table(headers, rows), file=out)
+        rows.append(_model_row(info, refused))
+    print(_table(MODEL_HEADERS, rows), file=out)
     if not ok:
         print(
             "Some models are not listed, declare no tool support or refuse a parameter we"
@@ -170,6 +177,54 @@ def _models(args: argparse.Namespace, deps: Deps, out: TextIO) -> int:
             file=out,
         )
     return EXIT_OK if ok else EXIT_FAILED
+
+
+MODEL_HEADERS = ["model", "tools", "context", "$/M in", "$/M out", "zdr", "reasoning", "refuses"]
+
+
+def _model_row(info: ModelInfo, refused: list[str] | None) -> list[str]:
+    return [
+        info.id,
+        "yes" if info.tools else "NO",
+        f"{info.context_length:,}" if info.context_length else "-",
+        _per_million(info.prompt_price),
+        _per_million(info.completion_price),
+        "yes" if info.zdr else "no",
+        info.reasoning,
+        "?" if refused is None else ",".join(refused) or "-",
+    ]
+
+
+def _list_models(
+    args: argparse.Namespace,
+    settings: LLMSettings,
+    catalog: dict[str, ModelInfo],
+    sent: tuple[str, ...],
+    out: TextIO,
+) -> int:
+    """Every listed model, sorted by id; by default only those our calls can use. A
+    listing, not a check: it exits 0 even when nothing is shown."""
+    needles = [text.lower() for text in args.match or []]
+    rows = []
+    for model_id in sorted(catalog):
+        info = catalog[model_id]
+        if needles and not any(needle in model_id.lower() for needle in needles):
+            continue
+        refused = unsupported(info, sent)
+        if not args.all and not usable(info, refused, zdr_required=settings.llm_zdr):
+            continue
+        rows.append(_model_row(info, refused))
+    if rows:
+        print(_table(MODEL_HEADERS, rows), file=out)
+    scope = "listed models" if args.all else "listed models usable with these settings"
+    print(f"{len(rows)} of {len(catalog)} {scope} shown.", file=out)
+    return EXIT_OK
+
+
+def usable(info: ModelInfo, refused: list[str] | None, *, zdr_required: bool) -> bool:
+    """Tools, no sent parameter refused (unknown parameters pass, as in the check) and a
+    ZDR endpoint when `LLM_ZDR` asks for one."""
+    return info.tools and not refused and (info.zdr or not zdr_required)
 
 
 def sent_parameters(settings: LLMSettings) -> tuple[str, ...]:

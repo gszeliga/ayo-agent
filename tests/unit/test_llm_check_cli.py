@@ -65,6 +65,7 @@ def make_deps(
     *,
     key: str | None = KEY,
     temperature: str | None = None,
+    zdr: bool = False,
     builder: Recording | None = None,
     catalog: dict[str, ModelInfo] | Exception = CATALOG,
 ) -> tuple[Deps, io.StringIO, Recording]:
@@ -72,7 +73,9 @@ def make_deps(
     recording = builder or Recording(lambda: answers(500))
 
     def settings() -> LLMSettings:
-        extra = {} if temperature is None else {"llm_temperature": temperature}
+        extra: dict[str, Any] = {} if temperature is None else {"llm_temperature": temperature}
+        if zdr:
+            extra["llm_zdr"] = True
         return LLMSettings(_env_file=None, openrouter_api_key=key, **extra)  # type: ignore[arg-type]
 
     def get_catalog(_: LLMSettings) -> dict[str, ModelInfo]:
@@ -171,6 +174,70 @@ def test_models_reports_a_listing_failure() -> None:
     deps, out, _ = make_deps(catalog=CatalogError("OpenRouter models listing returned HTTP 503"))
 
     assert main(["models"], deps=deps) == 2
+    assert "HTTP 503" in out.getvalue()
+
+
+NO_ZDR = "acme/no-zdr"
+LIST_CATALOG = {
+    **CATALOG,
+    NO_ZDR: ModelInfo(NO_ZDR, True, 8192, 1e-7, 1e-7, False, "-", ACCEPTS_ALL),
+}
+
+
+def listed_ids(text: str) -> list[str]:
+    return [line.split()[0] for line in text.splitlines() if "/" in line.split(" ", 1)[0]]
+
+
+def test_list_shows_only_usable_models_sorted() -> None:
+    deps, out, _ = make_deps(catalog=LIST_CATALOG)
+
+    assert main(["models", "--list"], deps=deps) == 0
+    text = out.getvalue()
+    # Haiku refuses the temperature we send, old/no-tools has no tools; Qwen lists no
+    # parameters at all, which passes (as in the check).
+    assert listed_ids(text) == [NO_ZDR, MISTRAL, QWEN]
+    assert "3 of 5 listed models usable with these settings shown." in text
+
+
+def test_list_follows_the_settings() -> None:
+    deps, out, _ = make_deps(catalog=LIST_CATALOG, temperature="default", zdr=True)
+
+    assert main(["models", "--list"], deps=deps) == 0
+    assert listed_ids(out.getvalue()) == [HAIKU, MISTRAL, QWEN]
+
+
+def test_list_all_shows_every_model() -> None:
+    deps, out, _ = make_deps(catalog=LIST_CATALOG)
+
+    assert main(["models", "--list", "--all"], deps=deps) == 0
+    text = out.getvalue()
+    assert listed_ids(text) == sorted(LIST_CATALOG)
+    assert "5 of 5 listed models shown." in text
+    assert "NO" in next(line for line in text.splitlines() if line.startswith("old/no-tools"))
+
+
+def test_list_match_keeps_ids_containing_any_text() -> None:
+    deps, out, _ = make_deps(catalog=LIST_CATALOG)
+
+    assert (
+        main(["models", "--list", "--all", "--match", "MISTRAL", "--match", "old/"], deps=deps) == 0
+    )
+    assert listed_ids(out.getvalue()) == [MISTRAL, "old/no-tools"]
+
+
+def test_list_with_nothing_to_show_still_exits_zero() -> None:
+    deps, out, _ = make_deps(catalog=LIST_CATALOG)
+
+    assert main(["models", "--list", "--match", "nothing-like-this"], deps=deps) == 0
+    text = out.getvalue()
+    assert "model" not in text.splitlines()[0].split()  # no table, only the count
+    assert "0 of 5" in text
+
+
+def test_list_reports_a_listing_failure() -> None:
+    deps, out, _ = make_deps(catalog=CatalogError("OpenRouter models listing returned HTTP 503"))
+
+    assert main(["models", "--list"], deps=deps) == 2
     assert "HTTP 503" in out.getvalue()
 
 
@@ -460,6 +527,9 @@ def test_run_warns_about_unlisted_or_toolless_models(tmp_path: Path) -> None:
         ["run", "--models", MISTRAL, "--runs", "0"],
         ["run", "--models", MISTRAL, "--reasoning-effort", "extreme"],
         ["run"],
+        ["models", "--list", "--model", MISTRAL],
+        ["models", "--all"],
+        ["models", "--model", MISTRAL, "--match", "mistral"],
     ],
 )
 def test_bad_arguments_exit_two(argv: list[str]) -> None:

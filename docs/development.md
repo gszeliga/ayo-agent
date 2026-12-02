@@ -139,6 +139,11 @@ OpenRouter's own logging of prompts.
 # Exits 1 if a model is not listed, declares no tool support or refuses a parameter.
 uv run ayo-llm-check models --model mistralai/mistral-small-3.2-24b-instruct --model qwen/qwen3-32b
 
+# Free too: the models these settings can use, sorted by id (tool support, no refused
+# parameter, a ZDR endpoint when LLM_ZDR=true), then "N of M ... shown". --all lists every
+# model; --match TEXT (repeatable, any case) keeps ids containing it. Always exits 0.
+uv run ayo-llm-check models --list --match mistral --match qwen
+
 # Real, billed calls: models x 10 scenarios x runs (60 here). Stops before calling if
 # that is above --max-calls (default 200) unless --yes. Cents for this example.
 uv run ayo-llm-check run --models mistralai/mistral-small-3.2-24b-instruct,qwen/qwen3-32b --runs 3
