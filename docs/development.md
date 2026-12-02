@@ -119,7 +119,7 @@ runs `pnpm gen:api` in `ui/` ([ui/README.md](../ui/README.md)).
 The copilot moves a case between phases only through tool calls that our code
 validates, so a model must call tools reliably: valid JSON, allowed enum values, no
 invented tools, no tool call when it should ask instead. `ayo-llm-check` measures that for
-candidate models through OpenRouter. Its ten scenarios
+candidate models through OpenRouter. Its 17 scenarios
 (`src/ayo_copilot/llm/check/scenarios.py`, in Spanish) offer **the engine's real tools**:
 in each scenario's phase, exactly the tools, schemas and enums the copilot offers there,
 and a rejected transition comes back with the engine's result. Their system prompts are
@@ -161,7 +161,7 @@ uv run ayo-llm-check models --list --match mistral --sort in,-context
 # none is usable or the model is unknown.
 uv run ayo-llm-check models --detail mistralai/mistral-small-3.2-24b-instruct
 
-# Real, billed calls: models x 10 scenarios x runs (60 here). Stops before calling if
+# Real, billed calls: models x 17 scenarios x runs (102 here). Stops before calling if
 # that is above --max-calls (default 200) unless --yes. Cents for this example.
 uv run ayo-llm-check run --models mistralai/mistral-small-3.2-24b-instruct,qwen/qwen3-32b --runs 3
 
@@ -189,7 +189,9 @@ with the exception), then a table per model and a scenario x model table of pass
   serving endpoint may price differently).
 - Failure reasons: `invalid_json`, `schema_violation`, `unexpected_tool` (not offered),
   `wrong_tool` (forbidden here, or any tool when none was expected), `missing_tool`,
-  `wrong_arguments` (valid, but not what the scenario expects), `missing_text` (no
+  `wrong_arguments` (valid, but not what the scenario expects; some scenarios also look
+  for, or forbid, a few phrases in a recorded text, such as the date in `since` or a
+  person's name in a hypothesis: a crude substring check), `missing_text` (no
   question in the text: a crude "?" check).
 
 Each run writes `eval/llm/<UTC timestamp>.json` (git-ignored): the config (models, runs,

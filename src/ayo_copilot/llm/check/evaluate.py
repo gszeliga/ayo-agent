@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from jsonschema import Draft202012Validator
 
-from ayo_copilot.llm.check.scenarios import Scenario, ValueRule
+from ayo_copilot.llm.check.scenarios import Scenario, TextRule, ValueRule
 from ayo_copilot.llm.types import LLMResponse, ToolCall
 
 FailureReason = Literal[
@@ -96,6 +96,14 @@ def evaluate(scenario: Scenario, response: LLMResponse) -> Verdict:
                 found.append(
                     ("wrong_arguments", f"{rule.tool}.{rule.field} never set to {missing}")
                 )
+    for text_rule in exp.required_text:
+        if not any(c.name == text_rule.tool for c in response.tool_calls):
+            found.append(("missing_tool", f"{text_rule.tool} was not called"))
+        elif not any(_text_in(c, text_rule) for c in valid_calls):
+            found.append(("wrong_arguments", f"no {_text_rule(text_rule)}"))
+    for text_rule in exp.forbidden_text:
+        if any(_text_in(c, text_rule) for c in valid_calls):
+            found.append(("wrong_arguments", f"{_text_rule(text_rule)} is not allowed here"))
     if exp.needs_question and "?" not in (response.text or ""):
         found.append(("missing_text", "the text asks no question"))
 
@@ -130,6 +138,21 @@ def _field(call: ToolCall, name: str) -> str | None:
 
 def _value_in(call: ToolCall, rule: ValueRule) -> bool:
     return call.name == rule.tool and _field(call, rule.field) in rule.values
+
+
+def _text_in(call: ToolCall, rule: TextRule) -> bool:
+    if call.name != rule.tool or _field(call, rule.field) not in rule.values:
+        return False
+    text = (_field(call, rule.text) or "").casefold()
+    return any(needle.casefold() in text for needle in rule.needles)
+
+
+def _text_rule(rule: TextRule) -> str:
+    """Our rule, never the model's text."""
+    return (
+        f"{rule.tool} call with {rule.field} in {sorted(rule.values)} whose {rule.text}"
+        f" holds one of {sorted(rule.needles)}"
+    )
 
 
 def _rule(rule: ValueRule) -> str:

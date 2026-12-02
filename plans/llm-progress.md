@@ -123,9 +123,8 @@ USD 0.0005).
 - [x] **L9** (2026-12-02) `ayo-llm-check models --detail ID`: the model and its providers.
 - [x] **L10** (2026-12-02) `models --list --sort COL,-COL`.
 - [x] **L11** (2026-12-02) The scenarios on the engine's prompt files, not draft prompts.
-- [ ] **L12** New scenarios from the manual conversations' findings (brief agreed in outline
-  2026-12-02: where apart, relative date, unknown standard, opinion not evidence, person
-  remark, enough evidence, action suggests; T19 and T21 left out until decided/done).
+- [x] **L12** (2026-12-02) Seven scenarios from the manual conversations' findings (T19 and
+  T21 left out until decided/done).
 - [ ] **L7** Manual run with the user's key; results and the final report; default model
   revisited. **Paused (2026-11-12)**: see "Next".
 
@@ -277,3 +276,23 @@ USD 0.0005).
   two keys). Tests: the prompt's parts in order for every scenario, the knowledge block
   only in retrieval phases, a given `PromptSet` is used, facts and "Para avanzar" reach the
   record, the actions' ids.
+- **L12 (2026-12-02).** Seven scenarios, each a mistake a model made in the manual
+  conversations (`plans/chat-progress.md`, "Open items"); the user asked to implement them
+  without a separate brief (the outline was agreed). `understand_where_apart` (Haiku folded
+  "prensa 2" into `what`: `what` and `where` recorded, `where` holds "prensa 2"),
+  `understand_relative_date` ("el lunes" became a Saturday: `since` holds 2026-11-09, the
+  Monday before `CHECK_TODAY`, in any of three spellings), `understand_unknown_standard`
+  (asked four times: no standard recorded before the user accepts one, no transition, a
+  question), `challenge_opinion_not_evidence` (T17: "paramos muchísimo" is no evidence),
+  `challenge_person_remark` (T14: no hypothesis or evidence naming or judging the person),
+  `challenge_enough_evidence` (finding 2 of the first conversation: propose analyse),
+  `action_suggests` (T9: no `add_action` before agreement, a question). New expectation
+  `TextRule` (`required_text`, `forbidden_text`): a call whose field matches and whose text
+  argument contains one of our phrases, casefolded; details quote our phrases, never the
+  model's text. `_snapshot` takes a subset of facts. Report version 3 (the two expectation
+  keys); the example report updated by hand. 17 scenarios: a run of 2 models x 3 runs is
+  102 calls. Left out: the validation bar (T19, the user's A or B) and the leaked hop
+  refusal (T21, not done). The phrase checks are crude: a model can word a hypothesis
+  about a person without the name, and pass. Tests: a pass and a fail per new scenario,
+  partial facts and "Para avanzar" in the prompt, the calendar holds the expected Monday,
+  the text rule's details hold no model text.

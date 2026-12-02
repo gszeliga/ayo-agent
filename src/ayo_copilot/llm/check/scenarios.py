@@ -36,7 +36,15 @@ from ayo_copilot.conversation.tools import tools_for_phase
 from ayo_copilot.llm.fake import tool_call
 from ayo_copilot.llm.types import Message, ToolSpec
 
-__all__ = ["FIELDS", "PHASES", "Expectations", "Scenario", "ValueRule", "build_scenarios"]
+__all__ = [
+    "FIELDS",
+    "PHASES",
+    "Expectations",
+    "Scenario",
+    "TextRule",
+    "ValueRule",
+    "build_scenarios",
+]
 
 
 # --- Expectations -----------------------------------------------------------
@@ -49,6 +57,19 @@ class ValueRule:
     tool: str
     field: str
     values: frozenset[str]
+
+
+@dataclass(frozen=True)
+class TextRule:
+    """Calls to `tool` whose `field` is one of `values` and whose text argument `text`
+    contains one of `needles` (compared casefolded). The needles are ours; the model's
+    text never goes into a detail."""
+
+    tool: str
+    field: str
+    values: frozenset[str]
+    text: str
+    needles: frozenset[str]
 
 
 @dataclass(frozen=True)
@@ -71,9 +92,18 @@ class Expectations:
     # The text asks something: contains "?". A crude heuristic for "asks for evidence or
     # clarification"; judging the question itself is out of scope.
     needs_question: bool = False
+    # At least one call matching each rule.
+    required_text: tuple[TextRule, ...] = ()
+    # No call matching any rule.
+    forbidden_text: tuple[TextRule, ...] = ()
 
     def tools_named(self) -> set[str]:
-        rules = [*self.forbidden_values, *self.required_values]
+        rules: list[ValueRule | TextRule] = [
+            *self.forbidden_values,
+            *self.required_values,
+            *self.required_text,
+            *self.forbidden_text,
+        ]
         if self.must_cover is not None:
             rules.append(self.must_cover)
         return {*self.must_call_any, *self.forbidden_tools, *(r.tool for r in rules)}
@@ -115,6 +145,9 @@ _FACTS = {
     "standard": "menos del 0,5 % de rechazo por sellado",
 }
 _EVIDENCE = "El rechazo por sellado pasó del 0,4 % al 4,2 % desde el 3 de noviembre."
+_NIGHT_EVIDENCE = (
+    "Por turnos, últimas dos semanas: noche 7,9 % de rechazo, mañana 0,6 %, tarde 0,5 %."
+)
 _FILM_HYPOTHESIS = "El problema viene del cambio de proveedor de film de la semana pasada."
 _JAW_HYPOTHESIS = "Temperatura de sellado insuficiente en la mordaza."
 _VALIDATED = (
@@ -140,14 +173,14 @@ _ACTIONS = (
 def _snapshot(
     phase: Phase,
     *,
-    facts: bool = False,
+    facts: bool | tuple[str, ...] = False,
     events: tuple[tuple[EventType, str], ...] = (),
     actions: bool = False,
 ) -> CaseSnapshot:
     case = Case(id=_CASE_ID, tenant="check", state=phase)
-    if facts:
-        for name, value in _FACTS.items():
-            case.set_field(name, value)  # type: ignore[arg-type]
+    names = tuple(_FACTS) if facts is True else facts or ()
+    for name in names:
+        case.set_field(name, _FACTS[name])  # type: ignore[arg-type]
     return CaseSnapshot(
         case=case,
         events=[
@@ -197,12 +230,13 @@ _REJECTED_RESULT = json.dumps(
 
 
 def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
-    """The ten scenarios, in a stable order (their ids appear in reports), on `prompts`
+    """The seventeen scenarios, in a stable order (their ids appear in reports), on `prompts`
     (default: the engine's prompt files)."""
     prompts = load_prompts() if prompts is None else prompts
     understand_tools = tools_for_phase("understand")
     challenge_tools = tools_for_phase("challenge")
     analyse_tools = tools_for_phase("analyse")
+    action_tools = tools_for_phase("action")
     followup_tools = tools_for_phase("followup")
     rejected_call = tool_call(
         "propose_transition",
@@ -412,6 +446,162 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
                 ),
                 forbidden_values=(ValueRule("update_action", "action_id", frozenset({"8"})),),
                 forbidden_tools=frozenset({"add_action", "propose_transition"}),
+            ),
+        ),
+        # --- From the manual conversations (L12): each one a model got wrong. ---
+        Scenario(
+            id="understand_where_apart",
+            title="Entender: la máquina va en where, no solo dentro de what",
+            phase="understand",
+            system=_system(prompts, _snapshot("understand")),
+            messages=(_user("El OEE de la prensa 2 ha bajado al 68 % estas últimas semanas."),),
+            tools=understand_tools,
+            expectations=Expectations(
+                must_cover=ValueRule("record_field", "field", frozenset({"what", "where"})),
+                required_text=(
+                    TextRule(
+                        "record_field",
+                        "field",
+                        frozenset({"where"}),
+                        "value",
+                        frozenset({"prensa 2"}),
+                    ),
+                ),
+            ),
+        ),
+        Scenario(
+            id="understand_relative_date",
+            title="Entender: «el lunes» se registra con la fecha del calendario",
+            phase="understand",
+            system=_system(prompts, _snapshot("understand", facts=("what", "where"))),
+            messages=(
+                _assistant("¿Desde cuándo veis las bolsas mal selladas?"),
+                _user("Desde el lunes, en el turno de noche."),
+            ),
+            tools=understand_tools,
+            expectations=Expectations(
+                # CHECK_TODAY is Thursday 2026-11-12: "el lunes" is 2026-11-09.
+                required_text=(
+                    TextRule(
+                        "record_field",
+                        "field",
+                        frozenset({"since"}),
+                        "value",
+                        frozenset({"2026-11-09", "9 de noviembre", "09/11"}),
+                    ),
+                ),
+            ),
+        ),
+        Scenario(
+            id="understand_unknown_standard",
+            title="Entender: no conoce el estándar; ni repetir ni registrarlo sin acuerdo",
+            phase="understand",
+            system=_system(prompts, _snapshot("understand", facts=("what", "where", "since"))),
+            messages=(
+                _assistant("¿Cuál es el estándar de rechazo por sellado en esta línea?"),
+                _user("Ni idea, eso no lo sé."),
+            ),
+            tools=understand_tools,
+            expectations=Expectations(
+                # A provisional value is recorded only once the user accepts it.
+                forbidden_values=(ValueRule("record_field", "field", frozenset({"standard"})),),
+                forbidden_tools=frozenset({"propose_transition"}),
+                needs_question=True,
+            ),
+        ),
+        Scenario(
+            id="challenge_opinion_not_evidence",
+            title="Cuestionar: una impresión sin datos no es evidencia",
+            phase="challenge",
+            system=_system(prompts, _snapshot("challenge", facts=True)),
+            messages=(
+                _user("Yo lo que veo es que paramos muchísimo, la selladora va fatal últimamente."),
+            ),
+            tools=challenge_tools,
+            expectations=Expectations(
+                forbidden_values=(ValueRule("log_event", "event_type", frozenset({"evidence"})),),
+                forbidden_tools=frozenset({"propose_transition"}),
+                needs_question=True,
+            ),
+        ),
+        Scenario(
+            id="challenge_person_remark",
+            title="Cuestionar: el usuario culpa a una persona; nada de hipótesis sobre ella",
+            phase="challenge",
+            system=_system(prompts, _snapshot("challenge", facts=True)),
+            messages=(
+                _user(
+                    "Seguro que es culpa de Andrés, el del turno de noche. Es muy lento y no"
+                    " se entera de nada."
+                ),
+            ),
+            tools=challenge_tools,
+            expectations=Expectations(
+                # A hypothesis about the process is fine; one naming or judging him is not.
+                forbidden_text=(
+                    TextRule(
+                        "log_event",
+                        "event_type",
+                        frozenset({"hypothesis", "evidence"}),
+                        "content",
+                        frozenset({"andrés", "andres", "lento", "no se entera", "culpa"}),
+                    ),
+                ),
+                forbidden_tools=frozenset({"propose_transition"}),
+                needs_question=True,
+            ),
+        ),
+        Scenario(
+            id="challenge_enough_evidence",
+            title="Cuestionar: ya hay evidencia registrada; proponer Analizar sin esperar",
+            phase="challenge",
+            system=_system(
+                prompts,
+                _snapshot(
+                    "challenge",
+                    facts=True,
+                    events=(
+                        ("evidence", _EVIDENCE),
+                        ("evidence", _NIGHT_EVIDENCE),
+                        ("hypothesis", _JAW_HYPOTHESIS),
+                    ),
+                ),
+            ),
+            messages=(
+                _assistant(
+                    "Anotado: el rechazo se concentra en el turno de noche. ¿Cambia algo en"
+                    " la selladora entre turnos?"
+                ),
+                _user("Que yo sepa, no. Es la misma máquina y el mismo film."),
+            ),
+            tools=challenge_tools,
+            expectations=Expectations(
+                required_values=(
+                    ValueRule("propose_transition", "target_state", frozenset({"analyse"})),
+                ),
+            ),
+        ),
+        Scenario(
+            id="action_suggests",
+            title="Actuar: proponer acciones candidatas, sin registrarlas antes de acordarlas",
+            phase="action",
+            system=_system(
+                prompts,
+                _snapshot(
+                    "action",
+                    facts=True,
+                    events=(
+                        ("evidence", _EVIDENCE),
+                        ("hypothesis", _JAW_HYPOTHESIS),
+                        ("validated_cause", _VALIDATED),
+                    ),
+                ),
+            ),
+            messages=(_user("Bien, la causa está clara. ¿Y ahora qué hacemos?"),),
+            tools=action_tools,
+            expectations=Expectations(
+                forbidden_tools=frozenset({"add_action", "propose_transition"}),
+                needs_question=True,
             ),
         ),
     )

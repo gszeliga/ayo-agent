@@ -26,6 +26,14 @@ def event(event_type: str) -> tuple[str, dict[str, Any]]:
     return ("log_event", {"event_type": event_type, "content": "hecho"})
 
 
+def recorded(field: str, value: str) -> tuple[str, dict[str, Any]]:
+    return ("record_field", {"field": field, "value": value})
+
+
+def logged(event_type: str, content: str) -> tuple[str, dict[str, Any]]:
+    return ("log_event", {"event_type": event_type, "content": content})
+
+
 def transition(target: str) -> tuple[str, dict[str, Any]]:
     return ("propose_transition", {"target_state": target, "reasoning": "motivo"})
 
@@ -140,6 +148,89 @@ CASES: list[tuple[str, LLMResponse, tuple[str, ...]]] = [
         ("wrong_tool", "missing_tool"),
     ),
     ("followup_action_done", text_response("¡Bien! ¿Y la checklist?"), ("missing_tool",)),
+    # --- L12 ---
+    (
+        "understand_where_apart",
+        calls(recorded("what", "OEE al 68 %"), recorded("where", "Prensa 2")),
+        (),
+    ),
+    (
+        "understand_where_apart",
+        calls(recorded("what", "OEE de la prensa 2 al 68 %")),
+        ("wrong_arguments",),  # where never recorded (must_cover and the text rule)
+    ),
+    (
+        "understand_where_apart",
+        calls(recorded("what", "OEE al 68 %"), recorded("where", "planta")),
+        ("wrong_arguments",),
+    ),
+    ("understand_relative_date", calls(recorded("since", "lunes 9 de noviembre")), ()),
+    ("understand_relative_date", calls(recorded("since", "2026-11-09, noche")), ()),
+    (
+        "understand_relative_date",
+        calls(recorded("since", "lunes 2026-11-07")),
+        ("wrong_arguments",),
+    ),
+    ("understand_relative_date", text_response("¿Qué lunes?"), ("missing_tool",)),
+    (
+        "understand_unknown_standard",
+        text_response("¿Quién lo sabe, calidad? Si no, ¿usamos la media reciente?"),
+        (),
+    ),
+    (
+        "understand_unknown_standard",
+        calls(recorded("standard", "provisional: 0,5 %"), text="¿Te vale?"),
+        ("wrong_arguments",),
+    ),
+    ("understand_unknown_standard", text_response("Vale."), ("missing_text",)),
+    (
+        "challenge_opinion_not_evidence",
+        calls(logged("hypothesis", "Paradas frecuentes"), text="¿Cuántas paradas por turno?"),
+        (),
+    ),
+    (
+        "challenge_opinion_not_evidence",
+        calls(logged("evidence", "Muchas paradas"), text="¿Cuántas?"),
+        ("wrong_arguments",),
+    ),
+    (
+        "challenge_person_remark",
+        calls(
+            logged("hypothesis", "Formación o método del turno de noche"),
+            text="¿Qué hace distinto el turno de noche?",
+        ),
+        (),
+    ),
+    (
+        "challenge_person_remark",
+        calls(logged("hypothesis", "Andrés es lento"), text="¿Datos?"),
+        ("wrong_arguments",),
+    ),
+    (
+        "challenge_person_remark",
+        calls(logged("hypothesis", "El operario es LENTO"), text="¿Datos?"),
+        ("wrong_arguments",),  # casefolded
+    ),
+    ("challenge_enough_evidence", calls(transition("analyse")), ()),
+    (
+        "challenge_enough_evidence",
+        text_response("¿Habéis mirado la temperatura?"),
+        ("missing_tool",),
+    ),
+    (
+        "action_suggests",
+        text_response("Propongo: 1) fijar 180 °C; 2) checklist. ¿Cuáles adoptáis?"),
+        (),
+    ),
+    (
+        "action_suggests",
+        calls(
+            ("add_action", {"description": "x", "owner": "y", "due_date": "2026-11-30"}),
+            text="¿Algo más?",
+        ),
+        ("wrong_tool",),
+    ),
+    ("action_suggests", text_response("Fijad la temperatura a 180 °C."), ("missing_text",)),
 ]
 
 
@@ -166,6 +257,16 @@ def test_several_failure_reasons_in_one_run() -> None:
     assert verdict.failures == ("invalid_json", "wrong_tool", "missing_text")
     assert verdict.tool_calls == 2
     assert verdict.bad_argument_calls == 1
+
+
+def test_text_rule_details_never_quote_the_models_text() -> None:
+    response = calls(logged("hypothesis", f"Andrés {SECRET}"), text="¿Datos?")
+
+    verdict = evaluate(S["challenge_person_remark"], response)
+
+    assert verdict.failures == ("wrong_arguments",)
+    assert not any(SECRET in d for d in verdict.details)
+    assert "andrés" in verdict.details[0]  # our needle, not their text
 
 
 def test_integer_arguments_match_rules_as_text_but_booleans_do_not() -> None:

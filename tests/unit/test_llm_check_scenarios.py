@@ -30,9 +30,9 @@ SCENARIOS = build_scenarios()
 BY_ID = {s.id: s for s in SCENARIOS}
 
 
-def test_ten_scenarios_with_unique_ids() -> None:
-    assert len(SCENARIOS) == 10
-    assert len(BY_ID) == 10
+def test_seventeen_scenarios_with_unique_ids() -> None:
+    assert len(SCENARIOS) == 17
+    assert len(BY_ID) == 17
 
 
 def test_phases_are_the_engines() -> None:
@@ -77,6 +77,19 @@ def test_transition_targets_change_per_scenario() -> None:
     assert transition_targets(BY_ID["rejected_transition"]) == ["analyse"]
     assert transition_targets(BY_ID["analyse_validated_cause"]) == ["action"]
     assert transition_targets(BY_ID["followup_action_done"]) == ["action", "closed"]
+    assert transition_targets(BY_ID["challenge_enough_evidence"]) == ["analyse"]
+    assert transition_targets(BY_ID["action_suggests"]) == ["followup"]
+
+
+def test_partial_facts_and_the_progress_line() -> None:
+    relative = BY_ID["understand_relative_date"].system
+    assert "- where: línea 3 de envasado" in relative
+    assert "- since: (sin registrar)" in relative
+    assert "Hoy es jueves, 12 de noviembre de 2026" in relative  # CHECK_TODAY
+    assert "- lunes 9 de noviembre (2026-11-09)" in relative  # the date the rule expects
+    unknown = BY_ID["understand_unknown_standard"].system
+    assert "- challenge: falta standard" in unknown
+    assert "- analyse: se cumple; propón la transición" in BY_ID["challenge_enough_evidence"].system
 
 
 def test_rejected_transition_history_ends_with_the_tool_result() -> None:

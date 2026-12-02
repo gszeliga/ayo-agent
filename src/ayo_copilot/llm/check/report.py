@@ -11,11 +11,11 @@ from dataclasses import asdict
 from typing import Any
 
 from ayo_copilot.llm.check.runner import ModelSummary, RunResult
-from ayo_copilot.llm.check.scenarios import Expectations, Scenario, ValueRule
+from ayo_copilot.llm.check.scenarios import Expectations, Scenario, TextRule, ValueRule
 
 # 2: the engine's prompt files instead of draft prompts; config.prompts_version and
-# config.prompts_sha256.
-REPORT_VERSION = 2
+# config.prompts_sha256. 3: expectations gain required_text and forbidden_text.
+REPORT_VERSION = 3
 REPORT_NOTICE = (
     "One model call per scenario, on the engine's prompt files (config.prompts_version):"
     " the numbers compare tool-calling discipline, not whole conversations or the copilot's"
@@ -87,6 +87,14 @@ def _rule(rule: ValueRule) -> dict[str, Any]:
     return {"tool": rule.tool, "field": rule.field, "values": sorted(rule.values)}
 
 
+def _text_rule(rule: TextRule) -> dict[str, Any]:
+    return {
+        **_rule(ValueRule(rule.tool, rule.field, rule.values)),
+        "text": rule.text,
+        "needles": sorted(rule.needles),
+    }
+
+
 def _expectations(exp: Expectations) -> dict[str, Any]:
     return {
         "must_call_any": sorted(exp.must_call_any),
@@ -96,6 +104,8 @@ def _expectations(exp: Expectations) -> dict[str, Any]:
         "required_values": [_rule(r) for r in exp.required_values],
         "must_cover": _rule(exp.must_cover) if exp.must_cover is not None else None,
         "needs_question": exp.needs_question,
+        "required_text": [_text_rule(r) for r in exp.required_text],
+        "forbidden_text": [_text_rule(r) for r in exp.forbidden_text],
     }
 
 

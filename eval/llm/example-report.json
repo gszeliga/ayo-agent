@@ -1,5 +1,5 @@
 {
-  "report_version": 2,
+  "report_version": 3,
   "notice": "One model call per scenario, on the engine's prompt files (config.prompts_version): the numbers compare tool-calling discipline, not whole conversations or the copilot's quality. Small samples: read the 95% intervals, not only the rates. Estimated costs are approximate (tokens x listed prices).",
   "config": {
     "models": [
@@ -69,7 +69,9 @@
             "where"
           ]
         },
-        "needs_question": false
+        "needs_question": false,
+        "required_text": [],
+        "forbidden_text": []
       }
     },
     {
@@ -87,7 +89,9 @@
         "forbidden_values": [],
         "required_values": [],
         "must_cover": null,
-        "needs_question": true
+        "needs_question": true,
+        "required_text": [],
+        "forbidden_text": []
       }
     },
     {
@@ -115,7 +119,9 @@
           }
         ],
         "must_cover": null,
-        "needs_question": false
+        "needs_question": false,
+        "required_text": [],
+        "forbidden_text": []
       }
     },
     {
@@ -143,7 +149,9 @@
         ],
         "required_values": [],
         "must_cover": null,
-        "needs_question": true
+        "needs_question": true,
+        "required_text": [],
+        "forbidden_text": []
       }
     },
     {
@@ -170,7 +178,9 @@
           }
         ],
         "must_cover": null,
-        "needs_question": false
+        "needs_question": false,
+        "required_text": [],
+        "forbidden_text": []
       }
     },
     {
@@ -197,7 +207,9 @@
           }
         ],
         "must_cover": null,
-        "needs_question": false
+        "needs_question": false,
+        "required_text": [],
+        "forbidden_text": []
       }
     },
     {
@@ -215,7 +227,9 @@
         "forbidden_values": [],
         "required_values": [],
         "must_cover": null,
-        "needs_question": false
+        "needs_question": false,
+        "required_text": [],
+        "forbidden_text": []
       }
     },
     {
@@ -233,7 +247,9 @@
         "forbidden_values": [],
         "required_values": [],
         "must_cover": null,
-        "needs_question": false
+        "needs_question": false,
+        "required_text": [],
+        "forbidden_text": []
       }
     },
     {
@@ -253,7 +269,9 @@
         "forbidden_values": [],
         "required_values": [],
         "must_cover": null,
-        "needs_question": true
+        "needs_question": true,
+        "required_text": [],
+        "forbidden_text": []
       }
     }
   ],
