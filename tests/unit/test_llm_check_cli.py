@@ -241,6 +241,19 @@ def test_list_reports_a_listing_failure() -> None:
     assert "HTTP 503" in out.getvalue()
 
 
+def test_models_help_explains_both_modes(capsys: pytest.CaptureFixture[str]) -> None:
+    deps, _, _ = make_deps()
+
+    with pytest.raises(SystemExit) as excinfo:
+        main(["models", "--help"], deps=deps)
+    assert excinfo.value.code == 0
+    text = " ".join(capsys.readouterr().out.split())
+    assert "--model" in text and "--list" in text
+    assert "exits 1 if a model is not listed" in text
+    assert "always exits 0" in text
+    assert "no key" in text
+
+
 # --- catalog ----------------------------------------------------------------
 
 

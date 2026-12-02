@@ -82,7 +82,17 @@ def _parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    models = sub.add_parser("models", help="tool support, context, prices and ZDR per model")
+    models = sub.add_parser(
+        "models",
+        help="check the given models, or list the usable ones (free; no key)",
+        description=(
+            "Read OpenRouter's public models listing (free; no key). With --model (default"
+            " LLM_MODEL): tool support, context, prices, ZDR, reasoning and the parameters we"
+            " send that each model refuses; exits 1 if a model is not listed, declares no"
+            " tool support or refuses a parameter. With --list: the models these settings can"
+            " use (or every model with --all), sorted by id; always exits 0."
+        ),
+    )
     which = models.add_mutually_exclusive_group()
     which.add_argument(
         "--model",

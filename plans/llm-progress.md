@@ -119,6 +119,7 @@ USD 0.0005).
   `eval/llm/` reports (git-ignored except an example), README.
 - [x] **L8** (2026-12-02, added after the milestone) `ayo-llm-check models --list`: the
   models these settings can use, `--all`, `--match`.
+- [x] **L8b** (2026-12-02) The `models` help: both modes, exit codes, free.
 - [ ] **L7** Manual run with the user's key; results and the final report; default model
   revisited. **Paused (2026-11-12)**: see "Next".
 
@@ -221,3 +222,7 @@ USD 0.0005).
   (free, public listing): 386 of 465 models usable with the current settings, 22 matching
   `mistral`. Docs: README, `docs/development.md`, CLAUDE.md. Tests in
   `tests/unit/test_llm_check_cli.py`.
+- **L8b (2026-12-02).** The `models` subcommand's help line names both modes, and
+  `models --help` gains a description: free, no key; `--model` exits 1 on an unusable
+  model, `--list` always exits 0. A test checks the description. No doc change (the README
+  and `docs/development.md` already say it).
