@@ -331,3 +331,30 @@ USD 0.0005).
   every call, a refused transition continues and an accepted one ends the run, the cap,
   the last text as the reply, summed usage, an error on a follow-up, runs never share the
   case. Next: rerun the six affected scenarios on both models (billed, the user's OK).
+- **Second billed run, after L13 (2026-12-02, the user's, report
+  `eval/llm/20261202T165735Z.json`, `draft-9`, 17 scenarios x 3 runs, report version 4,
+  `LLM_TEMPERATURE=default`, reasoning effort unset, `LLM_ZDR` off).**
+  - Haiku 5.5: 46/51 (95% CI 79-96%), 72 calls, bad args 1/57, 1 truncated; per run
+    $0.000804 reported, 4,860/636/388 tokens in/out/reasoning; p50/p95 3.6/7.8 s; one
+    provider (Claude Platform on AWS, 51/51).
+  - DeepSeek v4.1 Flash (`-1017`): 51/51 (93-100%), 80 calls, bad args 0/67, none
+    truncated; per run $0.000365 reported ($0.000140 at listed prices: the serving
+    providers charge ~2.6x); 3,715/328/151 tokens; p50/p95 3.1/5.7 s; **17 providers** in
+    51 runs (Relace 6, DeepInfra 6, Fireworks 5, Ionstream, Reka, Pearl Research, Pareto
+    Inference 4 each, and ten more).
+  - The intervals overlap at 93-96%: no strict ranking, but DeepSeek failed nothing and
+    costs about half. L13 removed the first run's 15 false `missing_text` failures: both
+    models asked the question in the call after their tool calls.
+  - Haiku's failures: `analyse_validated_cause` 0/3 (two other `log_event` calls, never
+    `validated_cause`; one also with invalid JSON): the validation bar (T19) again, the
+    fifth time; DeepSeek validated and proposed action in 3/3. `challenge_enough_evidence`
+    1/3 cut at `LLM_MAX_TOKENS` (1,011 of 1,024 tokens reasoning). `understand_relative_date`
+    1/3 recorded nothing (the prompt's "confirma la fecha con el usuario al registrarla"
+    may read as "ask first").
+  - Open before any switch: DeepSeek spreads customer data over many small providers;
+    `LLM_DATA_COLLECTION=deny` is not ZDR. Proposed: a DeepSeek rerun with `LLM_ZDR=true`
+    (51 runs, ~USD 0.02), then a manual conversation in the test chat with it (the check
+    measures tool discipline, not the replies). Also open: `models --list` showing the 90
+    `:batch` entries (Batch API, not usable for chat), and `--detail` showing no ZDR
+    endpoint for a `:batch` variant whose model-level entry says ZDR (matching by model id,
+    unconfirmed).
