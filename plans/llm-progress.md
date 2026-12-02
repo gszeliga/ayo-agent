@@ -296,3 +296,7 @@ USD 0.0005).
   about a person without the name, and pass. Tests: a pass and a fail per new scenario,
   partial facts and "Para avanzar" in the prompt, the calendar holds the expected Monday,
   the text rule's details hold no model text.
+- **L12b (2026-12-02).** At the user's request, a standing rule: keep the scenarios
+  current. In CLAUDE.md ("Conventions"), the module docstring and `docs/development.md`:
+  when a step changes what a phase expects or a manual conversation finds a new model
+  mistake, update or add a scenario in that step; ids stay stable.

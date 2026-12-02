@@ -254,6 +254,13 @@ ui/                    admin UI: React + Vite + TS, Tailwind v4 + shadcn/ui; lay
   The embedding provider is called outside any transaction.
 - LLM calls log metadata only (models, attempts, tokens, cost, tool names, generation
   ids): never prompts, messages, tool arguments, text or reasoning; tests check every path.
+- **Keep the `ayo-llm-check` scenarios current** (`llm/check/scenarios.py`). They run on the
+  engine's prompt files and tools, so most changes reach them by themselves; but when a
+  step changes what a phase expects (prompt rules, a `PROMPTS_VERSION` bump, tools, exit
+  criteria, a decision such as T19's validation bar) or a manual conversation finds a new
+  model mistake, check whether a scenario's case, messages or expectations must change,
+  or a scenario should be added, and do it in that step (or name it as a follow-up).
+  Keep the ids stable so runs stay comparable; retire one rather than reuse its id.
 - Vector search is exact (ADR 0002): never rely on the HNSW index for filtered queries.
   Search queries are as sensitive as documents: never log the query or the chunks found.
 - HTTP client is `httpx2` (pydantic's fork), not `httpx`; tests mock it with `MockTransport`.

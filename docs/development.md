@@ -129,7 +129,10 @@ and a rejected transition comes back with the engine's result. Their system prom
 block. Each scenario is one model call: nothing across calls (a doubled reply, a fact
 recorded again after a phase change) and no retrieval. The cases are invented. The
 numbers compare tool-calling discipline, not the quality of the copilot; a prompt change
-changes them, so compare runs on the same `prompts_sha256`.
+changes them, so compare runs on the same `prompts_sha256`. **Keep the scenarios
+current**: when a phase's rules change or a manual conversation finds a new model mistake,
+update the scenario it touches or add one (the last seven came from such conversations);
+keep the ids stable.
 
 **Key.** Create one at <https://openrouter.ai/settings/keys>, add credit (a run costs cents;
 free `:free` models are rate limited and usually excluded by `LLM_DATA_COLLECTION=deny`),

@@ -11,6 +11,10 @@ What it cannot see: anything across several calls (a reply written twice, a fact
 again after a phase change) and retrieval (a phase that retrieves gets an empty knowledge
 block, as when nothing relevant is found). The cases are invented, in Spanish, like the
 users; small samples on tool-calling discipline, not a measure of the copilot's quality.
+
+Keep them current (CLAUDE.md, "Conventions"): when a phase's rules change (prompts, tools,
+exit criteria) or a manual conversation finds a new model mistake, update the scenario it
+touches or add one. Ids stay stable so runs remain comparable.
 """
 
 import json
