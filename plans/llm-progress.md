@@ -358,3 +358,11 @@ USD 0.0005).
     `:batch` entries (Batch API, not usable for chat), and `--detail` showing no ZDR
     endpoint for a `:batch` variant whose model-level entry says ZDR (matching by model id,
     unconfirmed).
+- **Switch to DeepSeek (2026-12-02, the user's decision).** After the second run, the
+  user's local `.env` sets `LLM_MODEL=deepseek/deepseek-v4.1-flash-1017` (was
+  `anthropic/claude-haiku-5.5`). `LLM_ZDR` stays off for now (the user's choice, knowing
+  the data went to 17 providers in the run); the code default stays Mistral Small 3.2
+  (local switch only); `SUMMARY_MODEL` stays Mistral; `LLM_TEMPERATURE=default` kept.
+  `ayo-llm-check models` (free) confirms tools and no refused parameter. Watch in the first
+  conversations: reply latency (reasoning on by default), the Spanish replies (not
+  measured by the check), and analyse -> action (DeepSeek validated in the check).
