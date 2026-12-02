@@ -1,7 +1,7 @@
 """`ayo-llm-check`: check how reliably models call tools, through OpenRouter.
 
     ayo-llm-check models [--model ID ...]
-    ayo-llm-check models --list [--all] [--match TEXT ...]
+    ayo-llm-check models --list [--all] [--match TEXT ...] [--sort COL,-COL]
     ayo-llm-check models --detail ID
     ayo-llm-check run --models A,B [--runs 3] [--out eval/llm/] [--max-calls 200] [--yes]
                       [--scenarios ID,ID] [--reasoning-effort EFFORT] [--include-raw]
@@ -80,13 +80,27 @@ def entrypoint() -> None:
 def main(argv: Sequence[str] | None = None, *, deps: Deps | None = None) -> int:
     deps = deps or Deps()
     parser = _parser()
-    args = parser.parse_args(argv)
-    if args.command == "models" and not args.list and (args.all or args.match):
-        parser.error("--all and --match need --list")
+    args = parser.parse_args(_join_sort(sys.argv[1:] if argv is None else list(argv)))
+    if args.command == "models" and not args.list and (args.all or args.match or args.sort):
+        parser.error("--all, --match and --sort need --list")
     out = deps.stdout
     if args.command == "models":
         return _models(args, deps, out)
     return _run(args, deps, out)
+
+
+def _join_sort(argv: list[str]) -> list[str]:
+    """`--sort -in` -> `--sort=-in`: argparse reads a separate value with a leading `-`
+    as an option."""
+    joined: list[str] = []
+    values = iter(argv)
+    for arg in values:
+        if arg == "--sort":
+            value = next(values, None)
+            joined.append(arg if value is None else f"--sort={value}")
+        else:
+            joined.append(arg)
+    return joined
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -132,6 +146,16 @@ def _parser() -> argparse.ArgumentParser:
         metavar="TEXT",
         help="with --list: ids containing TEXT (any case); repeatable, any of them",
     )
+    models.add_argument(
+        "--sort",
+        type=_sort_keys,
+        metavar="COL,-COL",
+        help=(
+            f"with --list: comma-separated columns ({', '.join(SORT_COLUMNS)}); prices"
+            " cheapest first, context and max-out largest first, model A-Z; a leading -"
+            " reverses one; missing values last, then by model"
+        ),
+    )
 
     run = sub.add_parser("run", help="run the scenarios against models (real, billed calls)")
     run.add_argument("--models", required=True, type=_id_list, help="comma-separated model ids")
@@ -154,6 +178,48 @@ def _parser() -> argparse.ArgumentParser:
         "--include-raw", action="store_true", help="store model text and tool arguments"
     )
     return parser
+
+
+@dataclass(frozen=True)
+class SortColumn:
+    value: Callable[[ModelInfo], str | float | None]
+    descending: bool  # the column's usual order
+
+
+SORT_COLUMNS: dict[str, SortColumn] = {
+    "model": SortColumn(lambda m: m.id, descending=False),
+    "context": SortColumn(lambda m: m.context_length, descending=True),
+    "in": SortColumn(lambda m: m.prompt_price, descending=False),
+    "out": SortColumn(lambda m: m.completion_price, descending=False),
+    "max-out": SortColumn(lambda m: m.max_completion_tokens, descending=True),
+}
+
+
+def _sort_keys(value: str) -> list[tuple[str, bool]]:
+    """`in,-context` -> [("in", False), ("context", True)]: (column, reversed)."""
+    keys: list[tuple[str, bool]] = []
+    for part in (p.strip() for p in value.split(",")):
+        name = part.removeprefix("-")
+        if name not in SORT_COLUMNS:
+            choices = ", ".join(SORT_COLUMNS)
+            raise argparse.ArgumentTypeError(f"unknown column {part!r} (choose from {choices})")
+        if any(name == seen for seen, _ in keys):
+            raise argparse.ArgumentTypeError(f"column {name!r} given twice")
+        keys.append((name, part.startswith("-")))
+    return keys
+
+
+def sort_models(models: list[ModelInfo], keys: Sequence[tuple[str, bool]]) -> list[ModelInfo]:
+    """Sorted by each key in turn, in its usual order unless reversed; missing values last
+    whatever the order; model id breaks ties. Stable passes, the last key first."""
+    ordered = sorted(models, key=lambda m: m.id)
+    for name, reverse in reversed(keys):
+        column = SORT_COLUMNS[name]
+        present = [m for m in ordered if column.value(m) is not None]
+        missing = [m for m in ordered if column.value(m) is None]
+        present.sort(key=column.value, reverse=column.descending != reverse)  # type: ignore[arg-type]
+        ordered = present + missing
+    return ordered
 
 
 def _id_list(value: str) -> list[str]:
@@ -233,22 +299,27 @@ def _list_models(
     sent: tuple[str, ...],
     out: TextIO,
 ) -> int:
-    """Every listed model, sorted by id; by default only those our calls can use. A
-    listing, not a check: it exits 0 even when nothing is shown."""
+    """Every listed model, sorted by `--sort` (default: id); by default only those our
+    calls can use. A listing, not a check: it exits 0 even when nothing is shown."""
     needles = [text.lower() for text in args.match or []]
-    rows = []
-    for model_id in sorted(catalog):
-        info = catalog[model_id]
-        if needles and not any(needle in model_id.lower() for needle in needles):
+    shown: list[tuple[ModelInfo, list[str] | None]] = []
+    for info in sort_models(list(catalog.values()), args.sort or []):
+        if needles and not any(needle in info.id.lower() for needle in needles):
             continue
         refused = unsupported(info, sent)
         if not args.all and not usable(info, refused, zdr_required=settings.llm_zdr):
             continue
-        rows.append(_model_row(info, refused))
-    if rows:
-        print(_table(MODEL_HEADERS, rows), file=out)
+        shown.append((info, refused))
+    if shown:
+        headers = [*MODEL_HEADERS[:3], "max out", *MODEL_HEADERS[3:]]
+        rows = []
+        for info, refused in shown:
+            row = _model_row(info, refused)
+            max_out = info.max_completion_tokens
+            rows.append([*row[:3], f"{max_out:,}" if max_out else "-", *row[3:]])
+        print(_table(headers, rows), file=out)
     scope = "listed models" if args.all else "listed models usable with these settings"
-    print(f"{len(rows)} of {len(catalog)} {scope} shown.", file=out)
+    print(f"{len(shown)} of {len(catalog)} {scope} shown.", file=out)
     return EXIT_OK
 
 

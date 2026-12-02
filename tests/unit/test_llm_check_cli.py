@@ -17,7 +17,7 @@ from ayo_copilot.llm.check.catalog import (
     fetch_catalog,
     fetch_endpoints,
 )
-from ayo_copilot.llm.check.cli import Deps, main, sent_parameters, unsupported
+from ayo_copilot.llm.check.cli import Deps, main, sent_parameters, sort_models, unsupported
 from ayo_copilot.llm.check.report import REPORT_VERSION, build_report
 from ayo_copilot.llm.check.runner import run_check, summarize
 from ayo_copilot.llm.check.scenarios import build_scenarios
@@ -245,6 +245,61 @@ def test_list_with_nothing_to_show_still_exits_zero() -> None:
     text = out.getvalue()
     assert "model" not in text.splitlines()[0].split()  # no table, only the count
     assert "0 of 5" in text
+
+
+def sortable(
+    model_id: str, context: int | None, price_in: float | None, max_out: int | None
+) -> ModelInfo:
+    return ModelInfo(
+        model_id, True, context, price_in, 1e-6, True, "-", max_completion_tokens=max_out
+    )
+
+
+SORTABLE = [
+    sortable("b/cheap-small", 8000, 1e-7, 4096),
+    sortable("a/cheap-big", 128000, 1e-7, None),
+    sortable("c/dear-big", 128000, 5e-6, 16384),
+    sortable("d/unpriced", None, None, 8192),
+]
+
+
+def ids(models: list[ModelInfo]) -> list[str]:
+    return [m.id for m in models]
+
+
+@pytest.mark.parametrize(
+    ("keys", "expected"),
+    [
+        ([], ["a/cheap-big", "b/cheap-small", "c/dear-big", "d/unpriced"]),
+        ([("model", True)], ["d/unpriced", "c/dear-big", "b/cheap-small", "a/cheap-big"]),
+        # Cheapest first, missing last, ties by id.
+        ([("in", False)], ["a/cheap-big", "b/cheap-small", "c/dear-big", "d/unpriced"]),
+        # Reversed: dearest first, missing still last.
+        ([("in", True)], ["c/dear-big", "a/cheap-big", "b/cheap-small", "d/unpriced"]),
+        # Largest context first, ties by id; missing last.
+        ([("context", False)], ["a/cheap-big", "c/dear-big", "b/cheap-small", "d/unpriced"]),
+        ([("context", True)], ["b/cheap-small", "a/cheap-big", "c/dear-big", "d/unpriced"]),
+        # The second key breaks the first one's ties.
+        (
+            [("in", False), ("context", True)],
+            ["b/cheap-small", "a/cheap-big", "c/dear-big", "d/unpriced"],
+        ),
+        ([("max-out", False)], ["c/dear-big", "d/unpriced", "b/cheap-small", "a/cheap-big"]),
+    ],
+)
+def test_sort_models(keys: list[tuple[str, bool]], expected: list[str]) -> None:
+    assert ids(sort_models(SORTABLE, keys)) == expected
+
+
+@pytest.mark.parametrize("argv", [["--sort", "-in,context"], ["--sort=-in,context"]])
+def test_list_sorts_by_columns(argv: list[str]) -> None:
+    deps, out, _ = make_deps(catalog={m.id: m for m in SORTABLE})
+
+    assert main(["models", "--list", "--all", *argv], deps=deps) == 0
+    text = out.getvalue()
+    assert listed_ids(text) == ["c/dear-big", "a/cheap-big", "b/cheap-small", "d/unpriced"]
+    assert "max out" in text.splitlines()[0]
+    assert "16,384" in row(text, "c/dear-big")
 
 
 def test_list_reports_a_listing_failure() -> None:
@@ -799,6 +854,11 @@ def test_run_warns_about_unlisted_or_toolless_models(tmp_path: Path) -> None:
         ["models", "--detail", MISTRAL, "--model", MISTRAL],
         ["models", "--detail", MISTRAL, "--list"],
         ["models", "--detail", MISTRAL, "--all"],
+        ["models", "--sort", "in"],
+        ["models", "--list", "--sort", "price"],
+        ["models", "--list", "--sort", "in,-in"],
+        ["models", "--list", "--sort", "in,"],
+        ["models", "--list", "--sort"],
     ],
 )
 def test_bad_arguments_exit_two(argv: list[str]) -> None:

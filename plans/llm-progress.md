@@ -121,7 +121,7 @@ USD 0.0005).
   models these settings can use, `--all`, `--match`.
 - [x] **L8b** (2026-12-02) The `models` help: both modes, exit codes, free.
 - [x] **L9** (2026-12-02) `ayo-llm-check models --detail ID`: the model and its providers.
-- [ ] **L10** Sorting `models --list` by a column (requested 2026-12-02; brief next).
+- [x] **L10** (2026-12-02) `models --list --sort COL,-COL`.
 - [ ] **L7** Manual run with the user's key; results and the final report; default model
   revisited. **Paused (2026-11-12)**: see "Next".
 
@@ -246,3 +246,13 @@ USD 0.0005).
   `supported_parameters` or the endpoints' separate `supports_tool_choice` for
   `tool_choice` is not documented; the check uses `supported_parameters`, as `--model`
   does.
+- **L10 (2026-12-02).** `ayo-llm-check models --list --sort COL,-COL`, at the user's
+  request: comma-separated columns among `model`, `context`, `in`, `out`, `max-out`, each in
+  its usual order (prices cheapest first, context and max output largest first, model A-Z);
+  a leading `-` reverses that column (agreed with the user; no global `--reverse`). Missing
+  values go last whatever the order; the model id breaks ties (stable passes, the last key
+  first). The `--list` table gains a "max out" column (the top provider's maximum
+  completion tokens), so every sort column is visible; `--model` keeps its table. argparse
+  reads a separate value with a leading `-` (`--sort -in`) as an option, so `main` joins
+  `--sort VALUE` into `--sort=VALUE` first; both forms work. Unknown, repeated or empty
+  columns and `--sort` without `--list` exit 2.

@@ -143,6 +143,10 @@ uv run ayo-llm-check models --model mistralai/mistral-small-3.2-24b-instruct --m
 # parameter, a ZDR endpoint when LLM_ZDR=true), then "N of M ... shown". --all lists every
 # model; --match TEXT (repeatable, any case) keeps ids containing it. Always exits 0.
 uv run ayo-llm-check models --list --match mistral --match qwen
+# --sort: comma-separated columns among model, context, in, out, max-out, each in its usual
+# order (prices cheapest first, context and max-out largest first, model A-Z); a leading -
+# reverses one. Missing values go last; the model id breaks ties.
+uv run ayo-llm-check models --list --match mistral --sort in,-context
 
 # Free too: one model in detail (modality, tokenizer, cutoff, max output, cache prices, the
 # model's default parameters, every supported parameter with ours marked *, the first line
