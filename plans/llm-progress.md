@@ -373,3 +373,20 @@ USD 0.0005).
   scenarios): after the hop cap refuses a transition, no new proposal, a question, and a
   reply without the `_HOP_LEAKS` phrases (`forbidden_reply`, failure reason `wrong_text`);
   with `draft-11`.
+- **Third billed run, after T19-T22 (2026-12-03, the user's OK; report
+  `eval/llm/20261203T172825Z.json`, `draft-12`, 3 scenarios x 3 runs, `LLM_MAX_TOKENS`
+  1024, `LLM_TEMPERATURE=default`, reasoning effort unset, `LLM_ZDR` off).** 18 runs, 28
+  calls, about USD 0.010 (estimate was 0.015).
+  - DeepSeek v4.1 Flash (`-1017`): 9/9 (70-100%), bad args 0/17, none truncated; per run
+    $0.000457 reported; p50/p95 3.2/5.6 s.
+  - Haiku 5.5: 6/9 (35-88%), bad args 0/10, 2 truncated; per run $0.000678; p50/p95
+    5.1/10.2 s. `analyse_validated_cause` 3/3, `hop_limit_silent` 3/3, but
+    `analyse_single_test` **0/3**: runs 1 and 3 spent the whole cap reasoning (1,024 of
+    1,024 completion tokens, `finish_reason=length`, no text, no tool call); run 2
+    reasoned 1,518 tokens over two calls and logged another event type, never
+    `validated_cause`. The validation bar against Haiku, a sixth time: T19's prompt does
+    not move it, and the cap hides the deliberation.
+  - T21 holds on both models (no leak phrase, no second proposal). T19 holds on DeepSeek,
+    the user's current local model.
+  - Open, if Haiku comes back: `LLM_MAX_TOKENS=2048` or `LLM_REASONING_EFFORT=low` on
+    `analyse_single_test` (one billed run each, ~USD 0.005).
