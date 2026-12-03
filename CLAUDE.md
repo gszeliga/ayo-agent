@@ -12,8 +12,8 @@ working rules, update this file in that step's commit.
 - **Active (2026-12-01): retrieval quality** (R1-R6, plus R4b). No spec file; diagnosis,
   decisions, plan and log in `plans/retrieval-progress.md`. R1-R3 done; billed runs showed
   retrieval does not help yet. **Next: R4b-1 (hybrid search), brief first.** Chat side
-  steps waiting (`plans/chat-progress.md`, "Next"): T21 (the hop guard's leak), T22
-  (prompt caching). T18 (one reply per turn), T19 (the validation bar: one clear test plus
+  step waiting (`plans/chat-progress.md`, "Next"): T22 (prompt caching). T18 (one reply
+  per turn), T21 (the hop cap's refusal kept from the user; `draft-11`), T19 (the validation bar: one clear test plus
   the user's agreement, a doubt becomes a check in action; decision 45, `draft-10`) and
   T20 (a summary that hits `SUMMARY_MAX_TOKENS` is `502 summary_truncated`, not stored;
   decision 46) done.
@@ -211,7 +211,7 @@ src/ayo_copilot/
   llm/provider.py      LLMProvider protocol (sync), check_request
   llm/build.py         build_llm_provider (no request, no key check), describe_llm_provider (startup log)
   llm/fake.py          FakeLLMProvider (scripted, records calls) and response helpers
-  llm/check/           ayo-llm-check core: scenarios.py (the engine's tools and prompt files, 18 scenarios),
+  llm/check/           ayo-llm-check core: scenarios.py (the engine's tools and prompt files, 19 scenarios),
                        evaluate.py (verdicts), runner.py (runs as turns, follow-up calls; metrics, Wilson CIs), report.py,
                        catalog.py (models listing, per-model endpoints), cli.py (ayo-llm-check)
   conversation/case.py     CaseSnapshot (Case, Event, Action) and TurnChanges (what a turn accepted)

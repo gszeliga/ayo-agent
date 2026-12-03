@@ -36,8 +36,8 @@ done. T16 (a closing style reminder, last in the turn prompt; `draft-7`) is done
 as a validated cause; `draft-8`) is done. T18 (the reply is the turn's last text, not
 all of them joined) is done and checked live. Proposed side steps, each briefed first:
 **T19** the validation bar (done 2026-12-03, option A, decision 45); **T20** a clearer
-summary failure when the output cap is hit (done 2026-12-03, decision 46); **T21** never tell the user about a refused transition (the hop
-guard's leak). **T22** prompt caching (below). Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
+summary failure when the output cap is hit (done 2026-12-03, decision 46); **T21** never tell the user about a refused transition (done
+2026-12-03). **T22** prompt caching (below). Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
 Retrieval quality continues as its own milestone: `plans/retrieval-progress.md`.
 
 What the UI steps start from:
@@ -1136,3 +1136,17 @@ state). The summary prompt has never run against a real model.
   and without text, not `EmptySummary`), API (502 body, nothing stored, the old summary
   kept), contract (the 502 triggered by truncation), UI (the message). Full suite, ruff,
   OpenAPI check and `pnpm check` green. No billed call.
+- **T21 (2026-12-03), side step: the hop cap's refusal kept from the user.** Seen on
+  2026-12-01 (case `9b99048d…`): Haiku told the user "El paso a análisis no se ha podido
+  hacer en este turno; lo intentaremos en el siguiente mensaje", close to the refusal's
+  own text. Now `tools.HOP_LIMIT_DETAIL` says it is an internal limit, not to mention it,
+  to carry on in the current phase and propose again after the user's next message;
+  `base.md` (tools paragraph) says the same, only for this refusal (`criteria_not_met`
+  still tells the user what is missing). `PROMPTS_VERSION` -> `draft-11`. `ayo-llm-check`:
+  a scenario `hop_limit_silent` (19 now; post-hop challenge, the refused call scripted
+  with the engine's result) and a `forbidden_reply` expectation with a new failure reason
+  `wrong_text` (our phrase in the detail, never the reply; not "en este turno": a turno
+  is also a shift). `REPORT_VERSION` unchanged (a new reason key only). Not taken: not
+  offering `propose_transition` after the hop (the next step if this does not hold).
+  Docs: `copilot.md`, `development.md`. Full suite, ruff, OpenAPI check green. No billed
+  call.

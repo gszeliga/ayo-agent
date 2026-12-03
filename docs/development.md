@@ -119,7 +119,7 @@ runs `pnpm gen:api` in `ui/` ([ui/README.md](../ui/README.md)).
 The copilot moves a case between phases only through tool calls that our code
 validates, so a model must call tools reliably: valid JSON, allowed enum values, no
 invented tools, no tool call when it should ask instead. `ayo-llm-check` measures that for
-candidate models through OpenRouter. Its 18 scenarios
+candidate models through OpenRouter. Its 19 scenarios
 (`src/ayo_copilot/llm/check/scenarios.py`, in Spanish) offer **the engine's real tools**:
 in each scenario's phase, exactly the tools, schemas and enums the copilot offers there,
 and a rejected transition comes back with the engine's result. Their system prompts are
@@ -168,7 +168,7 @@ uv run ayo-llm-check models --list --match mistral --sort in,-context
 # none is usable or the model is unknown.
 uv run ayo-llm-check models --detail mistralai/mistral-small-3.2-24b-instruct
 
-# Real, billed calls: models x 18 scenarios x runs (108 runs here), each run a turn: one
+# Real, billed calls: models x 19 scenarios x runs (114 runs here), each run a turn: one
 # call, plus a follow-up after each round of tool calls (often about twice the runs in
 # all). Stops before calling if the runs are above --max-calls (default 200) unless --yes.
 # Cents for this example.
@@ -202,7 +202,8 @@ with the exception; the number of calls when there was more than one), then a ta
   `wrong_arguments` (valid, but not what the scenario expects; some scenarios also look
   for, or forbid, a few phrases in a recorded text, such as the date in `since` or a
   person's name in a hypothesis: a crude substring check), `missing_text` (no
-  question in the text: a crude "?" check).
+  question in the text: a crude "?" check), `wrong_text` (the reply holds a phrase the
+  scenario forbids, such as telling the user about the hop cap: a crude substring check).
 
 Each run writes `eval/llm/<UTC timestamp>.json` (git-ignored): the config (models, runs,
 scenarios, settings, prompts version and hash, prices used, times), the scenarios and their expectations, the

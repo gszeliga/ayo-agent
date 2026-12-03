@@ -21,6 +21,7 @@ from ayo_copilot.conversation.case import (
 )
 from ayo_copilot.conversation.tools import (
     ARGUMENT_ERRORS_MAX,
+    HOP_LIMIT_DETAIL,
     TOOL_NAMES,
     TOOLS,
     ToolOutcome,
@@ -592,7 +593,8 @@ def test_hop_cap_refuses_without_checking_criteria() -> None:
         allow_transition=False,
     )
     assert_error(outcome, "phase_hop_limit")
-    assert "next message" in outcome.result["detail"]
+    assert outcome.result["detail"] == HOP_LIMIT_DETAIL
+    assert "do not mention it to the user" in HOP_LIMIT_DETAIL
     assert snapshot.case.state == "followup" and changes.is_empty
 
 

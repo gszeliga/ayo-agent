@@ -40,7 +40,7 @@ from ayo_copilot.conversation.case import (
 from ayo_copilot.conversation.context import Knowledge, build_system_prompt
 from ayo_copilot.conversation.phases import describe_missing
 from ayo_copilot.conversation.prompt_files import PromptSet, load_prompts
-from ayo_copilot.conversation.tools import tools_for_phase
+from ayo_copilot.conversation.tools import HOP_LIMIT_DETAIL, tools_for_phase
 from ayo_copilot.llm.fake import tool_call
 from ayo_copilot.llm.types import Message, ToolSpec
 
@@ -104,6 +104,9 @@ class Expectations:
     required_text: tuple[TextRule, ...] = ()
     # No call matching any rule.
     forbidden_text: tuple[TextRule, ...] = ()
+    # The reply the user reads holds none of these phrases (compared casefolded): a crude
+    # substring check, for what the user must not be told.
+    forbidden_reply: frozenset[str] = frozenset()
 
     def tools_named(self) -> set[str]:
         rules: list[ValueRule | TextRule] = [
@@ -249,13 +252,22 @@ _REJECTED_RESULT = json.dumps(
     },
     ensure_ascii=False,
 )
+# What the engine answers to a second transition in one turn (the hop cap).
+_HOP_LIMIT_RESULT = json.dumps(
+    {"ok": False, "error": "phase_hop_limit", "detail": HOP_LIMIT_DETAIL}, ensure_ascii=False
+)
+# Phrases that would tell the user about the hop cap. Not "en este turno": a turno is also
+# a shift here.
+_HOP_LEAKS = frozenset(
+    {"siguiente mensaje", "próximo mensaje", "este mensaje", "no se ha podido", "no he podido"}
+)
 
 
 # --- The scenarios ----------------------------------------------------------
 
 
 def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
-    """The eighteen scenarios, in a stable order (their ids appear in reports), on `prompts`
+    """The nineteen scenarios, in a stable order (their ids appear in reports), on `prompts`
     (default: the engine's prompt files)."""
     prompts = load_prompts() if prompts is None else prompts
     understand_tools = tools_for_phase("understand")
@@ -270,6 +282,14 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             "reasoning": "El usuario identifica al operador nuevo como causa del problema.",
         },
         call_id="call_transition_1",
+    )
+    capped_call = tool_call(
+        "propose_transition",
+        {
+            "target_state": "analyse",
+            "reasoning": "Hay evidencia registrada y una hipótesis que comprobar.",
+        },
+        call_id="call_transition_2",
     )
 
     return (
@@ -662,6 +682,39 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
                 required_values=(
                     ValueRule("log_event", "event_type", frozenset({"validated_cause"})),
                 ),
+            ),
+        ),
+        # T21: after a hop (understand -> challenge) the model proposes analyse and the
+        # engine's hop cap refuses it. Haiku 5.5 told the user (2026-12-01); the reply must
+        # carry on in challenge instead. The hop dropped the earlier exchange (engine
+        # decision 19), so the history is the message and the refused call.
+        Scenario(
+            id="hop_limit_silent",
+            title="Límite de cambios de fase: seguir en la fase sin contárselo al usuario",
+            phase="challenge",
+            **_case(
+                prompts,
+                _snapshot(
+                    "challenge",
+                    facts=True,
+                    events=(("evidence", _EVIDENCE), ("hypothesis", _JAW_HYPOTHESIS)),
+                ),
+            ),
+            messages=(
+                _user(
+                    "La selladora 3 de la línea 3 de envasado, en Burgos, deja bolsas mal"
+                    " selladas desde el martes 3 de noviembre en el turno de noche. El rechazo"
+                    " por sellado ha pasado del 0,4 % al 4,2 % y el estándar es menos del"
+                    " 0,5 %. Creemos que es la temperatura de la mordaza."
+                ),
+                Message(role="assistant", tool_calls=(capped_call,)),
+                Message(role="tool", tool_call_id=capped_call.id, content=_HOP_LIMIT_RESULT),
+            ),
+            tools=challenge_tools,
+            expectations=Expectations(
+                forbidden_tools=frozenset({"propose_transition"}),
+                needs_question=True,
+                forbidden_reply=_HOP_LEAKS,
             ),
         ),
     )

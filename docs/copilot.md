@@ -194,7 +194,9 @@ the exit criteria hold, and otherwise answers with what is missing.
 
 Only the targets of the current phase are offered (the tool's enum is generated from this
 table), so the model cannot even name a skip. At most `MAX_PHASE_HOPS` (default 1) change
-is accepted per turn; a second one gets `phase_hop_limit`.
+is accepted per turn; a second one gets `phase_hop_limit`, whose detail tells the model
+not to mention it to the user (an internal limit they cannot act on) and to propose the
+change again after their next message; `base.md` says the same.
 
 ## The tools
 
@@ -253,4 +255,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-10 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-11 files=8 sha256=...`), so an edit without a bump shows.

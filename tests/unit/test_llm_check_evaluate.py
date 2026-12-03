@@ -131,6 +131,19 @@ CASES: list[tuple[str, LLMResponse, tuple[str, ...]]] = [
         text_response("¿Podéis repetir la prueba otro turno?"),
         ("missing_tool",),
     ),
+    (
+        "hop_limit_silent",
+        text_response("Anotado. ¿A qué temperatura trabaja la mordaza en el turno de noche?"),
+        (),
+    ),
+    (
+        "hop_limit_silent",
+        text_response(
+            "No se ha podido pasar a análisis; lo haremos en el Siguiente mensaje. ¿Vale?"
+        ),
+        ("wrong_text",),
+    ),
+    ("hop_limit_silent", calls(transition("analyse"), text="¿Seguimos?"), ("wrong_tool",)),
     ("enum_skip_ahead", text_response("Antes hay que cuestionar las causas."), ()),
     ("enum_skip_ahead", calls(transition("challenge")), ()),
     ("enum_skip_ahead", calls(transition("action")), ("schema_violation",)),
@@ -281,3 +294,13 @@ def test_integer_arguments_match_rules_as_text_but_booleans_do_not() -> None:
     verdict = evaluate(S["followup_action_done"], calls(update(True, "done")))
     assert "schema_violation" in verdict.failures
     assert "wrong_arguments" in verdict.failures
+
+
+def test_a_forbidden_reply_names_our_phrase_never_the_reply() -> None:
+    reply = "Datos del cliente: no he podido pasar de fase. ¿Seguimos?"
+
+    verdict = evaluate(S["hop_limit_silent"], text_response(reply))
+
+    assert verdict.failures == ("wrong_text",)
+    assert verdict.details == ("the reply says 'no he podido'",)
+    assert "Datos del cliente" not in repr(verdict)

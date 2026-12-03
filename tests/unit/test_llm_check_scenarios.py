@@ -30,9 +30,9 @@ SCENARIOS = build_scenarios()
 BY_ID = {s.id: s for s in SCENARIOS}
 
 
-def test_eighteen_scenarios_with_unique_ids() -> None:
-    assert len(SCENARIOS) == 18
-    assert len(BY_ID) == 18
+def test_nineteen_scenarios_with_unique_ids() -> None:
+    assert len(SCENARIOS) == 19
+    assert len(BY_ID) == 19
 
 
 def test_phases_are_the_engines() -> None:
@@ -80,6 +80,7 @@ def test_transition_targets_change_per_scenario() -> None:
     assert transition_targets(BY_ID["followup_action_done"]) == ["action", "closed"]
     assert transition_targets(BY_ID["challenge_enough_evidence"]) == ["analyse"]
     assert transition_targets(BY_ID["action_suggests"]) == ["followup"]
+    assert transition_targets(BY_ID["hop_limit_silent"]) == ["analyse"]
 
 
 def test_partial_facts_and_the_progress_line() -> None:
@@ -106,6 +107,21 @@ def test_rejected_transition_history_ends_with_the_tool_result() -> None:
     outcome = execute_tool(snapshot, TurnChanges(), assistant.tool_calls[0])
     assert outcome.error_code == "criteria_not_met"
     assert json.loads(tool.content or "") == outcome.result
+
+
+def test_hop_limit_history_ends_with_the_engines_refusal() -> None:
+    scenario = BY_ID["hop_limit_silent"]
+    assistant, tool = scenario.messages[-2], scenario.messages[-1]
+    assert tool.tool_call_id == assistant.tool_calls[0].id
+    # Exactly what the engine answers once the turn's hop is used up.
+    assert scenario.snapshot is not None
+    outcome = execute_tool(
+        scenario.snapshot, TurnChanges(), assistant.tool_calls[0], allow_transition=False
+    )
+    assert outcome.error_code == "phase_hop_limit"
+    assert json.loads(tool.content or "") == outcome.result
+    # The criteria are met: only the cap refuses it.
+    assert "- analyse: se cumple; propón la transición" in scenario.system
 
 
 def test_followup_scenario_lists_the_actions_it_names() -> None:

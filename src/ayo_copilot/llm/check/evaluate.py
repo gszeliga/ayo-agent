@@ -23,6 +23,7 @@ FailureReason = Literal[
     "missing_tool",  # a required tool was not called
     "wrong_arguments",  # valid for the schema, but not what the scenario expects
     "missing_text",  # the text lacks the expected question
+    "wrong_text",  # the reply holds a phrase the scenario forbids
 ]
 FAILURE_REASONS: tuple[FailureReason, ...] = (
     "invalid_json",
@@ -32,6 +33,7 @@ FAILURE_REASONS: tuple[FailureReason, ...] = (
     "missing_tool",
     "wrong_arguments",
     "missing_text",
+    "wrong_text",
 )
 
 
@@ -113,6 +115,11 @@ def evaluate_turn(scenario: Scenario, tool_calls: Sequence[ToolCall], reply: str
             found.append(("wrong_arguments", f"{_text_rule(text_rule)} is not allowed here"))
     if exp.needs_question and "?" not in (reply or ""):
         found.append(("missing_text", "the text asks no question"))
+    said = (reply or "").casefold()
+    for phrase in sorted(exp.forbidden_reply):
+        if phrase.casefold() in said:
+            # Our phrase, never the model's text.
+            found.append(("wrong_text", f"the reply says {phrase!r}"))
 
     reasons = {reason for reason, _ in found}
     return Verdict(

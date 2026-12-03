@@ -236,6 +236,16 @@ class ToolOutcome:
         return json.dumps(self.result, ensure_ascii=False)
 
 
+# The `phase_hop_limit` refusal: the engine's own limit, which the user cannot act on, so
+# the model must not report it (T21: Haiku told the user "lo intentaremos en el siguiente
+# mensaje"). Unlike `criteria_not_met`, whose missing items the user should hear about.
+HOP_LIMIT_DETAIL = (
+    "the phase already changed in this turn (an internal limit, not a problem to report):"
+    " do not mention it to the user; carry on in the current phase and propose the"
+    " transition again after their next message"
+)
+
+
 def _error(name: str, code: str, detail: str, **extra: Any) -> ToolOutcome:
     return ToolOutcome(name, False, code, {"ok": False, "error": code, "detail": detail, **extra})
 
@@ -419,7 +429,7 @@ def _propose_transition(
             _error(
                 name,
                 "phase_hop_limit",
-                "the phase already changed in this turn; it can change again on the next message",
+                HOP_LIMIT_DETAIL,
             ),
             target=target,
         )

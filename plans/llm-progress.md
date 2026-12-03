@@ -369,3 +369,7 @@ USD 0.0005).
 - **A scenario from T19 (2026-12-03).** `analyse_single_test` (18 scenarios now): one
   clear test plus the user's agreement must give `validated_cause` (decision 45 in
   `plans/chat-progress.md`); with `draft-10`. Runs before this date had 17 scenarios.
+- **A scenario and a failure reason from T21 (2026-12-03).** `hop_limit_silent` (19
+  scenarios): after the hop cap refuses a transition, no new proposal, a question, and a
+  reply without the `_HOP_LEAKS` phrases (`forbidden_reply`, failure reason `wrong_text`);
+  with `draft-11`.
