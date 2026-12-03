@@ -1595,6 +1595,29 @@ def test_an_empty_reply_is_502(client: TestClient, db_pool: ConnectionPool) -> N
     assert stored_summaries(db_pool) == []
 
 
+@pytest.mark.parametrize("text", ["", "### Problema\nLa línea 2 pier"])
+def test_a_truncated_answer_is_502_summary_truncated(
+    client: TestClient, db_pool: ConnectionPool, text: str
+) -> None:
+    problem_id, _ = add_case(db_pool)
+    add_turn(db_pool, problem_id, 1)
+    add_summary(db_pool, problem_id)
+    before = stored_summaries(db_pool)
+    use_llm(client, FakeLLMProvider([text_response(text, finish_reason="length")]))
+
+    response = summarise(client, problem_id)
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == [
+        {
+            "type": "summary_truncated",
+            "loc": [],
+            "msg": "the summary hit its output cap (SUMMARY_MAX_TOKENS) before it was finished",
+        }
+    ]
+    assert stored_summaries(db_pool) == before
+
+
 def test_without_a_model_key_it_is_503(client: TestClient, db_pool: ConnectionPool) -> None:
     problem_id, _ = add_case(db_pool)
     add_turn(db_pool, problem_id, 1)

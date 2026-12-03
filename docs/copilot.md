@@ -108,7 +108,11 @@ curl -s -X POST "http://127.0.0.1:8000/admin/cases/$CASE_ID/summary" \
 - `409 case_empty`: the case has no turns, and no call is made. `404 case_not_found`
   also when the case is deleted during the call (nothing is stored).
 - Model failures answer as in `/copilot` (`502 llm_*`, `503 llm_not_configured`); an
-  empty answer is `502 llm_error`. A failure leaves the previous summary in place.
+  empty answer is `502 llm_error`. An answer that hits `SUMMARY_MAX_TOKENS`
+  (`finish_reason=length`, often a model reasoning through the whole cap) is
+  `502 summary_truncated`, with or without text: a summary cut short is not stored. Raise
+  `SUMMARY_MAX_TOKENS` or pick a `SUMMARY_MODEL` that reasons less. A failure leaves the
+  previous summary in place.
 - The log has one line (`case summary case_id=... tenant=... source_version=...
   stored=...`) and the provider's metadata line; never the prompt or the summary. The conversation and the turn traces
 are not part of it: they come in pages of turns, so a long case never loads at once. The

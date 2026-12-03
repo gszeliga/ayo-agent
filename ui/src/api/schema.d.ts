@@ -115,7 +115,7 @@ export interface paths {
          *     | `404` | No case with that id, or it was deleted during the call (`case_not_found`). |
          *     | `409` | `case_empty`: the case has no turns yet; no call was made. |
          *     | `422` | `case_id` is not a UUID (FastAPI validation). |
-         *     | `502` | The language model failed, or returned no text (`llm_*`, see below). |
+         *     | `502` | The model failed, gave no text (`llm_*`) or hit its cap (`summary_truncated`). |
          *     | `503` | `llm_not_configured`: no language model key. |
          */
         post: operations["generate_case_summary"];
@@ -2743,7 +2743,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The language model failed after retries, or answered without text (`llm_error`). Nothing was stored. One fixed message per `type`, never the provider's details. */
+            /** @description The language model failed after retries, or answered without text (`llm_error`), or its answer hit `SUMMARY_MAX_TOKENS` before the summary was finished (`summary_truncated`; reasoning counts against the cap). Nothing was stored. One fixed message per `type`, never the provider's details. */
             502: {
                 headers: {
                     [name: string]: unknown;

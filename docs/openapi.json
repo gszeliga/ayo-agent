@@ -3851,7 +3851,7 @@
     },
     "/admin/cases/{case_id}/summary": {
       "post": {
-        "description": "Write the case's AI summary now, store it and return it. **Each\ncall is one billed language model call**; nothing generates a summary by itself.\n\nThe model gets `prompts/summary.md`, today's date, the case's phase, the case record (the\nfacts, annotations and actions) and the latest `SUMMARY_MAX_MESSAGES` messages, and no\ntools. The summary replaces the stored one, unless a summary made from a newer case\nversion was stored meanwhile: that one is kept and returned. Storing it never changes the\ncase (`version`, `updated_at`). A closed case can be summarised too.\n\nA failure stores nothing and leaves the previous summary in place.\n\n| Status | Meaning |\n|---|---|\n| `200` | The summary now stored, as in `get_case`. |\n| `401` | `X-API-Key` missing or wrong. |\n| `404` | No case with that id, or it was deleted during the call (`case_not_found`). |\n| `409` | `case_empty`: the case has no turns yet; no call was made. |\n| `422` | `case_id` is not a UUID (FastAPI validation). |\n| `502` | The language model failed, or returned no text (`llm_*`, see below). |\n| `503` | `llm_not_configured`: no language model key. |",
+        "description": "Write the case's AI summary now, store it and return it. **Each\ncall is one billed language model call**; nothing generates a summary by itself.\n\nThe model gets `prompts/summary.md`, today's date, the case's phase, the case record (the\nfacts, annotations and actions) and the latest `SUMMARY_MAX_MESSAGES` messages, and no\ntools. The summary replaces the stored one, unless a summary made from a newer case\nversion was stored meanwhile: that one is kept and returned. Storing it never changes the\ncase (`version`, `updated_at`). A closed case can be summarised too.\n\nA failure stores nothing and leaves the previous summary in place.\n\n| Status | Meaning |\n|---|---|\n| `200` | The summary now stored, as in `get_case`. |\n| `401` | `X-API-Key` missing or wrong. |\n| `404` | No case with that id, or it was deleted during the call (`case_not_found`). |\n| `409` | `case_empty`: the case has no turns yet; no call was made. |\n| `422` | `case_id` is not a UUID (FastAPI validation). |\n| `502` | The model failed, gave no text (`llm_*`) or hit its cap (`summary_truncated`). |\n| `503` | `llm_not_configured`: no language model key. |",
         "operationId": "generate_case_summary",
         "parameters": [
           {
@@ -4053,6 +4053,18 @@
                         }
                       ]
                     }
+                  },
+                  "summary_truncated": {
+                    "summary": "The summary hit its output cap",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [],
+                          "msg": "the summary hit its output cap (SUMMARY_MAX_TOKENS) before it was finished",
+                          "type": "summary_truncated"
+                        }
+                      ]
+                    }
                   }
                 },
                 "schema": {
@@ -4060,7 +4072,7 @@
                 }
               }
             },
-            "description": "The language model failed after retries, or answered without text (`llm_error`). Nothing was stored. One fixed message per `type`, never the provider's details."
+            "description": "The language model failed after retries, or answered without text (`llm_error`), or its answer hit `SUMMARY_MAX_TOKENS` before the summary was finished (`summary_truncated`; reasoning counts against the cap). Nothing was stored. One fixed message per `type`, never the provider's details."
           },
           "503": {
             "content": {

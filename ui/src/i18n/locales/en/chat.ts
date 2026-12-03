@@ -286,6 +286,8 @@ export const chat = {
     empty: 'This case has no turns yet: there is nothing to summarise. No call was made.',
     notFound: 'This case no longer exists.',
     modelFailed: 'The language model failed ({{type}}), so nothing was stored. You can try again.',
+    truncated:
+      'The model used up its output budget (SUMMARY_MAX_TOKENS) before finishing the summary, so nothing was stored. Raise SUMMARY_MAX_TOKENS, or use a model that reasons less (SUMMARY_MODEL).',
     noModel: 'The API has no language model configured (OPENROUTER_API_KEY). No call was made.',
   },
   exportDialog: {

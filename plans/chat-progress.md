@@ -36,8 +36,7 @@ done. T16 (a closing style reminder, last in the turn prompt; `draft-7`) is done
 as a validated cause; `draft-8`) is done. T18 (the reply is the turn's last text, not
 all of them joined) is done and checked live. Proposed side steps, each briefed first:
 **T19** the validation bar (done 2026-12-03, option A, decision 45); **T20** a clearer
-summary failure when the output cap is hit (`summary_truncated`), maybe a summary
-reasoning setting; **T21** never tell the user about a refused transition (the hop
+summary failure when the output cap is hit (done 2026-12-03, decision 46); **T21** never tell the user about a refused transition (the hop
 guard's leak). **T22** prompt caching (below). Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
 Retrieval quality continues as its own milestone: `plans/retrieval-progress.md`.
 
@@ -242,6 +241,14 @@ What the UI steps start from:
     it into a check with an owner and a date, and follow-up verifies it. Option B (keep
     the stricter bar: the reverse test, the pattern repeated) was not taken: it blocked
     cases in analyse five times with Haiku 5.5.
+
+46. **A summary that hits its cap is refused, not stored** (T20, agreed 2026-12-03): any
+    answer with `finish_reason=length` is `502 summary_truncated`, with or without text,
+    and the previous summary stays. A summary cut mid-sentence that looks finished is worse
+    than none; the billed text is lost (rare: a summary is ~300 tokens). Its own type, not
+    in `LLM_FAILURES` (only this endpoint returns it). `SUMMARY_MAX_TOKENS` 800 -> 2048 (a
+    cap, not a cost: only produced tokens are billed). No `SUMMARY_REASONING_EFFORT`: it
+    needs a per-call reasoning effort in `LLMProvider` (an "Open items" entry).
 
 ## Order of work (one commit per step, brief first, stop after each)
 - [x] **C1** `case_id` in `POST /copilot/messages` and `GET /copilot/sessions/{session_id}`;
@@ -479,6 +486,12 @@ state). The summary prompt has never run against a real model.
   text, which is no stable contract; not done (T12).
 - A proxy or platform in front of the service (deployment, D1) keeps its own access log:
   it must not record query strings either (`docs/operations.md`, "Logs").
+
+- **A summary reasoning setting (from T20, 2026-12-03).** `SUMMARY_REASONING_EFFORT`
+  would let a reasoning model write summaries with less reasoning; it needs a per-call
+  `reasoning_effort` in `LLMProvider.complete` (today fixed when the provider is built),
+  so the fake provider, OpenRouter and the check change too. Not needed while
+  `SUMMARY_MODEL` is Mistral Small 3.2 (no reasoning).
 
 ## Progress log
 - **C1 (2026-11-16).** `schemas.py`: `case_id` (UUID, `CASE_ID_EXAMPLE`) in
@@ -1112,3 +1125,14 @@ state). The summary prompt has never run against a real model.
   Tests: the scenario (count, phase tools, target `action`), its verdicts, the planned
   calls. No billed call; a check of both analyse scenarios on Haiku and DeepSeek (~12
   runs, ~USD 0.01) is the user's call.
+- **T20 (2026-12-03), side step: the summary's output cap (decision 46).**
+  `generate_summary` raises `SummaryTruncated` on `finish_reason=length`, with or without
+  text; the route answers `502 summary_truncated` ("the summary hit its output cap
+  (SUMMARY_MAX_TOKENS) before it was finished"), stores nothing, keeps the previous
+  summary, and logs the type. Not in `LLM_FAILURES`. `SUMMARY_MAX_TOKENS` default 800 ->
+  2048. OpenAPI: the description table and a 502 example; `schema.d.ts` regenerated. UI:
+  `describeSummaryError` -> `truncated`, worded in both languages (raise the cap or use a
+  model that reasons less). Docs: `configuration.md`, `copilot.md`. Tests: unit (cap with
+  and without text, not `EmptySummary`), API (502 body, nothing stored, the old summary
+  kept), contract (the 502 triggered by truncation), UI (the message). Full suite, ruff,
+  OpenAPI check and `pnpm check` green. No billed call.

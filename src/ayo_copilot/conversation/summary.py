@@ -39,6 +39,12 @@ class EmptySummary(LLMError):
     """The model answered without text: nothing to store (a `502 llm_error`)."""
 
 
+class SummaryTruncated(LLMError):
+    """The answer hit the output cap (`finish_reason` "length"), with or without text: a
+    summary cut short is not stored (a `502 summary_truncated`; decision 46 in
+    `plans/chat-progress.md`). Reasoning counts against the cap too."""
+
+
 @dataclass(frozen=True)
 class GeneratedSummary:
     """What the model wrote and how; `content` is customer content."""
@@ -92,13 +98,16 @@ def generate_summary(
     default_model: str,
     max_tokens: int,
 ) -> GeneratedSummary:
-    """One call without tools; raises `LLMError` (and `EmptySummary` for no text)."""
+    """One call without tools; raises `LLMError`: `SummaryTruncated` when the answer hit
+    `max_tokens`, `EmptySummary` for no text."""
     response = llm.complete(
         system=system,
         messages=[Message(role="user", content=SUMMARY_REQUEST)],
         model=model,
         max_tokens=max_tokens,
     )
+    if response.finish_reason == "length":
+        raise SummaryTruncated("the summary hit the output cap", reason="summary_truncated")
     text = (response.text or "").strip()
     if not text:
         raise EmptySummary("the model returned no summary", reason="empty_summary")

@@ -239,7 +239,7 @@ class ConversationSettings(BaseSettings):
     # output cap, the latest messages it is given and the version of `prompts/summary.md`,
     # stored with each summary.
     summary_model: str | None = Field(default=None, min_length=1)
-    summary_max_tokens: int = Field(default=800, gt=0)
+    summary_max_tokens: int = Field(default=2048, gt=0)
     summary_max_messages: int = Field(default=40, ge=1)
     summary_prompts_version: str = Field(
         default="summary-draft-1", min_length=1, max_length=64, pattern=r"^\S+$"

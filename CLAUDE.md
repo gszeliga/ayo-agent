@@ -12,10 +12,11 @@ working rules, update this file in that step's commit.
 - **Active (2026-12-01): retrieval quality** (R1-R6, plus R4b). No spec file; diagnosis,
   decisions, plan and log in `plans/retrieval-progress.md`. R1-R3 done; billed runs showed
   retrieval does not help yet. **Next: R4b-1 (hybrid search), brief first.** Chat side
-  steps waiting (`plans/chat-progress.md`, "Next"): T20 (summary truncated), T21 (the hop
-  guard's leak), T22 (prompt caching). T18 (one reply per turn) and T19 (the validation
-  bar: one clear test plus the user's agreement, a doubt becomes a check in action;
-  decision 45, `draft-10`) done.
+  steps waiting (`plans/chat-progress.md`, "Next"): T21 (the hop guard's leak), T22
+  (prompt caching). T18 (one reply per turn), T19 (the validation bar: one clear test plus
+  the user's agreement, a doubt becomes a check in action; decision 45, `draft-10`) and
+  T20 (a summary that hits `SUMMARY_MAX_TOKENS` is `502 summary_truncated`, not stored;
+  decision 46) done.
 - Done (2026-12-02): `ayo-llm-check` follow-ups L8-L13 (`models --list/--detail/--sort`,
   the scenarios on the engine's prompt files, a run is a whole turn, scenarios from the
   manual conversations); log in `plans/llm-progress.md`. After the second billed run the

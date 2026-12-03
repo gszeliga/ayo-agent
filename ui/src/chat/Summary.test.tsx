@@ -284,6 +284,7 @@ test.each([
   [409, 'case_empty', 'nothing to summarise'],
   [404, 'case_not_found', 'This case no longer exists.'],
   [502, 'llm_credits', 'The language model failed (llm_credits)'],
+  [502, 'summary_truncated', 'used up its output budget (SUMMARY_MAX_TOKENS)'],
   [503, 'llm_not_configured', 'no language model configured'],
 ])('a %i %s keeps the old summary and says why', async (status, type, message) => {
   const { first } = serve(

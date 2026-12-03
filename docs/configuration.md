@@ -88,7 +88,7 @@ malformed JSON) stop the app at startup.
 | `APP_TIMEZONE` | `Europe/Madrid` | IANA time zone of "today" for the model (so "el viernes" becomes a date). |
 | `LLM_MODEL_BY_PHASE` | *(empty)* | Optional JSON mapping a phase to a model, such as `{"analyse": "<model id>"}`; phases without an entry use `LLM_MODEL`. |
 | `SUMMARY_MODEL` | *(unset: `LLM_MODEL`)* | Model of the case summary (`POST /admin/cases/{case_id}/summary`); `GET /admin/settings` reports the one in use. |
-| `SUMMARY_MAX_TOKENS` | `800` | Output cap of the case summary. |
+| `SUMMARY_MAX_TOKENS` | `2048` | Output cap of the case summary; reasoning counts against it. A summary that hits it is not stored (`502 summary_truncated`). |
 | `SUMMARY_MAX_MESSAGES` | `40` | Latest messages the summary is given, besides the whole case record. |
 | `SUMMARY_PROMPTS_VERSION` | `summary-draft-1` | Stored with each summary. Bump it whenever `summary.md` changes. 1 to 64 characters, no spaces. |
 

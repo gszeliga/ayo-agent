@@ -534,6 +534,11 @@ CASES = {
     "case summary 409 empty": (CASE_SUMMARY, 409, summary_of_empty_case),
     "case summary 422 malformed id": (CASE_SUMMARY, 422, lambda c: summary_post(c, "case-1")),
     "case summary 502 model failed": (CASE_SUMMARY, 502, lambda c: generate(c, None)),
+    "case summary 502 truncated": (
+        CASE_SUMMARY,
+        502,
+        lambda c: generate(c, text_response("", finish_reason="length")),
+    ),
     "case summary 503 no model key": (CASE_SUMMARY, 503, lambda c: generate(c, "no-key")),
     "case turns 422 limit": (
         CASE_TURNS,

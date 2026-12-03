@@ -267,6 +267,8 @@ export const chat: Catalog['chat'] = {
     notFound: 'Este caso ya no existe.',
     modelFailed:
       'El modelo de lenguaje ha fallado ({{type}}), así que no se ha guardado nada. Puedes intentarlo de nuevo.',
+    truncated:
+      'El modelo ha agotado su límite de salida (SUMMARY_MAX_TOKENS) antes de terminar el resumen, así que no se ha guardado nada. Sube SUMMARY_MAX_TOKENS o usa un modelo que razone menos (SUMMARY_MODEL).',
     noModel:
       'La API no tiene ningún modelo de lenguaje configurado (OPENROUTER_API_KEY). No se ha hecho ninguna llamada.',
   },

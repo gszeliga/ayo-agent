@@ -25,7 +25,11 @@ from ayo_copilot.cases import (
 from ayo_copilot.config import Settings
 from ayo_copilot.conversation.case import Phase
 from ayo_copilot.conversation.prompt_files import PromptSet
-from ayo_copilot.conversation.summary import build_summary_prompt, generate_summary
+from ayo_copilot.conversation.summary import (
+    SummaryTruncated,
+    build_summary_prompt,
+    generate_summary,
+)
 from ayo_copilot.db.conversations import SummaryRecord
 from ayo_copilot.dependencies import (
     get_llm_provider,
@@ -369,6 +373,7 @@ def delete(
 
 
 CASE_EMPTY_MSG = "the case has no turns to summarise"
+SUMMARY_TRUNCATED_MSG = "the summary hit its output cap (SUMMARY_MAX_TOKENS) before it was finished"
 
 SUMMARY_DESCRIPTION = """Write the case's AI summary now, store it and return it. **Each
 call is one billed language model call**; nothing generates a summary by itself.
@@ -388,7 +393,7 @@ A failure stores nothing and leaves the previous summary in place.
 | `404` | No case with that id, or it was deleted during the call (`case_not_found`). |
 | `409` | `case_empty`: the case has no turns yet; no call was made. |
 | `422` | `case_id` is not a UUID (FastAPI validation). |
-| `502` | The language model failed, or returned no text (`llm_*`, see below). |
+| `502` | The model failed, gave no text (`llm_*`) or hit its cap (`summary_truncated`). |
 | `503` | `llm_not_configured`: no language model key. |
 """
 
@@ -418,9 +423,16 @@ A failure stores nothing and leaves the previous summary in place.
         502: {
             "model": ErrorResponse,
             "description": "The language model failed after retries, or answered without text"
-            " (`llm_error`). Nothing was stored. One fixed message per `type`, never the"
-            " provider's details.",
-            "content": _examples(**llm_failure_examples(502)),
+            " (`llm_error`), or its answer hit `SUMMARY_MAX_TOKENS` before the summary was"
+            " finished (`summary_truncated`; reasoning counts against the cap). Nothing was"
+            " stored. One fixed message per `type`, never the provider's details.",
+            "content": _examples(
+                **llm_failure_examples(502),
+                summary_truncated=(
+                    "The summary hit its output cap",
+                    _error("summary_truncated", [], SUMMARY_TRUNCATED_MSG),
+                ),
+            ),
         },
         503: {
             "model": ErrorResponse,
@@ -462,7 +474,11 @@ def generate_case_summary(
             max_tokens=settings.summary_max_tokens,
         )
     except LLMError as error:
-        failure = llm_failure(error)
+        failure = (
+            ApiError(502, "summary_truncated", SUMMARY_TRUNCATED_MSG)
+            if isinstance(error, SummaryTruncated)
+            else llm_failure(error)
+        )
         logger.warning(
             "case summary failed case_id=%s: %s (status=%s reason=%s)",
             case_id,

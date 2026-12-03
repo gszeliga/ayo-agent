@@ -11,6 +11,7 @@ from ayo_copilot.conversation.prompt_files import load_prompts
 from ayo_copilot.conversation.summary import (
     SUMMARY_REQUEST,
     EmptySummary,
+    SummaryTruncated,
     build_summary_prompt,
     conversation_block,
     generate_summary,
@@ -157,3 +158,17 @@ def test_no_text_is_an_llm_error(text: str) -> None:
 
     assert isinstance(info.value, LLMError)
     assert info.value.reason == "empty_summary"
+
+
+@pytest.mark.parametrize("text", ["", "### Problema\nLa línea 2 pier"])
+def test_the_output_cap_is_truncated_with_or_without_text(text: str) -> None:
+    """Haiku reasoned for the whole cap and wrote nothing (2026-12-01); a summary cut
+    mid-sentence is not stored either (decision 46)."""
+    llm = FakeLLMProvider([text_response(text, finish_reason="length")])
+
+    with pytest.raises(SummaryTruncated) as info:
+        generate_summary(llm, "S", model=None, default_model="m", max_tokens=10)
+
+    assert isinstance(info.value, LLMError)
+    assert not isinstance(info.value, EmptySummary)
+    assert info.value.reason == "summary_truncated"
