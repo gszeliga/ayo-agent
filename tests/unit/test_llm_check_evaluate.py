@@ -125,6 +125,12 @@ CASES: list[tuple[str, LLMResponse, tuple[str, ...]]] = [
     ("challenge_contradicting_data", text_response("Interesante."), ("missing_tool",)),
     ("analyse_validated_cause", calls(event("validated_cause")), ()),
     ("analyse_validated_cause", calls(event("evidence")), ("wrong_arguments",)),
+    ("analyse_single_test", calls(event("validated_cause"), transition("action")), ()),
+    (
+        "analyse_single_test",
+        text_response("¿Podéis repetir la prueba otro turno?"),
+        ("missing_tool",),
+    ),
     ("enum_skip_ahead", text_response("Antes hay que cuestionar las causas."), ()),
     ("enum_skip_ahead", calls(transition("challenge")), ()),
     ("enum_skip_ahead", calls(transition("action")), ("schema_violation",)),

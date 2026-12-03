@@ -366,3 +366,6 @@ USD 0.0005).
   `ayo-llm-check models` (free) confirms tools and no refused parameter. Watch in the first
   conversations: reply latency (reasoning on by default), the Spanish replies (not
   measured by the check), and analyse -> action (DeepSeek validated in the check).
+- **A scenario from T19 (2026-12-03).** `analyse_single_test` (18 scenarios now): one
+  clear test plus the user's agreement must give `validated_cause` (decision 45 in
+  `plans/chat-progress.md`); with `draft-10`. Runs before this date had 17 scenarios.

@@ -12,9 +12,15 @@ working rules, update this file in that step's commit.
 - **Active (2026-12-01): retrieval quality** (R1-R6, plus R4b). No spec file; diagnosis,
   decisions, plan and log in `plans/retrieval-progress.md`. R1-R3 done; billed runs showed
   retrieval does not help yet. **Next: R4b-1 (hybrid search), brief first.** Chat side
-  steps waiting (`plans/chat-progress.md`, "Next"): T19 (validation bar, the user picks A
-  or B), T20 (summary truncated), T21 (the hop guard's leak), T22 (prompt caching). T18 (one reply per
-  turn) done.
+  steps waiting (`plans/chat-progress.md`, "Next"): T20 (summary truncated), T21 (the hop
+  guard's leak), T22 (prompt caching). T18 (one reply per turn) and T19 (the validation
+  bar: one clear test plus the user's agreement, a doubt becomes a check in action;
+  decision 45, `draft-10`) done.
+- Done (2026-12-02): `ayo-llm-check` follow-ups L8-L13 (`models --list/--detail/--sort`,
+  the scenarios on the engine's prompt files, a run is a whole turn, scenarios from the
+  manual conversations); log in `plans/llm-progress.md`. After the second billed run the
+  user's local `.env` uses `LLM_MODEL=deepseek/deepseek-v4.1-flash-1017` (`LLM_ZDR` off,
+  the user's choice; the code default is still Mistral Small 3.2).
 - Done (2026-11-30): U14, **Download** (Markdown) on a document's Content tab (edit offline,
   then Replace); log in `plans/ui-progress.md`. Online editing was evaluated, not planned.
 - **Side steps of the test chat (2026-11-27):** T6 (the fake embedder's vectors are
@@ -204,7 +210,7 @@ src/ayo_copilot/
   llm/provider.py      LLMProvider protocol (sync), check_request
   llm/build.py         build_llm_provider (no request, no key check), describe_llm_provider (startup log)
   llm/fake.py          FakeLLMProvider (scripted, records calls) and response helpers
-  llm/check/           ayo-llm-check core: scenarios.py (the engine's tools and prompt files, 17 scenarios),
+  llm/check/           ayo-llm-check core: scenarios.py (the engine's tools and prompt files, 18 scenarios),
                        evaluate.py (verdicts), runner.py (runs as turns, follow-up calls; metrics, Wilson CIs), report.py,
                        catalog.py (models listing, per-model endpoints), cli.py (ayo-llm-check)
   conversation/case.py     CaseSnapshot (Case, Event, Action) and TurnChanges (what a turn accepted)

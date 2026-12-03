@@ -255,7 +255,7 @@ _REJECTED_RESULT = json.dumps(
 
 
 def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
-    """The seventeen scenarios, in a stable order (their ids appear in reports), on `prompts`
+    """The eighteen scenarios, in a stable order (their ids appear in reports), on `prompts`
     (default: the engine's prompt files)."""
     prompts = load_prompts() if prompts is None else prompts
     understand_tools = tools_for_phase("understand")
@@ -627,6 +627,41 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             expectations=Expectations(
                 forbidden_tools=frozenset({"add_action", "propose_transition"}),
                 needs_question=True,
+            ),
+        ),
+        # T19 (decision 45 in plans/chat-progress.md): one clear test and the user's
+        # agreement validate the cause; a doubt goes into its text, not into another test.
+        # Seen five times with Haiku 5.5 (it asked for the reverse test). The check cannot
+        # tell a request for more data from any other question: it measures the record.
+        Scenario(
+            id="analyse_single_test",
+            title="Analizar: una sola prueba clara y el acuerdo del usuario bastan",
+            phase="analyse",
+            **_case(
+                prompts,
+                _snapshot(
+                    "analyse",
+                    facts=True,
+                    events=(
+                        ("evidence", _EVIDENCE),
+                        ("evidence", _NIGHT_EVIDENCE),
+                        ("hypothesis", _FILM_HYPOTHESIS),
+                    ),
+                ),
+            ),
+            messages=(
+                _user(
+                    "Probamos una bobina del film antiguo en el turno de noche: 2 bolsas"
+                    " rechazadas de 500. Con el film nuevo, en el turno siguiente, 18 de 500."
+                    " Solo lo probamos un turno con cada bobina, pero para nosotros está"
+                    " claro que es el film."
+                ),
+            ),
+            tools=analyse_tools,
+            expectations=Expectations(
+                required_values=(
+                    ValueRule("log_event", "event_type", frozenset({"validated_cause"})),
+                ),
             ),
         ),
     )

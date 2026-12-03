@@ -35,7 +35,7 @@ done. T16 (a closing style reminder, last in the turn prompt; `draft-7`) is done
 `LLM_REASONING_EFFORT=none` experiment is the user's call. T17 (what counts as evidence and
 as a validated cause; `draft-8`) is done. T18 (the reply is the turn's last text, not
 all of them joined) is done and checked live. Proposed side steps, each briefed first:
-**T19** the validation bar (the user picks A or B, "Open items"); **T20** a clearer
+**T19** the validation bar (done 2026-12-03, option A, decision 45); **T20** a clearer
 summary failure when the output cap is hit (`summary_truncated`), maybe a summary
 reasoning setting; **T21** never tell the user about a refused transition (the hop
 guard's leak). **T22** prompt caching (below). Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
@@ -233,6 +233,15 @@ What the UI steps start from:
     2026-12-01; deviation from its brief, told to the user): the brief had an empty value
     meaning "not sent", but empty values count as unset here (`env_ignore_empty`), so it
     would silently mean 0.2. The word follows the CLI's `--reasoning-effort default`.
+
+45. **The validation bar: one clear test and the user's agreement** (T19, the user chose
+    option A on 2026-12-03). A test that switches the effect on or off, plus the user's
+    agreement, validates the cause, even if short or single (one shift, one coil each).
+    The user stating the cause counts as agreement. A remaining doubt is said once and
+    goes into the cause's text as "pendiente de confirmar: ..."; the action phase turns
+    it into a check with an owner and a date, and follow-up verifies it. Option B (keep
+    the stricter bar: the reverse test, the pattern repeated) was not taken: it blocked
+    cases in analyse five times with Haiku 5.5.
 
 ## Order of work (one commit per step, brief first, stop after each)
 - [x] **C1** `case_id` in `POST /copilot/messages` and `GET /copilot/sessions/{session_id}`;
@@ -1089,3 +1098,17 @@ state). The summary prompt has never run against a real model.
   wins, the same text twice sent once, a reworded pair, an earlier text when the last call
   has none, capped; the engine's hop test expects the last text only. Full suite 1812,
   ruff green. No billed call.
+- **T19 (2026-12-03), side step: the validation bar, option A (decision 45).**
+  `analyse.md`: the user's own conclusion is their agreement (record it, do not ask
+  again); one clear test is enough even if short or single, a doubt is said once, never
+  made a condition (no other test), and goes into the cause's text as "pendiente de
+  confirmar: ..."; the conclusion uses only what the user said (the R3 run's invented
+  "en el mismo turno"). `action.md`: a "pendiente de confirmar" becomes one of the
+  candidate actions, a check with an owner and a date. `PROMPTS_VERSION` -> `draft-10`.
+  `ayo-llm-check`: a new scenario `analyse_single_test` (18 now), the coil test from the
+  manual conversations (2 against 18 rejects, one shift each, the user agrees and names
+  the doubt), expecting `validated_cause`; it cannot tell a request for more data from
+  another question. `analyse_validated_cause` unchanged (its user states the cause).
+  Tests: the scenario (count, phase tools, target `action`), its verdicts, the planned
+  calls. No billed call; a check of both analyse scenarios on Haiku and DeepSeek (~12
+  runs, ~USD 0.01) is the user's call.

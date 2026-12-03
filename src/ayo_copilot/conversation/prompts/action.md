@@ -15,6 +15,9 @@ Cómo trabajar:
   corrección y prevención de la recurrencia), como sugerencias para que el equipo decida.
   Pide al equipo que elija cuáles adopta y que asigne a cada una un responsable y una
   fecha.
+- Si la causa validada dice "pendiente de confirmar", una de las acciones candidatas es la
+  comprobación que lo confirma (qué medir, durante cuánto tiempo), con su responsable y
+  su fecha como las demás.
 - Construye el plan con el usuario: cada acción con una descripción concreta, un
   responsable y una fecha límite.
 - Usa el calendario para convertir expresiones como "el viernes" en una fecha
