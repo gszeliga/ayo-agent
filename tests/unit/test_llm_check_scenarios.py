@@ -25,6 +25,7 @@ from ayo_copilot.llm.check.scenarios import (
     build_scenarios,
 )
 from ayo_copilot.llm.provider import check_request
+from ayo_copilot.llm.types import SystemPrompt
 
 SCENARIOS = build_scenarios()
 BY_ID = {s.id: s for s in SCENARIOS}
@@ -138,15 +139,17 @@ PROMPTS = load_prompts()
 
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s.id)
 def test_scenarios_use_the_engines_prompt(scenario: Scenario) -> None:
-    """Built as a turn builds it: base, phase prompt, date, calendar, record, (knowledge),
-    glossary, style reminder."""
+    """Built as a turn builds it, in the same two parts: base, phase prompt, glossary,
+    date, calendar (cached); record, (knowledge), style reminder."""
     system = scenario.system
+    assert isinstance(system, SystemPrompt)
     assert system.startswith(PROMPTS.base)
-    assert PROMPTS.for_phase(scenario.phase) in system  # type: ignore[arg-type]
-    assert date_line(CHECK_TODAY, CHECK_TIMEZONE) in system
-    assert calendar_block(CHECK_TODAY) in system
-    assert f"<{RECORD_TAG}>" in system
-    assert system.endswith(PROMPTS.glossary + "\n\n" + STYLE_REMINDER)
+    assert PROMPTS.for_phase(scenario.phase) in system.cached  # type: ignore[arg-type]
+    assert PROMPTS.glossary in system.cached
+    assert system.cached.endswith(calendar_block(CHECK_TODAY))
+    assert date_line(CHECK_TODAY, CHECK_TIMEZONE) in system.cached
+    assert f"<{RECORD_TAG}>" in system.rest
+    assert system.endswith("\n\n" + STYLE_REMINDER)
     # Retrieval phases get the empty knowledge block, as when nothing relevant is found.
     assert (KNOWLEDGE_EMPTY in system) == (scenario.phase in RETRIEVAL_PHASES)
 

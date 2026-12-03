@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 
 from ayo_copilot.llm.provider import check_request
-from ayo_copilot.llm.types import LLMResponse, Message, ToolCall, ToolSpec, Usage
+from ayo_copilot.llm.types import LLMResponse, Message, SystemPrompt, ToolCall, ToolSpec, Usage
 
 SECRET = "Presión de sellado 4,2 bar en la línea 3 del cliente"
 
@@ -258,3 +258,37 @@ def test_malformed_requests_are_rejected(
 ) -> None:
     with pytest.raises(error, match=match):
         check_request(**request(**overrides))
+
+
+# --- SystemPrompt ------------------------------------------------------------------------
+
+
+def test_a_system_prompt_is_its_joined_text() -> None:
+    prompt = SystemPrompt("Base y glosario.", "Registro del caso.")
+
+    assert prompt == "Base y glosario.\n\nRegistro del caso."
+    assert isinstance(prompt, str)
+    assert (prompt.cached, prompt.rest) == ("Base y glosario.", "Registro del caso.")
+    assert prompt.startswith("Base")
+
+
+@pytest.mark.parametrize(("cached", "rest", "text"), [("A", "", "A"), ("", "B", "B"), ("", "", "")])
+def test_an_empty_part_adds_no_separator(cached: str, rest: str, text: str) -> None:
+    assert SystemPrompt(cached, rest) == text
+
+
+def test_string_operations_give_plain_strings() -> None:
+    prompt = SystemPrompt("A", "B")
+    assert type(prompt + "C") is str
+    assert type(prompt[:1]) is str
+
+
+def test_system_prompt_parts_must_be_strings() -> None:
+    with pytest.raises(TypeError):
+        SystemPrompt(1, "B")  # type: ignore[arg-type]
+
+
+def test_usage_cached_tokens_validated() -> None:
+    assert Usage(cached_tokens=5).cached_tokens == 5
+    with pytest.raises(ValueError):
+        Usage(cached_tokens=-1)

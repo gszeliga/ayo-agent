@@ -1,11 +1,12 @@
 """What a model call sees: the system prompt and the messages.
 
-The system prompt is built per call, in this order: the base prompt, the phase prompt (and
-a line when the phase changed during this turn, and the search guidance when
-`search_knowledge` is offered), today's date, a calendar of the days
-around it (for relative dates), the case record, the knowledge block (only in phases that
-retrieve), the phase glossary and a short style reminder (last, where a long prompt's
-instructions are followed best).
+The system prompt is built per call, in two parts (T22). The cached part stays the same
+from call to call within a phase and a day, so a provider can cache it: the base prompt,
+the phase prompt (and the search guidance when `search_knowledge` is offered), the
+glossary, today's date and a calendar of the days around it (for relative dates). Then
+the rest: the case record, a line when the phase changed during this turn, the knowledge
+block (only in phases that retrieve) and a short style reminder (last, where a long
+prompt's instructions are followed best).
 
 The case record comes from user text and the knowledge block from customer documents, so
 both are data inside the system prompt: each sits between its own tags, after a line
@@ -29,7 +30,7 @@ from ayo_copilot.conversation.case import (
 )
 from ayo_copilot.conversation.phases import TRANSITIONS, missing_for
 from ayo_copilot.conversation.prompt_files import PromptSet
-from ayo_copilot.llm.types import Message
+from ayo_copilot.llm.types import Message, SystemPrompt
 from ayo_copilot.search import SearchResult
 
 RECORD_TAG = "registro_caso"
@@ -136,32 +137,32 @@ def build_system_prompt(
     field_max_chars: int,
     phase_changed_from: Phase | None = None,
     search_tool: bool = False,
-) -> str:
+) -> SystemPrompt:
     """The system prompt for one model call in the case's current phase; `search_tool`
     adds the guidance for `search_knowledge` when it is offered."""
     phase = snapshot.case.state
     phase_part = prompts.for_phase(phase)
+    if search_tool:
+        phase_part += f"\n\n{SEARCH_GUIDANCE}"
+    cached = [
+        prompts.base,
+        phase_part,
+        prompts.glossary,
+        date_line(today, timezone_name),
+        calendar_block(today),
+    ]
+    rest = [case_record(snapshot, today=today, field_max_chars=field_max_chars)]
     if phase_changed_from is not None:
-        phase_part += (
-            f"\n\nLa fase acaba de pasar de {phase_changed_from} a {phase} en este turno:"
+        rest.append(
+            f"La fase acaba de pasar de {phase_changed_from} a {phase} en este turno:"
             " abre la nueva fase con el usuario. Lo que el usuario ha dicho en este turno puede"
             " estar ya registrado: mira el registro antes de registrar nada y no repitas lo que"
             " ya esté."
         )
-    if search_tool:
-        phase_part += f"\n\n{SEARCH_GUIDANCE}"
-    parts = [
-        prompts.base,
-        phase_part,
-        date_line(today, timezone_name),
-        calendar_block(today),
-        case_record(snapshot, today=today, field_max_chars=field_max_chars),
-    ]
     if knowledge is not None:
-        parts.append(knowledge_block(knowledge))
-    parts.append(prompts.glossary)
-    parts.append(STYLE_REMINDER)
-    return "\n\n".join(parts)
+        rest.append(knowledge_block(knowledge))
+    rest.append(STYLE_REMINDER)
+    return SystemPrompt("\n\n".join(cached), "\n\n".join(rest))
 
 
 def date_line(today: date, timezone_name: str) -> str:

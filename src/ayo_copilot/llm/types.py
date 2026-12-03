@@ -119,6 +119,25 @@ class Message:
             raise ValueError("an assistant message needs content, tool_calls or both")
 
 
+class SystemPrompt(str):
+    """A system prompt in two parts: `cached`, the prefix that stays the same from call to
+    call (worth caching), then `rest`. It is the joined text, so it works wherever a
+    string does; a provider that supports cache markers can split it (T22). Operations
+    on it (`+`, slicing) give plain strings."""
+
+    cached: str
+    rest: str
+
+    def __new__(cls, cached: str, rest: str = "") -> "SystemPrompt":
+        if not isinstance(cached, str) or not isinstance(rest, str):
+            raise TypeError("system prompt parts must be strings")
+        text = f"{cached}\n\n{rest}" if cached and rest else cached or rest
+        prompt = super().__new__(cls, text)
+        prompt.cached = cached
+        prompt.rest = rest
+        return prompt
+
+
 @dataclass(frozen=True)
 class Usage:
     """Token counts and cost as the provider reported them; None when not reported."""
@@ -128,12 +147,20 @@ class Usage:
     total_tokens: int | None = None
     # Part of completion_tokens, when the model reasons and the provider reports it.
     reasoning_tokens: int | None = None
+    # Part of prompt_tokens read from the provider's prompt cache, when reported.
+    cached_tokens: int | None = None
     # In US dollars (OpenRouter credits, which are dollar-denominated; the fee on buying
     # credits is not included).
     cost: float | None = None
 
     def __post_init__(self) -> None:
-        for name in ("prompt_tokens", "completion_tokens", "total_tokens", "reasoning_tokens"):
+        for name in (
+            "prompt_tokens",
+            "completion_tokens",
+            "total_tokens",
+            "reasoning_tokens",
+            "cached_tokens",
+        ):
             value = getattr(self, name)
             if value is not None and (
                 isinstance(value, bool) or not isinstance(value, int) or value < 0

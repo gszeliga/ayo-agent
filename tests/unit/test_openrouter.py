@@ -16,6 +16,7 @@ from ayo_copilot.llm import (
     LLMResponseError,
     LLMUnavailableError,
     Message,
+    SystemPrompt,
     ToolSpec,
 )
 from ayo_copilot.llm.fake import invalid_tool_call, tool_call
@@ -157,6 +158,46 @@ def test_body_without_tools() -> None:
         "max_tokens": 1024,
         "provider": {"require_parameters": True, "data_collection": "deny"},
     }
+
+
+TWO_PARTS = SystemPrompt("Eres el copiloto AYO. Glosario.", "<registro_caso>...")
+
+
+def test_an_anthropic_model_gets_the_cached_part_marked() -> None:
+    recorder = Recorder()
+    call(make_provider(recorder), system=TWO_PARTS, model="anthropic/claude-haiku-5.5")
+
+    assert recorder.body["messages"][0] == {
+        "role": "system",
+        "content": [
+            {
+                "type": "text",
+                "text": "Eres el copiloto AYO. Glosario.",
+                "cache_control": {"type": "ephemeral"},
+            },
+            {"type": "text", "text": "<registro_caso>..."},
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    ("model", "system"),
+    [
+        # Other models cache a repeated prefix by themselves (or not): the string as before.
+        ("deepseek/deepseek-v4.1-flash-1017", TWO_PARTS),
+        ("mistralai/mistral-small-3.2-24b-instruct", TWO_PARTS),
+        # A plain string, or a prompt with one part only, has nothing to mark.
+        ("anthropic/claude-haiku-5.5", "Eres el copiloto AYO."),
+        ("anthropic/claude-haiku-5.5", SystemPrompt("Eres el copiloto AYO.")),
+    ],
+)
+def test_otherwise_the_system_prompt_is_one_string(model: str, system: str) -> None:
+    recorder = Recorder()
+    call(make_provider(recorder), system=system, model=model)
+
+    content = recorder.body["messages"][0]["content"]
+    assert content == str(system)
+    assert type(content) is str
 
 
 def test_an_empty_system_prompt_is_not_sent() -> None:
@@ -450,6 +491,32 @@ def test_reasoning_is_kept_out_of_text() -> None:
     assert response.reasoning == "Pienso que..."
     assert response.usage.reasoning_tokens == 42
     assert response.usage.cost == pytest.approx(0.000123)
+
+
+def test_cached_prompt_tokens_are_read() -> None:
+    response = respond_with(
+        {"role": "assistant", "content": "ok"},
+        usage={
+            "prompt_tokens": 8000,
+            "completion_tokens": 50,
+            "total_tokens": 8050,
+            "prompt_tokens_details": {"cached_tokens": 6400},
+        },
+    )
+
+    assert response.usage.cached_tokens == 6400
+
+
+@pytest.mark.parametrize(
+    "details", [None, {}, {"cached_tokens": "6400"}, {"cached_tokens": -1}, []]
+)
+def test_cached_tokens_unknown_unless_reported(details: object) -> None:
+    usage: dict[str, Any] = {"prompt_tokens": 10}
+    if details is not None:
+        usage["prompt_tokens_details"] = details
+    response = respond_with({"role": "assistant", "content": "ok"}, usage=usage)
+
+    assert response.usage.cached_tokens is None
 
 
 def test_reasoning_content_alias() -> None:

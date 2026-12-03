@@ -159,13 +159,18 @@ id, tenant and turn count, never content.
    It asks for four times `RETRIEVAL_TOP_K` and keeps the first `RETRIEVAL_TOP_K` that
    pass two rules: at most `RETRIEVAL_MAX_PER_DOCUMENT` from one document, and no
    low-content chunk (a table of contents, a grid of numbers or symbols, under 40 letters).
-3. The model is called with the system prompt (base, phase prompt, with
-   `RETRIEVAL_MODE=model` the search guidance, today's date, a calendar
-   of the seven days before and after it for relative dates, the case record (ending with
-   "Para avanzar": what each possible transition still lacks, by the rule that decides
-   it), the knowledge
-   found, the glossary and a short style reminder, last), the messages of the current visit to the phase (at most
-   `CONTEXT_MAX_MESSAGES`) and the phase's tools.
+3. The model is called with the system prompt, the messages of the current visit to the
+   phase (at most `CONTEXT_MAX_MESSAGES`) and the phase's tools. The system prompt has two
+   parts. The first stays the same within a phase and a day, so it can be cached: base,
+   phase prompt (with `RETRIEVAL_MODE=model`, the search guidance), the glossary, today's
+   date and a calendar of the seven days before and after it for relative dates. Then the
+   rest: the case record (ending with "Para avanzar": what each possible transition still
+   lacks, by the rule that decides it), the line after a phase change, the knowledge
+   found and a short style reminder, last. For `anthropic/` models the first part is
+   marked `cache_control: ephemeral` (they cache only with a marker; a cached read costs
+   about a tenth of the input price, a write 1.25x, for 5 minutes renewed on each hit);
+   other models get the same text as one string and cache a repeated prefix by
+   themselves where the provider does. The `llm call:` log line shows `cached_tokens`.
 4. Each tool call is checked and applied to the snapshot in memory, and its result goes
    back to the model, which is called again until it answers without tools. If a
    transition is accepted, the next call runs under the new phase's prompt and tools
@@ -255,4 +260,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-11 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-12 files=8 sha256=...`), so an edit without a bump shows.

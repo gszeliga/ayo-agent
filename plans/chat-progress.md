@@ -37,7 +37,11 @@ as a validated cause; `draft-8`) is done. T18 (the reply is the turn's last text
 all of them joined) is done and checked live. Proposed side steps, each briefed first:
 **T19** the validation bar (done 2026-12-03, option A, decision 45); **T20** a clearer
 summary failure when the output cap is hit (done 2026-12-03, decision 46); **T21** never tell the user about a refused transition (done
-2026-12-03). **T22** prompt caching (below). Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
+2026-12-03). **T22** prompt caching (done 2026-12-03, decision 47). **T23** (proposed
+2026-12-03, brief first): the trace per model call (a `calls` jsonb column, migration
+0005: phase, model, provider, latency, attempts, finish reason, prompt/completion/
+reasoning/cached tokens, cost, generation id, tool names) and `retrieval_ms`; the API,
+the Trace tab (a row per call, the time split) and `ayo-transcript`. Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
 Retrieval quality continues as its own milestone: `plans/retrieval-progress.md`.
 
 What the UI steps start from:
@@ -249,6 +253,16 @@ What the UI steps start from:
     in `LLM_FAILURES` (only this endpoint returns it). `SUMMARY_MAX_TOKENS` 800 -> 2048 (a
     cap, not a cost: only produced tokens are billed). No `SUMMARY_REASONING_EFFORT`: it
     needs a per-call reasoning effort in `LLMProvider` (an "Open items" entry).
+
+47. **Prompt caching: two parts, markers for Anthropic only** (T22, agreed 2026-12-03).
+    The system prompt is a `SystemPrompt` (a `str` with `cached` and `rest`): base, phase,
+    guidance, glossary, date, calendar, then the record, the hop line, the knowledge and
+    the style reminder. `cache_control: ephemeral` on the first part only for model ids
+    starting `anthropic/` (`CACHE_MARKER_PREFIXES`); others get the one string as before,
+    so the wire format of DeepSeek and Mistral calls is unchanged. `cached_tokens` in
+    `Usage` and the `llm call:` line; not in the trace (no column; T23). A `str` subclass
+    rather than a new parameter, so every caller and test that reads the prompt as text
+    keeps working.
 
 ## Order of work (one commit per step, brief first, stop after each)
 - [x] **C1** `case_id` in `POST /copilot/messages` and `GET /copilot/sessions/{session_id}`;
@@ -1150,3 +1164,18 @@ state). The summary prompt has never run against a real model.
   offering `propose_transition` after the hop (the next step if this does not hold).
   Docs: `copilot.md`, `development.md`. Full suite, ruff, OpenAPI check green. No billed
   call.
+- **T22 (2026-12-03), side step: prompt caching (decision 47).** `build_system_prompt`
+  returns a `SystemPrompt` (`llm/types.py`): the cached part (base, phase prompt and
+  search guidance, glossary, date, calendar) and the rest (record, the hop line, moved out
+  of the phase part, knowledge, style reminder, still last). `OpenRouterProvider` sends
+  `anthropic/` models two text parts with `cache_control` on the first
+  (`serialize_system`); any other model, a plain string or a one-part prompt goes as the
+  one string. `Usage.cached_tokens` from `prompt_tokens_details.cached_tokens`; the log
+  line shows it. The summary call is unchanged (a plain string). `PROMPTS_VERSION` ->
+  `draft-12` (the order changed). Docs: `copilot.md` (flow step 3). Tests: the order and
+  the split, the cached part equal across records, hop and knowledge (not across phases
+  or days), the hop line in the rest, the serializer per model, cached tokens parsed or
+  unknown, the log line, `SystemPrompt` itself, the engine passing it (golden path), the
+  scenarios' prompts. Full suite 1954, ruff and the OpenAPI check green. No billed call:
+  the effect is the user's to see (a short Haiku conversation, `cached_tokens` in the
+  log).

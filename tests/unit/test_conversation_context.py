@@ -1,6 +1,6 @@
 """Context assembly: the system prompt's parts and hygiene, and the message window."""
 
-from datetime import date
+from datetime import date, timedelta
 from uuid import uuid4
 
 import pytest
@@ -24,6 +24,7 @@ from ayo_copilot.conversation.context import (
 )
 from ayo_copilot.conversation.prompt_files import load_prompts
 from ayo_copilot.db.repository import SearchHit
+from ayo_copilot.llm.types import SystemPrompt
 from ayo_copilot.search import SearchResult
 
 PROMPTS = load_prompts()
@@ -90,17 +91,47 @@ def test_parts_come_in_the_spec_order() -> None:
     positions = [
         prompt.index(PROMPTS.base),
         prompt.index(PROMPTS.for_phase("analyse")),
+        prompt.index(PROMPTS.glossary),
         prompt.index("Hoy es viernes"),
         prompt.index("Calendario (para convertir fechas relativas):"),
         prompt.index("<registro_caso>"),
         prompt.index("<referencia>"),
-        prompt.index(PROMPTS.glossary),
         prompt.index(STYLE_REMINDER),
     ]
     assert positions == sorted(positions)
     assert prompt.startswith(PROMPTS.base)
     assert prompt.endswith("\n\n" + STYLE_REMINDER)
     assert prompt.count(STYLE_REMINDER) == 1
+    # Two parts (T22): everything up to the calendar is the cached one.
+    assert isinstance(prompt, SystemPrompt)
+    assert prompt == prompt.cached + "\n\n" + prompt.rest
+    assert prompt.cached.endswith(calendar_block(TODAY))
+    assert prompt.rest.startswith(RECORD_INTRO)
+
+
+def test_the_cached_part_does_not_follow_the_case() -> None:
+    """Same phase and day: the record, a hop, the knowledge change only the rest."""
+    plain = system_prompt(snapshot("analyse"))
+    others = [
+        system_prompt(snapshot("analyse", what="Merma alta", where_="Línea 2")),
+        system_prompt(snapshot("analyse"), phase_changed_from="challenge"),
+        system_prompt(
+            snapshot("analyse"), Knowledge(results=(hit_result("Revisar las boquillas."),))
+        ),
+    ]
+    assert all(other.cached == plain.cached for other in others)
+    assert all(other.rest != plain.rest for other in others)
+    # Another phase or another day is another cached part.
+    assert system_prompt(snapshot("challenge")).cached != plain.cached
+    next_day = build_system_prompt(
+        PROMPTS,
+        snapshot("analyse"),
+        today=TODAY + timedelta(days=1),
+        timezone_name="Europe/Madrid",
+        knowledge=None,
+        field_max_chars=500,
+    )
+    assert next_day.cached != plain.cached
 
 
 def test_phases_without_retrieval_get_no_knowledge_part() -> None:
@@ -118,8 +149,9 @@ def test_phase_change_line_only_after_a_change() -> None:
     line = "La fase acaba de pasar de understand a challenge en este turno"
     assert line in prompt
     assert "mira el registro antes de registrar nada" in prompt
-    assert prompt.index(PROMPTS.for_phase("challenge")) < prompt.index(line)
-    assert prompt.index(line) < prompt.index("Hoy es")
+    # In the rest, after the record, so the cached part stays the next turn's (T22).
+    assert line in prompt.rest and line not in prompt.cached
+    assert prompt.index("<registro_caso>") < prompt.index(line) < prompt.index(STYLE_REMINDER)
 
 
 def test_closed_case_has_no_system_prompt() -> None:

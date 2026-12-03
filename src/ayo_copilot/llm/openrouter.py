@@ -31,6 +31,7 @@ from ayo_copilot.llm.types import (
     TOOL_NAME_PATTERN,
     LLMResponse,
     Message,
+    SystemPrompt,
     ToolCall,
     ToolChoice,
     ToolSpec,
@@ -197,7 +198,9 @@ class OpenRouterProvider:
         temperature: float | None,
         max_tokens: int,
     ) -> dict[str, Any]:
-        wire_messages = [{"role": "system", "content": system}] if system else []
+        wire_messages = (
+            [{"role": "system", "content": serialize_system(system, model)}] if system else []
+        )
         wire_messages.extend(serialize_message(m) for m in messages)
         payload: dict[str, Any] = {
             "model": model,
@@ -246,6 +249,28 @@ class OpenRouterProvider:
 
 
 # --- Serialization ----------------------------------------------------------
+
+# Models that cache only behind explicit `cache_control` markers (Anthropic through
+# OpenRouter). Others cache a repeated prefix by themselves, or not at all, and get the
+# plain string as before (T22).
+CACHE_MARKER_PREFIXES = ("anthropic/",)
+
+
+def serialize_system(system: str, model: str) -> str | list[dict[str, Any]]:
+    """The system message's content: a `SystemPrompt` for a model in
+    `CACHE_MARKER_PREFIXES` goes as two text parts, the cached one marked; anything else
+    as the plain string."""
+    if (
+        isinstance(system, SystemPrompt)
+        and system.cached
+        and system.rest
+        and model.startswith(CACHE_MARKER_PREFIXES)
+    ):
+        return [
+            {"type": "text", "text": system.cached, "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": system.rest},
+        ]
+    return str(system)
 
 
 def serialize_message(message: Message) -> dict[str, Any]:
@@ -493,6 +518,7 @@ def _usage(raw: object) -> Usage:
     if not isinstance(raw, dict):
         return Usage()
     details = raw.get("completion_tokens_details")
+    prompt_details = raw.get("prompt_tokens_details")
     cost = raw.get("cost")
     return Usage(
         prompt_tokens=_count(raw.get("prompt_tokens")),
@@ -500,6 +526,9 @@ def _usage(raw: object) -> Usage:
         total_tokens=_count(raw.get("total_tokens")),
         reasoning_tokens=_count(details.get("reasoning_tokens"))
         if isinstance(details, dict)
+        else None,
+        cached_tokens=_count(prompt_details.get("cached_tokens"))
+        if isinstance(prompt_details, dict)
         else None,
         cost=float(cost)
         if isinstance(cost, (int, float)) and not isinstance(cost, bool) and cost >= 0
@@ -535,9 +564,9 @@ def _log_success(
     usage = result.usage
     logger.info(
         "llm call: outcome=ok status=200 model_requested=%s model_used=%s provider=%s"
-        " attempts=%d retried=%s latency_ms=%d prompt_tokens=%s completion_tokens=%s"
-        " reasoning_tokens=%s cost=%s finish_reason=%s tool_calls=%d tools=%s"
-        " generation_ids=%s",
+        " attempts=%d retried=%s latency_ms=%d prompt_tokens=%s cached_tokens=%s"
+        " completion_tokens=%s reasoning_tokens=%s cost=%s finish_reason=%s tool_calls=%d"
+        " tools=%s generation_ids=%s",
         requested,
         _or_dash(result.model),
         _or_dash(result.upstream_provider),
@@ -545,6 +574,7 @@ def _log_success(
         _joined(retried),
         result.latency_ms,
         _or_dash(usage.prompt_tokens),
+        _or_dash(usage.cached_tokens),
         _or_dash(usage.completion_tokens),
         _or_dash(usage.reasoning_tokens),
         _or_dash(usage.cost),

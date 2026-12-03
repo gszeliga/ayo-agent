@@ -12,11 +12,14 @@ working rules, update this file in that step's commit.
 - **Active (2026-12-01): retrieval quality** (R1-R6, plus R4b). No spec file; diagnosis,
   decisions, plan and log in `plans/retrieval-progress.md`. R1-R3 done; billed runs showed
   retrieval does not help yet. **Next: R4b-1 (hybrid search), brief first.** Chat side
-  step waiting (`plans/chat-progress.md`, "Next"): T22 (prompt caching). T18 (one reply
-  per turn), T21 (the hop cap's refusal kept from the user; `draft-11`), T19 (the validation bar: one clear test plus
-  the user's agreement, a doubt becomes a check in action; decision 45, `draft-10`) and
-  T20 (a summary that hits `SUMMARY_MAX_TOKENS` is `502 summary_truncated`, not stored;
-  decision 46) done.
+  step planned (`plans/chat-progress.md`, "Next"): T23 (the trace per model call:
+  provider, latency, finish reason, reasoning and cached tokens, generation id; and the
+  retrieval time; a migration), brief first. Done: T18 (one reply per turn), T19 (the
+  validation bar: one clear test plus the user's agreement; decision 45, `draft-10`), T20
+  (a summary that hits `SUMMARY_MAX_TOKENS` is `502 summary_truncated`; decision 46), T21
+  (the hop cap's refusal kept from the user; `draft-11`) and T22 (prompt caching: a
+  cached and a variable part, `cache_control` for `anthropic/` models, `cached_tokens` in
+  `Usage` and the log; decision 47, `draft-12`).
 - Done (2026-12-02): `ayo-llm-check` follow-ups L8-L13 (`models --list/--detail/--sort`,
   the scenarios on the engine's prompt files, a run is a whole turn, scenarios from the
   manual conversations); log in `plans/llm-progress.md`. After the second billed run the

@@ -18,7 +18,7 @@ from ayo_copilot.conversation.context import REFERENCE_TAG
 from ayo_copilot.conversation.prompt_files import load_prompts
 from ayo_copilot.dependencies import get_llm_provider
 from ayo_copilot.llm.fake import FakeLLMProvider, text_response, tool_call, tool_calls_response
-from ayo_copilot.llm.types import LLMResponse, Usage
+from ayo_copilot.llm.types import LLMResponse, SystemPrompt, Usage
 from tests.integration.support import store_chunks
 
 pytestmark = pytest.mark.integration
@@ -191,6 +191,9 @@ def test_golden_path_from_a_vague_message_to_a_closed_case(
     assert_offered(calls[0], "understand")
     assert_offered(calls[1], "challenge")
     assert "La fase acaba de pasar de understand a challenge" in calls[1].system
+    # The provider gets the prompt in its two parts (T22); the hop line is in the rest.
+    assert isinstance(calls[1].system, SystemPrompt)
+    assert "La fase acaba de pasar" in calls[1].system.rest
     assert body["reply"] == "Con eso el problema está definido. ¿Qué datos tenéis de la llenadora?"
 
     # 4. challenge: a hypothesis, and a premature move to analyse is refused.

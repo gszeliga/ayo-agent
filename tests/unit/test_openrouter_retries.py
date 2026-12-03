@@ -370,6 +370,7 @@ def test_one_info_line_per_successful_call(caplog: pytest.LogCaptureFixture) -> 
         "retried=http_429,body_502",
         "latency_ms=",  # the second wait is random backoff
         "prompt_tokens=100",
+        "cached_tokens=-",  # not reported
         "completion_tokens=20",
         "reasoning_tokens=5",
         "cost=0.000023",

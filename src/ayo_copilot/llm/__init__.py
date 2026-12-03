@@ -12,7 +12,15 @@ from ayo_copilot.llm.errors import (
     LLMUnavailableError,
 )
 from ayo_copilot.llm.provider import LLMProvider
-from ayo_copilot.llm.types import LLMResponse, Message, ToolCall, ToolChoice, ToolSpec, Usage
+from ayo_copilot.llm.types import (
+    LLMResponse,
+    Message,
+    SystemPrompt,
+    ToolCall,
+    ToolChoice,
+    ToolSpec,
+    Usage,
+)
 
 __all__ = [
     "LLMAuthError",
@@ -26,6 +34,7 @@ __all__ = [
     "LLMResponseError",
     "LLMUnavailableError",
     "Message",
+    "SystemPrompt",
     "ToolCall",
     "ToolChoice",
     "ToolSpec",
