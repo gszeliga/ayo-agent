@@ -12,9 +12,8 @@ working rules, update this file in that step's commit.
 - **Active (2026-12-01): retrieval quality** (R1-R6, plus R4b). No spec file; diagnosis,
   decisions, plan and log in `plans/retrieval-progress.md`. R1-R3 done; billed runs showed
   retrieval does not help yet. **Next: R4b-1 (hybrid search), brief first.** Chat side
-  step in progress (`plans/chat-progress.md`, "Next"): T23 (the trace per model call).
-  T23a done (migration 0005, the engine, `get_case_turns`, the transcript; decision 48);
-  **next: T23b, the Trace tab** (brief in "Next"). The Neon dev branch needs
+  steps done; T23 (the trace per model call: migration 0005, the engine, `get_case_turns`,
+  the transcript, the Trace tab; decision 48) is done. The Neon dev branch needs
   `alembic upgrade head` (direct endpoint, the user's OK) before copilot messages work
   there again. Done: T18 (one reply per turn), T19 (the
   validation bar: one clear test plus the user's agreement; decision 45, `draft-10`), T20

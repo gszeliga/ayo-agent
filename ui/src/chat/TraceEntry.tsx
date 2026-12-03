@@ -5,6 +5,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import type { components } from '@/api/schema'
+import { CopyButton } from '@/components/CopyButton'
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { chunkLink, type FromChat } from '@/document/params'
@@ -15,9 +16,10 @@ import { cn } from '@/lib/utils'
 import { chatCasePath } from '@/paths'
 
 import { formatCost, formatDuration, formatTokens } from './format'
-import { traceFlags } from './trace'
+import { timeSplit, traceFlags, type TimeSplit } from './trace'
 
 type CaseTurn = components['schemas']['CaseTurn']
+type CaseModelCall = components['schemas']['CaseModelCall']
 type CaseToolCall = components['schemas']['CaseToolCall']
 type CaseRetrievedChunk = components['schemas']['CaseRetrievedChunk']
 
@@ -75,9 +77,12 @@ export function TraceEntry({ caseId, turn, open, onOpenChange, focused, focusNon
                 formatDuration(trace.duration_ms, language),
               ].join(' · ')}
             </span>
-            {(flags.capped || flags.retrievalFailed || flags.refused > 0) && (
+            {(flags.capped || flags.retrievalFailed || flags.refused > 0 || flags.cutOff > 0) && (
               <span className="flex flex-wrap gap-1.5">
                 {flags.capped && <Badge variant="warning">{t('trace.capped')}</Badge>}
+                {flags.cutOff > 0 && (
+                  <Badge variant="warning">{t('trace.cutOff', { count: flags.cutOff })}</Badge>
+                )}
                 {flags.retrievalFailed && (
                   <Badge variant="warning">{t('trace.retrievalFailed')}</Badge>
                 )}
@@ -124,6 +129,19 @@ export function TraceEntry({ caseId, turn, open, onOpenChange, focused, focusNon
               </ul>
             )}
           </div>
+          <div role="group" aria-label={t('trace.modelCalls')} className="space-y-1.5">
+            <h3 className="text-xs font-semibold">{t('trace.modelCalls')}</h3>
+            {trace.calls.length === 0 ? (
+              <p className="text-muted-foreground text-xs italic">{t('trace.callsNotRecorded')}</p>
+            ) : (
+              <ol className="space-y-2">
+                {trace.calls.map((call, i) => (
+                  <ModelCallRow key={i} n={i + 1} call={call} t={t} language={language} />
+                ))}
+              </ol>
+            )}
+          </div>
+          <TimeBar split={timeSplit(trace)} t={t} language={language} />
           <dl className="text-muted-foreground grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
             <dt>{t('trace.detail.model')}</dt>
             <dd className="text-foreground font-mono break-all">
@@ -169,6 +187,133 @@ function tokensLine(
     in: String(usage.prompt_tokens),
     out: String(usage.completion_tokens),
   })
+}
+
+function ModelCallRow({
+  n,
+  call,
+  t,
+  language,
+}: {
+  n: number
+  call: CaseModelCall
+  t: ChatT
+  language: Language
+}) {
+  const head = [
+    t(`phase.${call.phase}`),
+    ...[call.model, call.provider].filter((value) => value !== null),
+    formatDuration(call.latency_ms, language),
+    ...(call.attempts > 1 ? [t('trace.call.attempts', { count: call.attempts })] : []),
+  ]
+  const tokens = [
+    ...(call.prompt_tokens !== null
+      ? [
+          t('trace.call.tokensIn', { n: String(call.prompt_tokens) }) +
+            (call.cached_tokens !== null
+              ? ` (${t('trace.call.cached', { n: String(call.cached_tokens) })})`
+              : ''),
+        ]
+      : []),
+    ...(call.completion_tokens !== null
+      ? [
+          t('trace.call.tokensOut', { n: String(call.completion_tokens) }) +
+            (call.reasoning_tokens !== null
+              ? ` (${t('trace.call.reasoning', { n: String(call.reasoning_tokens) })})`
+              : ''),
+        ]
+      : []),
+    ...(call.cost !== null ? [formatCost(call.cost, language)] : []),
+    t('trace.call.toolCalls', { count: call.tool_calls }),
+  ]
+  return (
+    <li aria-label={t('trace.call.label', { n })} className="space-y-0.5 text-xs">
+      <div className="flex flex-wrap items-baseline gap-x-1.5">
+        <span className="font-semibold">{n}.</span>
+        <span className="min-w-0 break-all">{head.join(' · ')}</span>
+        {call.finish_reason === 'length' && (
+          <Badge variant="warning">{t('trace.call.cutOff')}</Badge>
+        )}
+      </div>
+      <div className="text-muted-foreground">
+        {tokens.join(' · ')}
+        {call.finish_reason !== null && (
+          <>
+            {' · '}
+            <Trans
+              t={t}
+              i18nKey="trace.call.finish"
+              components={{ reason: <code className="font-mono">{call.finish_reason}</code> }}
+            />
+          </>
+        )}
+      </div>
+      {call.generation_id !== null && (
+        <div className="text-muted-foreground flex items-center gap-1">
+          <span className="sr-only">{t('trace.call.generation')}</span>
+          <code className="min-w-0 truncate font-mono" title={call.generation_id}>
+            {call.generation_id}
+          </code>
+          <CopyButton
+            value={call.generation_id}
+            label={t('trace.call.copyGeneration')}
+            className="size-6"
+          />
+        </div>
+      )}
+    </li>
+  )
+}
+
+const TIME_PARTS = [
+  { key: 'model', swatch: 'bg-primary' },
+  { key: 'embed', swatch: 'bg-warning' },
+  { key: 'search', swatch: 'bg-success' },
+  { key: 'other', swatch: 'bg-muted-foreground/40' },
+] as const
+
+/** The turn's duration split in a bar, with the figures beside it (the bar alone is hidden). */
+function TimeBar({
+  split,
+  t,
+  language,
+}: {
+  split: TimeSplit | null
+  t: ChatT
+  language: Language
+}) {
+  if (split === null) return null
+  const total = split.model + split.embed + split.search + split.other
+  return (
+    <div role="group" aria-label={t('trace.time.title')} className="space-y-1.5">
+      <h3 className="text-xs font-semibold">{t('trace.time.title')}</h3>
+      {total > 0 && (
+        <div aria-hidden="true" className="bg-muted flex h-2 overflow-hidden rounded-full">
+          {TIME_PARTS.map(({ key, swatch }) =>
+            split[key] > 0 ? (
+              <div
+                key={key}
+                data-part={key}
+                className={swatch}
+                style={{ width: `${String((split[key] / total) * 100)}%` }}
+              />
+            ) : null,
+          )}
+        </div>
+      )}
+      <ul className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+        {TIME_PARTS.map(({ key, swatch }) => (
+          <li key={key} className="flex items-center gap-1">
+            <span aria-hidden="true" className={cn('size-2 rounded-full', swatch)} />
+            {t(`trace.time.${key}`)}{' '}
+            <span className="text-foreground tabular-nums">
+              {formatDuration(split[key], language)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 function ToolCallRow({ call, t }: { call: CaseToolCall; t: ChatT }) {

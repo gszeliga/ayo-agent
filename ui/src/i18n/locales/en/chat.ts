@@ -238,6 +238,34 @@ export const chat = {
     },
     notReported: 'Not reported',
     tokensInOut: '{{total}} ({{in}} in, {{out}} out)',
+    // A badge: calls that stopped at the output cap (finish reason `length`).
+    cutOff_one: '{{count}} hit the token cap',
+    cutOff_other: '{{count}} hit the token cap',
+    modelCalls: 'Model calls',
+    callsNotRecorded: 'Not recorded: this turn is older than the per-call trace.',
+    call: {
+      label: 'Call {{n}}',
+      attempts_one: '{{count}} attempt',
+      attempts_other: '{{count}} attempts',
+      tokensIn: '{{n}} in',
+      cached: '{{n}} cached',
+      tokensOut: '{{n}} out',
+      reasoning: '{{n}} reasoning',
+      toolCalls_one: '{{count}} tool call',
+      toolCalls_other: '{{count}} tool calls',
+      // <reason/> is the provider's finish reason (stop, tool_calls, length...), in monospace.
+      finish: 'finish: <reason/>',
+      cutOff: 'Token cap hit',
+      generation: 'Generation id',
+      copyGeneration: 'Copy generation id',
+    },
+    time: {
+      title: 'Where the time went',
+      model: 'Model calls',
+      embed: 'Embedding',
+      search: 'Search',
+      other: 'Other',
+    },
   },
   // `structuredSummary.ts`: the Summary tab and the Markdown export.
   structured: {

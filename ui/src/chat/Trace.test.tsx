@@ -170,6 +170,88 @@ test('each entry sums up its turn, newest first, the newest open', async () => {
   expect(within(inspector).getByText(/Never shown: chunk text, tool arguments/)).toBeVisible()
 })
 
+const CALLS_TURN = withTrace(makeTurn(4, { phase: 'challenge', phaseAfter: 'analyse' }), {
+  duration_ms: 9000,
+  embed_ms: 5687,
+  search_ms: 40,
+  calls: [
+    {
+      phase: 'challenge',
+      model: 'deepseek/deepseek-v4.1-flash-1017',
+      provider: 'DeepInfra',
+      latency_ms: 1830,
+      attempts: 2,
+      finish_reason: 'length',
+      prompt_tokens: 7840,
+      cached_tokens: 6400,
+      completion_tokens: 312,
+      reasoning_tokens: 190,
+      cost: 0.00041,
+      generation_id: 'gen-1764761234-AbCdEf',
+      tool_calls: 2,
+    },
+    {
+      phase: 'analyse',
+      model: null,
+      provider: null,
+      latency_ms: 900,
+      attempts: 1,
+      finish_reason: null,
+      prompt_tokens: null,
+      cached_tokens: null,
+      completion_tokens: null,
+      reasoning_tokens: null,
+      cost: null,
+      generation_id: null,
+      tool_calls: 0,
+    },
+  ],
+})
+
+test('model calls: one row each, the token cap flagged, and where the time went', async () => {
+  screenWidth(true)
+  const { inspector, user } = await openTrace(cases([makeTurn(1), CALLS_TURN]))
+
+  const turn = entry(inspector, 4)
+  expect(within(toggleOf(turn)).getByText('1 hit the token cap')).toBeVisible()
+  const calls = within(turn).getByRole('group', { name: 'Model calls' })
+  const [first, second] = within(calls).getAllByRole('listitem')
+  expect(first).toHaveAccessibleName('Call 1')
+  expect(first).toHaveTextContent(
+    '1.Challenge · deepseek/deepseek-v4.1-flash-1017 · DeepInfra · 1.8 s · 2 attempts' +
+      'Token cap hit' +
+      '7840 in (6400 cached) · 312 out (190 reasoning) · $0.0004 · 2 tool calls · finish: length',
+  )
+  expect(within(first as HTMLElement).getByText('length').tagName).toBe('CODE')
+  expect(second).toHaveTextContent('2.Analyse · 900 ms0 tool calls')
+  expect(within(second as HTMLElement).queryByRole('button')).toBeNull()
+
+  await user.click(within(first as HTMLElement).getByRole('button', { name: 'Copy generation id' }))
+  expect(await navigator.clipboard.readText()).toBe('gen-1764761234-AbCdEf')
+
+  const time = within(turn).getByRole('group', { name: 'Where the time went' })
+  expect(
+    within(time)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent),
+  ).toEqual(['Model calls 2.7 s', 'Embedding 5.7 s', 'Search 40 ms', 'Other 543 ms'])
+  expect(await a11yViolations(inspector)).toEqual([])
+})
+
+test('a turn recorded before the per-call trace says so and has no time bar', async () => {
+  screenWidth(true)
+  const { inspector } = await openTrace(cases([makeTurn(1)]))
+
+  const turn = entry(inspector, 1)
+  expect(
+    within(within(turn).getByRole('group', { name: 'Model calls' })).getByText(
+      'Not recorded: this turn is older than the per-call trace.',
+    ),
+  ).toBeVisible()
+  expect(within(turn).queryByRole('group', { name: 'Where the time went' })).toBeNull()
+  expect(within(toggleOf(turn)).queryByText(/token cap/)).toBeNull()
+})
+
 test('entries open and close, and stay so when switching tabs', async () => {
   screenWidth(true)
   const { user, inspector } = await openTrace(cases([makeTurn(1), makeTurn(2)]))
@@ -449,6 +531,31 @@ describe('in Spanish', () => {
     expect(details).toHaveTextContent('9,7k tokens (9000 de entrada, 700 de salida)')
     expect(details).toHaveTextContent('0,0084 $')
     expect(within(inspector).getByText(/^Nunca se muestran el texto de los chunks/)).toBeVisible()
+  })
+
+  test('model calls and the time split are Spanish', async () => {
+    screenWidth(true)
+    const { inspector } = await openTraceEs(cases([makeTurn(1), CALLS_TURN]))
+
+    const turn = entryEs(inspector, 4)
+    expect(within(toggleOf(turn)).getByText('1 llegó al límite de tokens')).toBeVisible()
+    const [first] = within(
+      within(turn).getByRole('group', { name: 'Llamadas al modelo' }),
+    ).getAllByRole('listitem')
+    expect(first).toHaveAccessibleName('Llamada 1')
+    expect(first).toHaveTextContent(
+      '1,8 s · 2 intentosLímite de tokens alcanzado7840 de entrada (6400 en caché) · 312 de' +
+        ' salida (190 de razonamiento) · 0,0004 $ · 2 llamadas a herramientas · fin: length',
+    )
+    expect(
+      within(first as HTMLElement).getByRole('button', { name: 'Copiar el id de generación' }),
+    ).toBeVisible()
+    const time = within(turn).getByRole('group', { name: 'En qué se fue el tiempo' })
+    expect(
+      within(time)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Llamadas al modelo 2,7 s', 'Embeddings 5,7 s', 'Búsqueda 40 ms', 'Resto 543 ms'])
   })
 
   test('retrieved chunks, nothing reported and the totals are Spanish', async () => {

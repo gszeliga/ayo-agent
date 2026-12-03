@@ -39,11 +39,7 @@ all of them joined) is done and checked live. Proposed side steps, each briefed 
 summary failure when the output cap is hit (done 2026-12-03, decision 46); **T21** never tell the user about a refused transition (done
 2026-12-03). **T22** prompt caching (done 2026-12-03, decision 47). **T23** the trace per
 model call, split (decision 48): T23a (migration 0005, the engine, the API, the
-transcript) done 2026-12-03; **T23b next**: the Trace tab, a table with one row per call
-(phase, model or provider, ms, tokens in / cached / out / reasoning, finish reason with a
-badge on `length`, cost; the generation id copyable) and a bar splitting the turn's
-duration into model calls, embedding, search and the rest; "Calls not recorded" for
-older turns; both languages, MSW fixtures, `pnpm check`. The Neon dev branch is at 0004:
+transcript) and T23b (the Trace tab) done 2026-12-03. The Neon dev branch is at 0004:
 `alembic upgrade head` there (direct endpoint) needs the user's OK; until then its
 copilot messages and case turn pages fail. Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
 Retrieval quality continues as its own milestone: `plans/retrieval-progress.md`.
@@ -1207,3 +1203,15 @@ state). The summary prompt has never run against a real model.
   API (all fields, an old row), transcript. Full suite, ruff, OpenAPI check and
   `pnpm check` green. No billed call. Not run: `alembic upgrade head` on the Neon dev
   branch (the user's OK).
+- **T23b (2026-12-03), side step: the Trace tab shows each model call.** A "Model calls"
+  group per turn: one row per call (a list, not a table: the inspector is narrow): phase,
+  model, provider, duration, attempts when more than one, a "Token cap hit" badge on
+  `length`; then tokens in (cached) / out (reasoning), cost, tool call count and the
+  finish reason in monospace; the generation id with a copy button. A "Where the time
+  went" group: a bar (hidden from screen readers) and the figures for model calls (the
+  latencies summed), embedding, search and the rest (`timeSplit` in `chat/trace.ts`). The
+  summary line gets a "N hit the token cap" badge (`traceFlags.cutOff`). A turn recorded
+  before T23a says "Not recorded" and has no time bar. Copy in English and Spanish. Tests:
+  the rows, the badge, copying the id, the time figures, an old turn, Spanish, axe.
+  `pnpm check` green (714 tests). No API change, no billed call. Not checked by eye in a
+  browser.

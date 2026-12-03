@@ -8,17 +8,44 @@ type CaseDetail = components['schemas']['CaseDetail']
 type CaseTrace = components['schemas']['CaseTrace']
 type LLMUsage = components['schemas']['LLMUsage']
 
-/** What a turn's badges say: a capped turn, a failed retrieval, refused tool calls. */
+/**
+ * What a turn's badges say: a capped turn, a failed retrieval, refused tool calls, model
+ * calls cut off at the output cap.
+ */
 export function traceFlags(trace: CaseTrace): {
   capped: boolean
   retrievalFailed: boolean
   refused: number
+  cutOff: number
 } {
   return {
     capped: trace.capped,
     retrievalFailed: trace.retrieval_error !== null,
     refused: trace.tool_calls.filter((call) => !call.ok).length,
+    cutOff: trace.calls.filter((call) => call.finish_reason === 'length').length,
   }
+}
+
+export interface TimeSplit {
+  model: number
+  embed: number
+  search: number
+  other: number
+}
+
+/**
+ * Where a turn's time went, in ms: its model calls (their latencies summed), embedding and
+ * search, and the rest (tools, the database, the engine). Null for a turn recorded before
+ * the per-call trace, which has neither calls nor times.
+ */
+export function timeSplit(trace: CaseTrace): TimeSplit | null {
+  if (trace.calls.length === 0 && trace.embed_ms === null && trace.search_ms === null) {
+    return null
+  }
+  const model = trace.calls.reduce((sum, call) => sum + call.latency_ms, 0)
+  const embed = trace.embed_ms ?? 0
+  const search = trace.search_ms ?? 0
+  return { model, embed, search, other: Math.max(0, trace.duration_ms - model - embed - search) }
 }
 
 function minus(total: number | null, part: number | null): number | null {
