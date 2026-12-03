@@ -76,9 +76,9 @@ At startup the app logs the database's schema revision (Alembic's `alembic_versi
 against the one the code expects (`SCHEMA_REVISIONS` in `src/ayo_copilot/db/schema.py`):
 
 ```text
-database schema: revision 0004 (current)
-database schema: revision 0003, outdated (code expects 0004): run `uv run alembic upgrade head`
-database schema: revision 0005 unknown to this code (expects 0004): the database is newer
+database schema: revision 0005 (current)
+database schema: revision 0004, outdated (code expects 0005): run `uv run alembic upgrade head`
+database schema: revision 0006 unknown to this code (expects 0005): the database is newer
   than the code, or was migrated from another branch
 database schema: no Alembic revision recorded: run `uv run alembic upgrade head`
 ```
@@ -86,3 +86,7 @@ database schema: no Alembic revision recorded: run `uv run alembic upgrade head`
 All but the first are warnings, and the app still starts: an outdated schema fails only
 where the code needs what is missing. A database without the `chunks` table stops startup
 as before. Against Neon, run the migrations on the direct endpoint (see above).
+
+An outdated schema can fail more than that: since 0005 (2026-12-03) every committed turn
+writes and reads `turn_traces.calls`, so on a database still at 0004 every copilot
+message and every page of a case's turns fails until it is migrated.

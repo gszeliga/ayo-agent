@@ -521,6 +521,7 @@ def add_turn(
     phases: tuple[str, str] = ("understand", "understand"),
     tool_calls: list[dict[str, Any]] | None = None,
     retrieved: list[dict[str, Any]] | None = None,
+    calls: list[dict[str, Any]] | None = None,
     annotation: bool = False,
     **trace: Any,
 ) -> None:
@@ -551,16 +552,19 @@ def add_turn(
             "retrieval_error": None,
             "capped": False,
             "duration_ms": 100 + turn_no,
+            "embed_ms": None,
+            "search_ms": None,
             **trace,
         }
         conn.execute(
             "insert into turn_traces (problem_id, turn_no, phase_before, phase_after, model,"
             " prompts_version, llm_calls, prompt_tokens, completion_tokens, total_tokens, cost,"
-            " tool_calls, retrieved, retrieval_error, capped, duration_ms, created_at)"
+            " tool_calls, retrieved, retrieval_error, capped, duration_ms, calls, embed_ms,"
+            " search_ms, created_at)"
             " values (%(problem_id)s, %(turn_no)s, %(before)s, %(after)s, %(model)s,"
             " %(prompts_version)s, %(llm_calls)s, %(prompt_tokens)s, %(completion_tokens)s,"
             " %(total_tokens)s, %(cost)s, %(tool_calls)s, %(retrieved)s, %(retrieval_error)s,"
-            " %(capped)s, %(duration_ms)s,"
+            " %(capped)s, %(duration_ms)s, %(calls)s, %(embed_ms)s, %(search_ms)s,"
             " timestamptz '2026-11-13 09:00:30+00' + %(turn_no)s * interval '1 minute')",
             {
                 **values,
@@ -570,6 +574,7 @@ def add_turn(
                 "after": after,
                 "tool_calls": Jsonb(tool_calls or []),
                 "retrieved": Jsonb(retrieved or []),
+                "calls": Jsonb(calls or []),
             },
         )
 
@@ -617,6 +622,26 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
         cost=Decimal("0.0021"),
         capped=True,
         retrieval_error="embedding_failed",
+        calls=[
+            {
+                "phase": "challenge",
+                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "provider": "DeepInfra",
+                "latency_ms": 1830,
+                "attempts": 2,
+                "finish_reason": "length",
+                "prompt_tokens": 7840,
+                "cached_tokens": 6400,
+                "completion_tokens": 312,
+                "reasoning_tokens": 190,
+                "cost": 0.00041,
+                "generation_id": "gen-1",
+                "tool_calls": 3,
+            },
+            {"phase": "analyse", "latency_ms": 900, "tool_calls": 0},
+        ],
+        embed_ms=5687,
+        search_ms=40,
     )
 
     response = list_turns(client, problem_id)
@@ -701,8 +726,64 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
                 },
             ],
             "retrieved": [],
+            "calls": [
+                {
+                    "phase": "challenge",
+                    "model": "deepseek/deepseek-v4.1-flash-1017",
+                    "provider": "DeepInfra",
+                    "latency_ms": 1830,
+                    "attempts": 2,
+                    "finish_reason": "length",
+                    "prompt_tokens": 7840,
+                    "cached_tokens": 6400,
+                    "completion_tokens": 312,
+                    "reasoning_tokens": 190,
+                    "cost": 0.00041,
+                    "generation_id": "gen-1",
+                    "tool_calls": 3,
+                },
+                {
+                    "phase": "analyse",
+                    "model": None,
+                    "provider": None,
+                    "latency_ms": 900,
+                    "attempts": 1,
+                    "finish_reason": None,
+                    "prompt_tokens": None,
+                    "cached_tokens": None,
+                    "completion_tokens": None,
+                    "reasoning_tokens": None,
+                    "cost": None,
+                    "generation_id": None,
+                    "tool_calls": 0,
+                },
+            ],
+            "embed_ms": 5687,
+            "search_ms": 40,
         },
     }
+
+
+def test_old_trace_rows_have_no_calls_or_times(client: TestClient, db_pool: ConnectionPool) -> None:
+    """Rows written before migration 0005 read back with the column defaults."""
+    problem_id, _ = add_case(db_pool)
+    with db_pool.connection() as conn:
+        conn.execute(
+            "insert into turn_traces (problem_id, turn_no, phase_before, phase_after,"
+            " prompts_version, llm_calls, duration_ms) values (%s, 1, 'understand',"
+            " 'understand', 'draft-1', 1, 100)",
+            (problem_id,),
+        )
+        conn.execute(
+            "insert into problem_events (problem_id, role, event_type, content, state_at_time)"
+            " values (%s, 'user', 'message', 'Hola', 'understand'),"
+            " (%s, 'assistant', 'message', 'Hola', 'understand')",
+            (problem_id, problem_id),
+        )
+
+    trace = list_turns(client, problem_id).json()["items"][0]["trace"]
+
+    assert (trace["calls"], trace["embed_ms"], trace["search_ms"]) == ([], None, None)
 
 
 def test_old_trace_rows_have_no_target(client: TestClient, db_pool: ConnectionPool) -> None:

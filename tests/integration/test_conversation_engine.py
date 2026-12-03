@@ -238,6 +238,12 @@ def test_accepted_transition_runs_the_next_call_under_the_new_phase(
         "challenge",
         2,
     )
+    # One entry per call, each in the phase it ran in (T23); neither phase searches.
+    assert [(c["phase"], c["tool_calls"]) for c in trace["calls"]] == [
+        ("understand", 5),
+        ("challenge", 0),
+    ]
+    assert (trace["embed_ms"], trace["search_ms"]) == (None, None)
 
 
 # --- 3. a rejected transition --------------------------------------------------------------
@@ -678,8 +684,11 @@ def test_embedding_failure_continues_without_knowledge(db_pool: ConnectionPool) 
     advance_case(db_pool, problem_id, "analyse")
     embedder = FailingEmbedder()
     llm = FakeLLMProvider([text_response("No puedo consultar la base ahora.")])
+    ticks = iter(range(100))
 
-    result = make_engine(db_pool, llm, embedder=embedder).handle_turn(problem_id, "¿Causa?")
+    result = make_engine(
+        db_pool, llm, embedder=embedder, monotonic=lambda: float(next(ticks))
+    ).handle_turn(problem_id, "¿Causa?")
 
     assert result.reply == "No puedo consultar la base ahora."
     assert len(embedder.query_calls) == 1
@@ -687,6 +696,8 @@ def test_embedding_failure_continues_without_knowledge(db_pool: ConnectionPool) 
     trace = traces(db_pool, problem_id)[-1]
     assert trace["retrieval_error"] == RETRIEVAL_EMBEDDING_FAILED
     assert trace["retrieved"] == []
+    # The failed embedding's time counts as embedding: one tick of the clock (T23).
+    assert (trace["embed_ms"], trace["search_ms"]) == (1000, 0)
     assert "unreachable" not in json.dumps(trace)
 
 
@@ -770,8 +781,19 @@ def test_trace_and_log_hold_metrics_and_no_content(
                 tool_call("log_event", {"event_type": "hypothesis", "content": SENTINEL}),
                 tool_call("nada", {"x": SENTINEL}, call_id="c2"),
                 text=f"Pienso {SENTINEL}",
-                usage=Usage(prompt_tokens=100, completion_tokens=20, total_tokens=120, cost=0.25),
+                usage=Usage(
+                    prompt_tokens=100,
+                    completion_tokens=20,
+                    total_tokens=120,
+                    cost=0.25,
+                    cached_tokens=80,
+                    reasoning_tokens=12,
+                ),
                 model="modelo-a",
+                upstream_provider="Proveedor-A",
+                latency_ms=1830,
+                attempts=2,
+                generation_id="gen-a",
             ),
             text_response(
                 f"Listo {SENTINEL}",
@@ -799,10 +821,44 @@ def test_trace_and_log_hold_metrics_and_no_content(
         {"name": "log_event", "ok": True, "error_code": None},
         {"name": "nada", "ok": False, "error_code": "unknown_tool"},
     ]
+    assert trace["calls"] == [
+        {
+            "phase": "analyse",
+            "model": "modelo-a",
+            "provider": "Proveedor-A",
+            "latency_ms": 1830,
+            "attempts": 2,
+            "finish_reason": "tool_calls",
+            "prompt_tokens": 100,
+            "cached_tokens": 80,
+            "completion_tokens": 20,
+            "reasoning_tokens": 12,
+            "cost": 0.25,
+            "generation_id": "gen-a",
+            "tool_calls": 2,
+        },
+        {
+            "phase": "analyse",
+            "model": "modelo-b",
+            "provider": None,
+            "latency_ms": 0,
+            "attempts": 1,
+            "finish_reason": "stop",
+            "prompt_tokens": 150,
+            "cached_tokens": None,
+            "completion_tokens": 30,
+            "reasoning_tokens": None,
+            "cost": 0.5,
+            "generation_id": None,
+            "tool_calls": 0,
+        },
+    ]
+    # analyse searched once: both times measured, as whole milliseconds.
+    assert isinstance(trace["embed_ms"], int) and isinstance(trace["search_ms"], int)
     assert [UUID(r["chunk_id"]) for r in trace["retrieved"]] == chunk_ids
     assert all(set(r) == {"chunk_id", "similarity", "doc_id"} for r in trace["retrieved"])
     messages = [record.getMessage() for record in caplog.records]
-    assert any("turn committed" in message for message in messages)
+    assert any("turn committed" in m and " embed_ms=" in m for m in messages)
     assert not any(SENTINEL in message for message in messages)
 
 

@@ -14,7 +14,7 @@ from uuid import UUID
 
 from ayo_copilot.conversation.case import Event
 from ayo_copilot.conversation.store import SessionView
-from ayo_copilot.db.conversations import StoredTrace, ToolCallTrace
+from ayo_copilot.db.conversations import ModelCallTrace, StoredTrace, ToolCallTrace
 
 DEFAULT_OUT = Path("eval/conversations")
 
@@ -143,6 +143,8 @@ def _turn(turn: _Turn) -> list[str]:
         f"{trace.duration_ms} ms",
         f"retrieved {len(trace.retrieved)}",
     ]
+    if trace.embed_ms is not None or trace.search_ms is not None:
+        metrics.append(f"embed {_or_na(trace.embed_ms)} ms / search {_or_na(trace.search_ms)} ms")
     if trace.retrieval_error:
         metrics.append(f"retrieval error: {trace.retrieval_error}")
     if trace.capped:
@@ -163,7 +165,39 @@ def _turn(turn: _Turn) -> list[str]:
     for event in turn.annotations:
         lines.append(f"- Recorded {event.event_type}: {_one_line(event.content)}")
     lines.append(f"- {' · '.join(metrics)}")
+    lines += _calls(trace.calls)
     return lines
+
+
+def _calls(calls: Sequence[ModelCallTrace]) -> list[str]:
+    """One row per model call (T23); nothing for turns recorded before they were stored."""
+    if not calls:
+        return []
+    lines = [
+        "",
+        "| # | Phase | Model · provider | ms | Tokens in (cached) / out (reasoning) | Finish"
+        " | Tools | Cost |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for n, call in enumerate(calls, start=1):
+        model = " · ".join(v for v in (call.model, call.provider) if v) or "n/a"
+        tokens = (
+            f"{_or_na(call.prompt_tokens)} ({_or_na(call.cached_tokens)})"
+            f" / {_or_na(call.completion_tokens)} ({_or_na(call.reasoning_tokens)})"
+        )
+        attempts = f" ({call.attempts} attempts)" if call.attempts > 1 else ""
+        finish = call.finish_reason or "n/a"
+        if finish == "length":
+            finish = "**length**"
+        lines.append(
+            f"| {n} | {call.phase} | {_cell(model)} | {call.latency_ms}{attempts} | {tokens}"
+            f" | {finish} | {call.tool_calls} | {_cost([call.cost])} |"
+        )
+    return lines
+
+
+def _or_na(value: int | None) -> str:
+    return "n/a" if value is None else str(value)
 
 
 def _final_case(view: SessionView) -> list[str]:

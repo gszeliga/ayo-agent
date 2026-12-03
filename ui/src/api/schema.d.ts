@@ -854,6 +854,92 @@ export interface components {
             web_session_id: string | null;
         };
         /**
+         * CaseModelCall
+         * @description One model call of the turn: content-free metadata as the provider reported it, never
+         *     the prompt, text, tool arguments or reasoning.
+         */
+        CaseModelCall: {
+            /**
+             * Attempts
+             * @description Requests made, retries included.
+             * @example 1
+             */
+            attempts: number;
+            /**
+             * Cached Tokens
+             * @description Of the input tokens, those read from the provider's prompt cache; null if not reported.
+             * @example 6400
+             */
+            cached_tokens: number | null;
+            /**
+             * Completion Tokens
+             * @description Output tokens, reasoning included; null if not reported.
+             * @example 312
+             */
+            completion_tokens: number | null;
+            /**
+             * Cost
+             * @description Cost in US dollars; null if not reported.
+             * @example 0.00041
+             */
+            cost: number | null;
+            /**
+             * Finish Reason
+             * @description Why the model stopped: `stop`, `tool_calls`, `length` (it hit `LLM_MAX_TOKENS`, reasoning included), ...; null if not reported.
+             * @example tool_calls
+             */
+            finish_reason: string | null;
+            /**
+             * Generation Id
+             * @description OpenRouter's id for the call, to look it up in its activity log; null if not reported.
+             * @example gen-1764761234-AbCdEf
+             */
+            generation_id: string | null;
+            /**
+             * Latency Ms
+             * @description How long the call took, retries and waits included.
+             * @example 1830
+             */
+            latency_ms: number;
+            /**
+             * Model
+             * @description The model that answered; null if not reported.
+             * @example deepseek/deepseek-v4.1-flash-1017
+             */
+            model: string | null;
+            /**
+             * Phase
+             * @description The phase the call ran in (a turn that changes phase has calls in two).
+             * @example challenge
+             * @enum {string}
+             */
+            phase: "understand" | "challenge" | "analyse" | "action" | "followup" | "closed";
+            /**
+             * Prompt Tokens
+             * @description Input tokens; null if not reported.
+             * @example 7840
+             */
+            prompt_tokens: number | null;
+            /**
+             * Provider
+             * @description The upstream provider OpenRouter routed the call to; null if not reported.
+             * @example DeepInfra
+             */
+            provider: string | null;
+            /**
+             * Reasoning Tokens
+             * @description Of the output tokens, those spent reasoning; null if not reported.
+             * @example 190
+             */
+            reasoning_tokens: number | null;
+            /**
+             * Tool Calls
+             * @description Tool calls the response made: the next ones in the trace's `tool_calls`, in order.
+             * @example 2
+             */
+            tool_calls: number;
+        };
+        /**
          * CasePage
          * @description A page of cases.
          */
@@ -1025,6 +1111,11 @@ export interface components {
          */
         CaseTrace: {
             /**
+             * Calls
+             * @description The turn's model calls, in order; empty for turns recorded before they were stored (2026-12-03).
+             */
+            calls: components["schemas"]["CaseModelCall"][];
+            /**
              * Capped
              * @description The turn hit `MAX_TOOL_ROUNDS` or `TURN_TIMEOUT_SECONDS` and ended with the fallback message.
              * @example false
@@ -1036,6 +1127,12 @@ export interface components {
              * @example 2450
              */
             duration_ms: number;
+            /**
+             * Embed Ms
+             * @description Time spent embedding the turn's knowledge searches, summed (a failed embedding included); null when the turn did not search, or was recorded before it was stored.
+             * @example 420
+             */
+            embed_ms: number | null;
             /**
              * Model
              * @description The model that answered; null if no call returned.
@@ -1059,6 +1156,12 @@ export interface components {
              * @description The chunks retrieved, in the order the copilot saw them; empty when the phase does not search.
              */
             retrieved: components["schemas"]["CaseRetrievedChunk"][];
+            /**
+             * Search Ms
+             * @description Time spent in the vector search of those searches, summed; null as `embed_ms`.
+             * @example 35
+             */
+            search_ms: number | null;
             /**
              * Tool Calls
              * @description The tool calls, in order.

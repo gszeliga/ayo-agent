@@ -72,6 +72,83 @@ class ToolCallTrace:
         )
 
 
+def _count(value: object) -> int | None:
+    """A stored count, or None when missing or not a non-negative integer."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
+
+
+@dataclass(frozen=True)
+class ModelCallTrace:
+    """One model call of a turn: content-free metadata, never text, arguments, reasoning
+    or the prompt (T23)."""
+
+    phase: Phase
+    model: str | None = None
+    provider: str | None = None
+    latency_ms: int = 0
+    attempts: int = 1
+    finish_reason: str | None = None
+    prompt_tokens: int | None = None
+    cached_tokens: int | None = None
+    completion_tokens: int | None = None
+    reasoning_tokens: int | None = None
+    cost: float | None = None
+    # OpenRouter's `gen-...` id, to look the call up in its activity log.
+    generation_id: str | None = None
+    # How many tool calls the response made; they are the next ones in the turn's
+    # `tool_calls`, in order.
+    tool_calls: int = 0
+
+    def as_json(self) -> dict[str, object]:
+        return {
+            "phase": self.phase,
+            "model": self.model,
+            "provider": self.provider,
+            "latency_ms": self.latency_ms,
+            "attempts": self.attempts,
+            "finish_reason": self.finish_reason,
+            "prompt_tokens": self.prompt_tokens,
+            "cached_tokens": self.cached_tokens,
+            "completion_tokens": self.completion_tokens,
+            "reasoning_tokens": self.reasoning_tokens,
+            "cost": self.cost,
+            "generation_id": self.generation_id,
+            "tool_calls": self.tool_calls,
+        }
+
+    @classmethod
+    def from_json(cls, data: Mapping[str, Any]) -> "ModelCallTrace | None":
+        """None for an entry without a known phase (never written by this code)."""
+        phase = data.get("phase")
+        if phase not in PHASES:
+            return None
+
+        def text(key: str) -> str | None:
+            value = data.get(key)
+            return value if isinstance(value, str) else None
+
+        cost = data.get("cost")
+        return cls(
+            phase=phase,
+            model=text("model"),
+            provider=text("provider"),
+            latency_ms=_count(data.get("latency_ms")) or 0,
+            attempts=_count(data.get("attempts")) or 1,
+            finish_reason=text("finish_reason"),
+            prompt_tokens=_count(data.get("prompt_tokens")),
+            cached_tokens=_count(data.get("cached_tokens")),
+            completion_tokens=_count(data.get("completion_tokens")),
+            reasoning_tokens=_count(data.get("reasoning_tokens")),
+            cost=float(cost)
+            if isinstance(cost, (int, float)) and not isinstance(cost, bool) and cost >= 0
+            else None,
+            generation_id=text("generation_id"),
+            tool_calls=_count(data.get("tool_calls")) or 0,
+        )
+
+
 @dataclass(frozen=True)
 class RetrievedTrace:
     """One retrieved chunk: ids and similarity, never its text."""
@@ -97,6 +174,11 @@ class TraceRecord:
     retrieved: tuple[RetrievedTrace, ...] = ()
     retrieval_error: str | None = None
     capped: bool = False
+    # One entry per model call, in order (empty in traces written before T23).
+    calls: tuple[ModelCallTrace, ...] = ()
+    # The turn's knowledge searches, summed; None when it did not search (or before T23).
+    embed_ms: int | None = None
+    search_ms: int | None = None
 
 
 @dataclass(frozen=True)
@@ -328,11 +410,12 @@ def insert_trace(
         insert into turn_traces (
           problem_id, turn_no, phase_before, phase_after, model, prompts_version, llm_calls,
           prompt_tokens, completion_tokens, total_tokens, cost, tool_calls, retrieved,
-          retrieval_error, capped, duration_ms)
+          retrieval_error, capped, duration_ms, calls, embed_ms, search_ms)
         select %(problem_id)s, coalesce(max(turn_no), 0) + 1, %(phase_before)s,
           %(phase_after)s, %(model)s, %(prompts_version)s, %(llm_calls)s, %(prompt_tokens)s,
           %(completion_tokens)s, %(total_tokens)s, %(cost)s, %(tool_calls)s, %(retrieved)s,
-          %(retrieval_error)s, %(capped)s, %(duration_ms)s
+          %(retrieval_error)s, %(capped)s, %(duration_ms)s, %(calls)s, %(embed_ms)s,
+          %(search_ms)s
         from turn_traces where problem_id = %(problem_id)s
         returning turn_no
         """,
@@ -357,6 +440,9 @@ def insert_trace(
             "retrieval_error": trace.retrieval_error,
             "capped": trace.capped,
             "duration_ms": trace.duration_ms,
+            "calls": Jsonb([c.as_json() for c in trace.calls]),
+            "embed_ms": trace.embed_ms,
+            "search_ms": trace.search_ms,
         },
     ).fetchone()
     assert row is not None
@@ -369,7 +455,7 @@ def insert_trace(
 _TRACE_SELECT = """
     select turn_no, phase_before, phase_after, created_at, model, prompts_version,
       llm_calls, prompt_tokens, completion_tokens, total_tokens, cost, tool_calls,
-      retrieved, retrieval_error, capped, duration_ms
+      retrieved, retrieval_error, capped, duration_ms, calls, embed_ms, search_ms
     from turn_traces where problem_id = %(problem_id)s order by turn_no"""
 
 
@@ -394,6 +480,11 @@ def _stored_trace(row: tuple) -> StoredTrace:
             retrieval_error=row[13],
             capped=row[14],
             duration_ms=row[15],
+            calls=tuple(
+                call for call in (ModelCallTrace.from_json(c) for c in row[16]) if call is not None
+            ),
+            embed_ms=row[17],
+            search_ms=row[18],
         ),
     )
 

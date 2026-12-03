@@ -465,3 +465,54 @@ def test_0004_downgrade_removes_summaries_and_keeps_cases(scratch_database_url: 
     command.upgrade(config, "head")
     with psycopg.connect(scratch_database_url) as conn:
         assert "case_summaries" in _tables(conn)
+
+
+def _trace_columns(conn: psycopg.Connection) -> set[str]:
+    rows = conn.execute(
+        "select column_name from information_schema.columns where table_name = 'turn_traces'"
+    ).fetchall()
+    return {name for (name,) in rows}
+
+
+def test_0005_old_traces_get_no_calls_and_no_times(scratch_database_url: str) -> None:
+    config = alembic_config(scratch_database_url)
+    command.upgrade(config, "0004")
+    with psycopg.connect(scratch_database_url) as conn:
+        problem_id = _insert_problem(conn)
+        conn.execute(
+            "insert into turn_traces (problem_id, turn_no, phase_before, phase_after,"
+            " prompts_version, llm_calls, duration_ms) values (%s, 1, 'understand',"
+            " 'understand', 'draft-1', 1, 100)",
+            (problem_id,),
+        )
+
+    command.upgrade(config, "head")
+
+    with psycopg.connect(scratch_database_url) as conn:
+        assert conn.execute("select calls, embed_ms, search_ms from turn_traces").fetchall() == [
+            ([], None, None)
+        ]
+
+
+def test_0005_downgrade_drops_the_columns_and_keeps_the_traces(scratch_database_url: str) -> None:
+    config = alembic_config(scratch_database_url)
+    command.upgrade(config, "head")
+    with psycopg.connect(scratch_database_url) as conn:
+        problem_id = _insert_problem(conn)
+        conn.execute(
+            "insert into turn_traces (problem_id, turn_no, phase_before, phase_after,"
+            " prompts_version, llm_calls, duration_ms, calls, embed_ms, search_ms)"
+            " values (%s, 1, 'understand', 'understand', 'draft-1', 1, 100,"
+            ' \'[{"phase": "understand"}]\', 400, 30)',
+            (problem_id,),
+        )
+
+    command.downgrade(config, "0004")
+
+    with psycopg.connect(scratch_database_url) as conn:
+        assert not {"calls", "embed_ms", "search_ms"} & _trace_columns(conn)
+        assert conn.execute("select turn_no from turn_traces").fetchall() == [(1,)]
+
+    command.upgrade(config, "head")
+    with psycopg.connect(scratch_database_url) as conn:
+        assert {"calls", "embed_ms", "search_ms"} <= _trace_columns(conn)

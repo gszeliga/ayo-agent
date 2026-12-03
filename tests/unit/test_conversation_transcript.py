@@ -11,7 +11,13 @@ import pytest
 from ayo_copilot.conversation.case import Action, Event
 from ayo_copilot.conversation.store import SessionAction, SessionView
 from ayo_copilot.conversation.transcript import render_transcript, write_transcript
-from ayo_copilot.db.conversations import RetrievedTrace, StoredTrace, ToolCallTrace, TraceRecord
+from ayo_copilot.db.conversations import (
+    ModelCallTrace,
+    RetrievedTrace,
+    StoredTrace,
+    ToolCallTrace,
+    TraceRecord,
+)
 
 SESSION = UUID("3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b")
 NOW = datetime(2026, 11, 16, 9, 30, 5, tzinfo=UTC)
@@ -259,3 +265,47 @@ def test_tool_call_trace_keeps_the_search_query_out_of_its_repr() -> None:
     assert ToolCallTrace.from_json(call.as_json()) == call
     assert "ZQX" not in repr(call)
     assert "query" not in ToolCallTrace("log_event", True).as_json()
+
+
+def test_a_turn_lists_its_model_calls_and_retrieval_times() -> None:
+    traces = [
+        stored(
+            1,
+            "understand",
+            "understand",
+            llm_calls=2,
+            embed_ms=5687,
+            search_ms=40,
+            calls=(
+                ModelCallTrace(
+                    phase="understand",
+                    model="deepseek/v4",
+                    provider="DeepInfra",
+                    latency_ms=1830,
+                    attempts=2,
+                    finish_reason="length",
+                    prompt_tokens=7840,
+                    cached_tokens=6400,
+                    completion_tokens=312,
+                    reasoning_tokens=190,
+                    cost=0.00041,
+                    tool_calls=2,
+                ),
+                ModelCallTrace(phase="understand", latency_ms=900),
+            ),
+        ),
+        stored(2, "understand", "challenge"),
+    ]
+
+    text = render_transcript(SESSION, view(MESSAGES, EVENTS), traces, written_at=NOW)
+    first, second = text.split("## Turn ")[1:3]
+
+    assert "embed 5687 ms / search 40 ms" in first
+    assert (
+        "| 1 | understand | deepseek/v4 · DeepInfra | 1830 (2 attempts) | 7840 (6400) / 312 (190)"
+        " | **length** | 2 | 0.000410 |" in first
+    )
+    assert "| 2 | understand | n/a | 900 | n/a (n/a) / n/a (n/a) | n/a | 0 | n/a |" in first
+    # A turn recorded before the calls were stored has no table and no times.
+    assert "| # |" not in second
+    assert "embed " not in second

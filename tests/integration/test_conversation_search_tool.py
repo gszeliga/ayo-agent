@@ -5,6 +5,7 @@ call's `<referencia>` block and records the query in the trace, never in the log
 
 import json
 import logging
+from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
@@ -133,6 +134,29 @@ def test_two_searches_add_up_and_a_third_is_refused(db_pool: ConnectionPool) -> 
         (False, "search_limit", "otra más"),
     ]
     assert len(trace["retrieved"]) == 2
+
+
+def test_the_searches_times_add_up_in_the_trace(
+    db_pool: ConnectionPool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = engine_module.search
+
+    def timed(*args: Any, **kwargs: Any) -> Any:
+        return replace(real(*args, **kwargs), embed_ms=400.4, search_ms=30.2)
+
+    monkeypatch.setattr(engine_module, "search", timed)
+    problem_id = new_case(db_pool)
+    advance_case(db_pool, problem_id, "analyse")
+    store_chunks(db_pool, "ayo", [METHOD, OTHER])
+    llm = FakeLLMProvider(
+        [search("paradas cortas", "s1"), search("cinco porqués", "s2"), text_response("Listo.")]
+    )
+
+    make_engine(db_pool, llm, settings=MODEL).handle_turn(problem_id, "¿Qué método uso?")
+
+    (trace,) = traces(db_pool, problem_id)[1:]
+    assert (trace["embed_ms"], trace["search_ms"]) == (801, 60)  # summed, then rounded
+    assert [c["tool_calls"] for c in trace["calls"]] == [1, 1, 0]
 
 
 def test_invalid_arguments_and_a_failed_embedding(db_pool: ConnectionPool) -> None:

@@ -12,9 +12,11 @@ working rules, update this file in that step's commit.
 - **Active (2026-12-01): retrieval quality** (R1-R6, plus R4b). No spec file; diagnosis,
   decisions, plan and log in `plans/retrieval-progress.md`. R1-R3 done; billed runs showed
   retrieval does not help yet. **Next: R4b-1 (hybrid search), brief first.** Chat side
-  step planned (`plans/chat-progress.md`, "Next"): T23 (the trace per model call:
-  provider, latency, finish reason, reasoning and cached tokens, generation id; and the
-  retrieval time; a migration), brief first. Done: T18 (one reply per turn), T19 (the
+  step in progress (`plans/chat-progress.md`, "Next"): T23 (the trace per model call).
+  T23a done (migration 0005, the engine, `get_case_turns`, the transcript; decision 48);
+  **next: T23b, the Trace tab** (brief in "Next"). The Neon dev branch needs
+  `alembic upgrade head` (direct endpoint, the user's OK) before copilot messages work
+  there again. Done: T18 (one reply per turn), T19 (the
   validation bar: one clear test plus the user's agreement; decision 45, `draft-10`), T20
   (a summary that hits `SUMMARY_MAX_TOKENS` is `502 summary_truncated`; decision 46), T21
   (the hop cap's refusal kept from the user; `draft-11`) and T22 (prompt caching: a
@@ -241,6 +243,7 @@ migrations/            Alembic; 0001 = documents + chunks (vector(1024), HNSW co
                        0002 = documents.chunk_count/size_bytes/*_config + list index
                        0003 = problems, problem_events, actions, conversation_links, turn_traces
                        0004 = case_summaries (one AI summary per case)
+                       0005 = turn_traces.calls (one entry per model call), embed_ms, search_ms
 scripts/               dev_db.sh, db_shell.sh (psql; no tests, a personal tool), export_openapi.py,
                        seed_demo_cases.py (demo cases for the test chat; no tests; fake or Voyage embeddings)
 docs/                  topic docs: knowledge-base, search, copilot, configuration, operations,

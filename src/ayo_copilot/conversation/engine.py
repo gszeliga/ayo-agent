@@ -49,7 +49,12 @@ from ayo_copilot.conversation.tools import (
     tools_for_phase,
     validate_search,
 )
-from ayo_copilot.db.conversations import RetrievedTrace, ToolCallTrace, TraceRecord
+from ayo_copilot.db.conversations import (
+    ModelCallTrace,
+    RetrievedTrace,
+    ToolCallTrace,
+    TraceRecord,
+)
 from ayo_copilot.ingestion.embedding import Embedder, EmbeddingError
 from ayo_copilot.llm.provider import LLMProvider
 from ayo_copilot.llm.types import LLMResponse, Message, ToolCall, ToolSpec
@@ -89,6 +94,14 @@ class _Retrieval:
     error: str | None = None
     # `search_knowledge` calls run this turn (RETRIEVAL_MODE=model).
     searches: int = 0
+    # Every search of the turn, summed (T23); None until one runs. A failed embedding
+    # counts its time as embedding.
+    embed_ms: float | None = None
+    search_ms: float | None = None
+
+    def timed(self, embed_ms: float, search_ms: float) -> None:
+        self.embed_ms = (self.embed_ms or 0.0) + embed_ms
+        self.search_ms = (self.search_ms or 0.0) + search_ms
 
 
 def _utc_now() -> datetime:
@@ -153,6 +166,7 @@ class TurnEngine:
         retrieval = _Retrieval()
         outcomes: list[ToolOutcome] = []
         responses: list[LLMResponse] = []
+        call_phases: list[Phase] = []
         texts: list[str | None] = []
         hops = 0
         hopped_from: Phase | None = None
@@ -184,6 +198,7 @@ class TurnEngine:
                 model=settings.llm_model_by_phase.get(phase),
             )
             responses.append(response)
+            call_phases.append(phase)
             texts.append(response.text)
             if not response.tool_calls:
                 break
@@ -217,7 +232,7 @@ class TurnEngine:
 
         reply = compose_reply(texts, capped=capped, closed=snapshot.case.state == "closed")
         duration_ms = round((self._monotonic() - started) * 1000)
-        trace = _trace(settings, responses, outcomes, retrieval, capped, duration_ms)
+        trace = _trace(settings, responses, call_phases, outcomes, retrieval, capped, duration_ms)
         committed = commit_turn(
             self._pool,
             TurnCommit(
@@ -231,7 +246,8 @@ class TurnEngine:
         )
         logger.info(
             "turn committed problem=%s turn=%d phase=%s->%s llm_calls=%d tools=%s"
-            " tokens=%s retrieved=%d retrieval_error=%s capped=%s duration_ms=%d",
+            " tokens=%s retrieved=%d retrieval_error=%s capped=%s duration_ms=%d embed_ms=%s"
+            " search_ms=%s",
             problem_id,
             committed.turn_no,
             phase_before,
@@ -243,6 +259,8 @@ class TurnEngine:
             trace.retrieval_error,
             capped,
             duration_ms,
+            "-" if trace.embed_ms is None else trace.embed_ms,
+            "-" if trace.search_ms is None else trace.search_ms,
         )
         return TurnResult(
             problem_id=problem_id,
@@ -273,6 +291,7 @@ class TurnEngine:
         `failed` when the embedder could not be reached. Database errors propagate."""
         settings = self._settings
         tenants = list(dict.fromkeys([snapshot.case.tenant, settings.common_tenant]))
+        started = self._monotonic()
         try:
             outcome = search(
                 self._pool,
@@ -290,7 +309,9 @@ class TurnEngine:
                 snapshot.case.state,
             )
             retrieval.error = RETRIEVAL_EMBEDDING_FAILED
+            retrieval.timed((self._monotonic() - started) * 1000, 0.0)
             return Knowledge(failed=True)
+        retrieval.timed(outcome.embed_ms, outcome.search_ms)
         selected = select_chunks(
             outcome.results,
             top_k=settings.retrieval_top_k,
@@ -355,6 +376,7 @@ class TurnEngine:
 def _trace(
     settings: Settings,
     responses: Sequence[LLMResponse],
+    call_phases: Sequence[Phase],
     outcomes: Sequence[ToolOutcome],
     retrieval: _Retrieval,
     capped: bool,
@@ -386,4 +408,24 @@ def _trace(
         retrieved=tuple(retrieval.retrieved.values()),
         retrieval_error=retrieval.error,
         capped=capped,
+        calls=tuple(
+            ModelCallTrace(
+                phase=phase,
+                model=response.model,
+                provider=response.upstream_provider,
+                latency_ms=response.latency_ms,
+                attempts=response.attempts,
+                finish_reason=response.finish_reason,
+                prompt_tokens=response.usage.prompt_tokens,
+                cached_tokens=response.usage.cached_tokens,
+                completion_tokens=response.usage.completion_tokens,
+                reasoning_tokens=response.usage.reasoning_tokens,
+                cost=response.usage.cost,
+                generation_id=response.generation_id,
+                tool_calls=len(response.tool_calls),
+            )
+            for phase, response in zip(call_phases, responses, strict=True)
+        ),
+        embed_ms=None if retrieval.embed_ms is None else round(retrieval.embed_ms),
+        search_ms=None if retrieval.search_ms is None else round(retrieval.search_ms),
     )

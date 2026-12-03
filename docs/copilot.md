@@ -230,7 +230,15 @@ missing items as codes such as `evidence` or `since`; traces written before 2026
 lack both; on `invalid_arguments`, which argument failed and on which rule, as
 `<argument>:<rule>` codes such as `content:maxLength`, built from the tool's schema and never
 from the values, since 2026-12-01), the retrieved chunk ids with their similarity and document, the retrieval error
-(`embedding_failed`) if any, whether a cap stopped the turn, and the duration. It holds no
+(`embedding_failed`) if any, whether a cap stopped the turn, and the duration. Since
+2026-12-03 (migration 0005) it also keeps one entry per model call, in order (`calls`:
+the phase it ran in, the model and upstream provider, latency, attempts, finish reason,
+prompt/cached/completion/reasoning tokens, cost, OpenRouter's generation id and how many
+tool calls it made) and the time the turn's knowledge searches spent embedding and in
+the vector search (`embed_ms`, `search_ms`, summed; a failed embedding counts as
+embedding; null when the turn did not search). Older turns have no calls and no times.
+`get_case_turns` returns them in `trace`; reasoning and cached tokens exist per call only,
+the turn's `usage` keeps its one shape. It holds no
 content (no prompts, messages, tool arguments, results or retrieved text) with one
 exception: a `search_knowledge` call's `query`, the model's question, kept so an admin can
 judge the searches (it may hold customer content, like the messages). The logs never

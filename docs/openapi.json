@@ -385,6 +385,211 @@
         "title": "CaseListItem",
         "type": "object"
       },
+      "CaseModelCall": {
+        "description": "One model call of the turn: content-free metadata as the provider reported it, never\nthe prompt, text, tool arguments or reasoning.",
+        "properties": {
+          "attempts": {
+            "description": "Requests made, retries included.",
+            "examples": [
+              1
+            ],
+            "minimum": 1.0,
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "cached_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the input tokens, those read from the provider's prompt cache; null if not reported.",
+            "examples": [
+              6400
+            ],
+            "title": "Cached Tokens"
+          },
+          "completion_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Output tokens, reasoning included; null if not reported.",
+            "examples": [
+              312
+            ],
+            "title": "Completion Tokens"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cost in US dollars; null if not reported.",
+            "examples": [
+              0.00041
+            ],
+            "title": "Cost"
+          },
+          "finish_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the model stopped: `stop`, `tool_calls`, `length` (it hit `LLM_MAX_TOKENS`, reasoning included), ...; null if not reported.",
+            "examples": [
+              "tool_calls"
+            ],
+            "title": "Finish Reason"
+          },
+          "generation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "OpenRouter's id for the call, to look it up in its activity log; null if not reported.",
+            "examples": [
+              "gen-1764761234-AbCdEf"
+            ],
+            "title": "Generation Id"
+          },
+          "latency_ms": {
+            "description": "How long the call took, retries and waits included.",
+            "examples": [
+              1830
+            ],
+            "minimum": 0.0,
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model that answered; null if not reported.",
+            "examples": [
+              "deepseek/deepseek-v4.1-flash-1017"
+            ],
+            "title": "Model"
+          },
+          "phase": {
+            "description": "The phase the call ran in (a turn that changes phase has calls in two).",
+            "enum": [
+              "understand",
+              "challenge",
+              "analyse",
+              "action",
+              "followup",
+              "closed"
+            ],
+            "examples": [
+              "challenge"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "prompt_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Input tokens; null if not reported.",
+            "examples": [
+              7840
+            ],
+            "title": "Prompt Tokens"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The upstream provider OpenRouter routed the call to; null if not reported.",
+            "examples": [
+              "DeepInfra"
+            ],
+            "title": "Provider"
+          },
+          "reasoning_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the output tokens, those spent reasoning; null if not reported.",
+            "examples": [
+              190
+            ],
+            "title": "Reasoning Tokens"
+          },
+          "tool_calls": {
+            "description": "Tool calls the response made: the next ones in the trace's `tool_calls`, in order.",
+            "examples": [
+              2
+            ],
+            "minimum": 0.0,
+            "title": "Tool Calls",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "phase",
+          "model",
+          "provider",
+          "latency_ms",
+          "attempts",
+          "finish_reason",
+          "prompt_tokens",
+          "cached_tokens",
+          "completion_tokens",
+          "reasoning_tokens",
+          "cost",
+          "generation_id",
+          "tool_calls"
+        ],
+        "title": "CaseModelCall",
+        "type": "object"
+      },
       "CasePage": {
         "description": "A page of cases.",
         "properties": {
@@ -684,6 +889,14 @@
       "CaseTrace": {
         "description": "The turn's metrics. No prompts, messages, tool arguments or retrieved text.",
         "properties": {
+          "calls": {
+            "description": "The turn's model calls, in order; empty for turns recorded before they were stored (2026-12-03).",
+            "items": {
+              "$ref": "#/components/schemas/CaseModelCall"
+            },
+            "title": "Calls",
+            "type": "array"
+          },
           "capped": {
             "description": "The turn hit `MAX_TOOL_ROUNDS` or `TURN_TIMEOUT_SECONDS` and ended with the fallback message.",
             "examples": [
@@ -700,6 +913,22 @@
             "minimum": 0.0,
             "title": "Duration Ms",
             "type": "integer"
+          },
+          "embed_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Time spent embedding the turn's knowledge searches, summed (a failed embedding included); null when the turn did not search, or was recorded before it was stored.",
+            "examples": [
+              420
+            ],
+            "title": "Embed Ms"
           },
           "model": {
             "anyOf": [
@@ -747,6 +976,22 @@
             "title": "Retrieved",
             "type": "array"
           },
+          "search_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Time spent in the vector search of those searches, summed; null as `embed_ms`.",
+            "examples": [
+              35
+            ],
+            "title": "Search Ms"
+          },
           "tool_calls": {
             "description": "The tool calls, in order.",
             "items": {
@@ -768,7 +1013,10 @@
           "capped",
           "retrieval_error",
           "tool_calls",
-          "retrieved"
+          "retrieved",
+          "calls",
+          "embed_ms",
+          "search_ms"
         ],
         "title": "CaseTrace",
         "type": "object"

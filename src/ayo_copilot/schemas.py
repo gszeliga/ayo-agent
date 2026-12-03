@@ -1505,6 +1505,66 @@ class CaseRetrievedChunk(BaseModel):
     similarity: float = Field(description="Cosine similarity to the query.", examples=[0.82])
 
 
+class CaseModelCall(BaseModel):
+    """One model call of the turn: content-free metadata as the provider reported it, never
+    the prompt, text, tool arguments or reasoning."""
+
+    phase: Phase = Field(
+        description="The phase the call ran in (a turn that changes phase has calls in two).",
+        examples=["challenge"],
+    )
+    model: str | None = Field(
+        description="The model that answered; null if not reported.",
+        examples=["deepseek/deepseek-v4.1-flash-1017"],
+    )
+    provider: str | None = Field(
+        description="The upstream provider OpenRouter routed the call to; null if not reported.",
+        examples=["DeepInfra"],
+    )
+    latency_ms: int = Field(
+        ge=0, description="How long the call took, retries and waits included.", examples=[1830]
+    )
+    attempts: int = Field(ge=1, description="Requests made, retries included.", examples=[1])
+    finish_reason: str | None = Field(
+        description="Why the model stopped: `stop`, `tool_calls`, `length` (it hit"
+        " `LLM_MAX_TOKENS`, reasoning included), ...; null if not reported.",
+        examples=["tool_calls"],
+    )
+    prompt_tokens: int | None = Field(
+        ge=0, description="Input tokens; null if not reported.", examples=[7840]
+    )
+    cached_tokens: int | None = Field(
+        ge=0,
+        description="Of the input tokens, those read from the provider's prompt cache; null"
+        " if not reported.",
+        examples=[6400],
+    )
+    completion_tokens: int | None = Field(
+        ge=0,
+        description="Output tokens, reasoning included; null if not reported.",
+        examples=[312],
+    )
+    reasoning_tokens: int | None = Field(
+        ge=0,
+        description="Of the output tokens, those spent reasoning; null if not reported.",
+        examples=[190],
+    )
+    cost: float | None = Field(
+        ge=0, description="Cost in US dollars; null if not reported.", examples=[0.00041]
+    )
+    generation_id: str | None = Field(
+        description="OpenRouter's id for the call, to look it up in its activity log; null"
+        " if not reported.",
+        examples=["gen-1764761234-AbCdEf"],
+    )
+    tool_calls: int = Field(
+        ge=0,
+        description="Tool calls the response made: the next ones in the trace's"
+        " `tool_calls`, in order.",
+        examples=[2],
+    )
+
+
 class CaseTrace(BaseModel):
     """The turn's metrics. No prompts, messages, tool arguments or retrieved text."""
 
@@ -1531,6 +1591,23 @@ class CaseTrace(BaseModel):
     retrieved: list[CaseRetrievedChunk] = Field(
         description="The chunks retrieved, in the order the copilot saw them; empty when"
         " the phase does not search."
+    )
+    calls: list[CaseModelCall] = Field(
+        description="The turn's model calls, in order; empty for turns recorded before"
+        " they were stored (2026-12-03)."
+    )
+    embed_ms: int | None = Field(
+        ge=0,
+        description="Time spent embedding the turn's knowledge searches, summed (a failed"
+        " embedding included); null when the turn did not search, or was recorded before"
+        " it was stored.",
+        examples=[420],
+    )
+    search_ms: int | None = Field(
+        ge=0,
+        description="Time spent in the vector search of those searches, summed; null as"
+        " `embed_ms`.",
+        examples=[35],
     )
 
 
@@ -1602,6 +1679,26 @@ class CaseTurn(BaseModel):
                     )
                     for chunk in trace.retrieved
                 ],
+                calls=[
+                    CaseModelCall(
+                        phase=call.phase,
+                        model=call.model,
+                        provider=call.provider,
+                        latency_ms=call.latency_ms,
+                        attempts=call.attempts,
+                        finish_reason=call.finish_reason,
+                        prompt_tokens=call.prompt_tokens,
+                        cached_tokens=call.cached_tokens,
+                        completion_tokens=call.completion_tokens,
+                        reasoning_tokens=call.reasoning_tokens,
+                        cost=call.cost,
+                        generation_id=call.generation_id,
+                        tool_calls=call.tool_calls,
+                    )
+                    for call in trace.calls
+                ],
+                embed_ms=trace.embed_ms,
+                search_ms=trace.search_ms,
             ),
         )
 

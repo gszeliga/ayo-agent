@@ -37,11 +37,15 @@ as a validated cause; `draft-8`) is done. T18 (the reply is the turn's last text
 all of them joined) is done and checked live. Proposed side steps, each briefed first:
 **T19** the validation bar (done 2026-12-03, option A, decision 45); **T20** a clearer
 summary failure when the output cap is hit (done 2026-12-03, decision 46); **T21** never tell the user about a refused transition (done
-2026-12-03). **T22** prompt caching (done 2026-12-03, decision 47). **T23** (proposed
-2026-12-03, brief first): the trace per model call (a `calls` jsonb column, migration
-0005: phase, model, provider, latency, attempts, finish reason, prompt/completion/
-reasoning/cached tokens, cost, generation id, tool names) and `retrieval_ms`; the API,
-the Trace tab (a row per call, the time split) and `ayo-transcript`. Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
+2026-12-03). **T22** prompt caching (done 2026-12-03, decision 47). **T23** the trace per
+model call, split (decision 48): T23a (migration 0005, the engine, the API, the
+transcript) done 2026-12-03; **T23b next**: the Trace tab, a table with one row per call
+(phase, model or provider, ms, tokens in / cached / out / reasoning, finish reason with a
+badge on `length`, cost; the generation id copyable) and a bar splitting the turn's
+duration into model calls, embedding, search and the rest; "Calls not recorded" for
+older turns; both languages, MSW fixtures, `pnpm check`. The Neon dev branch is at 0004:
+`alembic upgrade head` there (direct endpoint) needs the user's OK; until then its
+copilot messages and case turn pages fail. Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
 Retrieval quality continues as its own milestone: `plans/retrieval-progress.md`.
 
 What the UI steps start from:
@@ -263,6 +267,14 @@ What the UI steps start from:
     `Usage` and the `llm call:` line; not in the trace (no column; T23). A `str` subclass
     rather than a new parameter, so every caller and test that reads the prompt as text
     keeps working.
+
+48. **The trace per model call** (T23, agreed 2026-12-03). One `calls` jsonb entry per
+    call (phase, model, provider, latency, attempts, finish reason, prompt/cached/
+    completion/reasoning tokens, cost, generation id, a tool call count: tool names stay
+    in `tool_calls`, in the same order) and `embed_ms`/`search_ms` summed over the turn's
+    searches (a failed embedding's time counts as embedding). `LLMUsage` keeps its one
+    shape (decision 24): reasoning and cached tokens exist per call only. Split into T23a
+    (store, API, transcript) and T23b (the Trace tab).
 
 ## Order of work (one commit per step, brief first, stop after each)
 - [x] **C1** `case_id` in `POST /copilot/messages` and `GET /copilot/sessions/{session_id}`;
@@ -1179,3 +1191,19 @@ state). The summary prompt has never run against a real model.
   scenarios' prompts. Full suite 1954, ruff and the OpenAPI check green. No billed call:
   the effect is the user's to see (a short Haiku conversation, `cached_tokens` in the
   log).
+- **T23a (2026-12-03), side step: the trace per model call, stored and served (decision
+  48).** Migration 0005: `turn_traces.calls jsonb not null default '[]'`, `embed_ms`,
+  `search_ms` (null); in `SCHEMA_REVISIONS`. `ModelCallTrace` (`db/conversations.py`,
+  read back leniently: an entry without a known phase is dropped, a bad value is unknown).
+  The engine records each call's phase and builds the entries from `LLMResponse`;
+  `_Retrieval.timed` sums `SearchOutcome.embed_ms`/`search_ms`, and a failed embedding's
+  elapsed time; the `turn committed` line shows both. API: `CaseTrace.calls`
+  (`CaseModelCall`), `embed_ms`, `search_ms`; `docs/openapi.json`, `schema.d.ts`, the UI
+  fixture (empty calls; shown in T23b). Transcript: a calls table per turn and the times.
+  Docs: `copilot.md` (the turn trace), `operations.md` (0005; a database at 0004 fails
+  each copilot message and turn page). Tests: migration (old rows, downgrade and upgrade), entries
+  (round trip, lenient read), engine (a hop's two phases, no search -> null, a failed
+  embedding's time, the content-free trace with full call metadata, two searches summed),
+  API (all fields, an old row), transcript. Full suite, ruff, OpenAPI check and
+  `pnpm check` green. No billed call. Not run: `alembic upgrade head` on the Neon dev
+  branch (the user's OK).

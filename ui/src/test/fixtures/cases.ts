@@ -126,6 +126,10 @@ export function makeTurn(
       state_at_time: phaseAfter ?? phase,
     },
     trace: {
+      // A turn recorded before the per-call trace (T23a); the Trace tab shows it in T23b.
+      calls: [],
+      embed_ms: null,
+      search_ms: null,
       capped: false,
       duration_ms: 2400,
       model: 'openai/gpt-5-mini',
