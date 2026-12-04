@@ -11,7 +11,9 @@ working rules, update this file in that step's commit.
 
 - **Active (2026-12-01): retrieval quality** (R1-R6, plus R4b). No spec file; diagnosis,
   decisions, plan and log in `plans/retrieval-progress.md`. R1-R3 done; billed runs showed
-  retrieval does not help yet. **Next: R4b-1 (hybrid search), brief first.** Chat side
+  retrieval does not help yet. R4b-1a (2026-12-04: `scripts/compare_search.py`, hybrid
+  measured first) is done: no-go, vector already finds method documents. **Next: the user
+  decides** whether to drop R4b-1b/R4b-2/R4b-3 (proposed) and what follows. Chat side
   steps done; T23 (the trace per model call: migration 0005, the engine, `get_case_turns`,
   the transcript, the Trace tab; decision 48) is done. The Neon dev branch needs
   `alembic upgrade head` (direct endpoint, the user's OK) before copilot messages work
@@ -158,6 +160,7 @@ uv run ayo-llm-check models --detail ID    # one model: listing details + one ro
 uv run ayo-transcript SESSION_ID          # a session's transcript -> eval/conversations/ (reads only)
 uv sync --group convert                   # docling + onnxruntime, optional (torch): plain `uv sync` removes it
 uv run docling-import-files PATH --tenant T [--out DIR] [-r] [--dry-run] [--no-upload] [-v] [--office-converter PATH] [--delay S] [--timeout S] [--threads N]   # docling -> Markdown -> upload (BILLED embeddings; ask first)
+uv run python scripts/compare_search.py eval/retrieval/queries.json --host HOST   # search comparison (BILLED query embeddings; ask first)
 uv run python scripts/seed_demo_cases.py  # demo cases (no model call); --host for the dev branch, --reset [--yes], --embedder voyage (BILLED; ask first)
 uv run ayo-llm-check run --models A,B --runs 3   # tool-calling check: REAL, billed calls (cap: --max-calls)
 # UI (in ui/, pnpm; details in ui/README.md)
@@ -244,11 +247,13 @@ migrations/            Alembic; 0001 = documents + chunks (vector(1024), HNSW co
                        0004 = case_summaries (one AI summary per case)
                        0005 = turn_traces.calls (one entry per model call), embed_ms, search_ms
 scripts/               dev_db.sh, db_shell.sh (psql; no tests, a personal tool), export_openapi.py,
-                       seed_demo_cases.py (demo cases for the test chat; no tests; fake or Voyage embeddings)
+                       seed_demo_cases.py (demo cases for the test chat; no tests; fake or Voyage embeddings),
+                       compare_search.py (vector vs full-text vs hybrid on labelled queries; reads only; billed query embeddings)
 docs/                  topic docs: knowledge-base, search, copilot, configuration, operations,
                        development (.md); openapi.json (generated, committed), decisions/
 eval/llm/              ayo-llm-check reports (git-ignored) and example-report.json (scripted)
 eval/conversations/    transcripts (git-ignored: they hold conversation content)
+eval/retrieval/        compare_search.py's labelled queries and reports (git-ignored: they name documents)
 tests/{unit,api,integration,live}/, tests/fixtures/ (Spanish Markdown)
 ui/                    admin UI: React + Vite + TS, Tailwind v4 + shadcn/ui; layout in ui/README.md
   src/i18n/            i18next set-up and the catalogs, locales/{en,es}/<area>.ts (typed keys)

@@ -70,6 +70,23 @@ conversation's content, so it is only written to the git-ignored `eval/conversat
 (never logged or printed: the command prints the file's path). An existing file is never
 overwritten.
 
+## Search comparison
+
+```sh
+uv run python scripts/compare_search.py eval/retrieval/queries.json --host HOST   # BILLED
+```
+
+An experiment, not a feature (R4b-1a in `plans/retrieval-progress.md`): ranks labelled
+queries over one tenant's chunks by vector search, Postgres full-text search (`spanish` or
+`simple`, with or without the document title; the `tsvector` built in the query, no
+column) and both fused by reciprocal rank fusion, each through the copilot's chunk
+selection. The queries file names the tenant and, per query, the source keys of the
+documents it should find (the format is in the script's docstring); a query is a hit when
+a kept chunk comes from one of them. It only reads, but embeds each query with Voyage
+(billed, a few dozen tokens each; on the free tier it pauses when Voyage refuses).
+The queries file and the report (titles, headings, scores; never chunk text) live in the
+git-ignored `eval/retrieval/`; the terminal gets the counts. Remote hosts need `--host`.
+
 ## Demo cases
 
 ```sh

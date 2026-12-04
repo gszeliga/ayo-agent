@@ -97,6 +97,7 @@ uv run ayo-llm-check models --detail ID   # one model in detail, one row per pro
 uv run ayo-transcript SESSION_ID          # a copilot session as Markdown in eval/conversations/
 uv run docling-import-files PATH --tenant T   # documents -> Markdown (docling) -> upload; BILLED embeddings
 uv run python scripts/seed_demo_cases.py  # demo cases for the test chat (no model call); --reset; --embedder voyage (billed)
+uv run python scripts/compare_search.py QUERIES --host HOST  # vector vs full-text vs hybrid search (billed query embeddings)
 ```
 
 ## Admin UI
@@ -123,7 +124,7 @@ src/ayo_copilot/   the app: API (app.py, routers/, schemas.py, errors.py), setti
                    database access (db/), ingestion pipeline (ingestion/), language
                    model access (llm/), conversation engine and prompts (conversation/)
 migrations/        Alembic migrations
-scripts/           dev_db.sh, db_shell.sh, export_openapi.py, seed_demo_cases.py
+scripts/           dev_db.sh, db_shell.sh, export_openapi.py, seed_demo_cases.py, compare_search.py
 docs/              the topic docs above, openapi.json, decisions/ (architecture decision records)
 tests/             unit/, api/, integration/, live/, fixtures/ (Spanish Markdown)
 ui/                the admin UI

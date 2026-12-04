@@ -7,11 +7,11 @@ follows the test chat's side steps T9-T17 (`plans/chat-progress.md`).
 
 ## Next (resume here)
 Plan agreed 2026-12-01, extended the same day with R4b (below). R1-R3 are done. Two
-billed runs showed that retrieval does not help yet: `engine`'s chunks were useless,
-and in `model` mode Haiku searched once in 7 turns and found nothing (method queries
-score 0.41-0.44, near noise). **Next: R4b-1 (hybrid search), brief first**; then R4 with
-R4b-2 (one re-embedding), R4b-3, R4c (search AYO's methods first: decision 7), R6. The chat's T19 (validation bar) waits for the
-user's choice and may go first (`plans/chat-progress.md`, "Next").
+billed runs showed that retrieval does not help yet. R4b-1a (2026-12-04) measured hybrid
+search before building it: vector search already finds the method documents for 14 of 15
+short method queries, and the best hybrid variant gains no query (+7 expected chunks of
+75). **Waiting for the user's decision**: R4b-1b no-go by the agreed rule (proposal: drop
+it); what that means for R4b-2, R4b-3 and the next step is in the R4b-1a log entry.
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
@@ -83,13 +83,14 @@ chunks), read from the stored chunks without any Voyage call:
 - [ ] **R4b** Make method queries find method documents (agreed 2026-12-01 after the
   `model`-mode run; see the log). Already in place, so not options: Voyage's
   `input_type: "query"` and the heading breadcrumb in the embedded text. Steps, in order:
-  - [ ] **R4b-1** Hybrid search: Postgres full-text next to the vector search, merged by
-    reciprocal rank fusion, for the copilot's searches (`/admin/search` stays as decision 2
-    says, unless the brief argues otherwise). A `tsvector` column (title + heading +
-    text; `spanish` config, or `simple` to cover the English documents too: the brief
-    decides) with a GIN index: one migration, no re-embedding, free to run. Checked on
-    today's three queries and a few method names ("5 porqués", "8D", "poka-yoke",
-    "Ishikawa", "SPC"); their query embeddings are billed (fractions of a cent, ask first).
+  - [x] **R4b-1a** The experiment first (the user, 2026-12-04): `scripts/compare_search.py`
+    ranks labelled queries by vector, full-text (`spanish`/`simple`, with or without the
+    title) and their fusion (RRF), each through R1's selection. Go for R4b-1b only if the
+    best hybrid reaches an expected document for 3+ more queries than vector and loses
+    none. Result: **no-go** (log).
+  - [ ] **R4b-1b** Hybrid search in the copilot: a `tsvector` column and GIN index (one
+    migration, no re-embedding), RRF in `search()`, `/admin/search` unchanged (decision
+    2). Only on the user's go; proposed to drop (R4b-1a).
   - [ ] **R4b-2** The document title in the embedded text, in front of the breadcrumb.
     `CHUNKER_VERSION` bump and a re-embedding: **done together with R4**, one bump, one
     billed reprocessing (~3,500 chunks, cents, about an hour on the free tier).
@@ -216,3 +217,47 @@ chunks), read from the stored chunks without any Voyage call:
   (`plans/chat-progress.md`): the hop guard's first live refusal, leaked in the reply; T18
   checked live (no doubled reply); a third run where Haiku would not validate the cause.
   The action steps (8D, Poka-Yoke questions) were not run.
+- **R4b-1a (2026-12-04, billed: 15 Voyage query embeddings, a few hundred tokens): hybrid
+  search measured before building it.** `scripts/compare_search.py` (reads only; the
+  `tsvector` built inside the query, no migration): for each query, `vector` (today's
+  search), four full-text variants (`spanish`/`simple`, the heading and text, with or
+  without the title at weight A; the query's lexemes ORed, `ts_rank_cd`) and each fused
+  with `vector` by RRF (k=60); every ranking a pool of 20 through `select_chunks` (top 5,
+  at most 2 per document). 15 Spanish method queries (the stored `search_knowledge` query
+  of `9b99048d…`, the run's other method questions, method names in short sentences),
+  expected documents labelled from the 50 titles **before** the run. Queries and report
+  git-ignored in `eval/retrieval/` (they name the documents). Voyage's free tier refused
+  the first request of each minute: the script pauses 65 s and retries (about 6 minutes).
+
+  | Variant | Queries hit (of 15) | Expected chunks kept (of 75) |
+  |---|---|---|
+  | vector | 14 | 39 |
+  | fts-spanish | 11 | 31 |
+  | fts-spanish+title | 13 | 40 |
+  | fts-simple / +title | 9 / 10 | 18 / 30 |
+  | hybrid-spanish | 13 | 39 |
+  | **hybrid-spanish+title** (best) | 14 | 46 |
+  | hybrid-simple / +title | 10 / 14 | 30 / 40 |
+
+  Against the best hybrid, vector's first expected chunk is lower for 4 queries (5 whys
+  4->1, action plan 5->1, the stored query 3->2, validating a cause 4->3) and higher for 2
+  (Ishikawa 1->3, DMAIC measure 1->2). Both miss PDCA, where the labels were narrow: vector
+  found "Problem Solving VS PDCA" in `Dinámicas A3` and two problem-solving courses. Labels
+  are conservative elsewhere too (the Bosch deck's "Cause-Effect Diagram (Ishikawa)" was not
+  labelled), so vector does at least this well.
+  **Verdict by the agreed rule: no-go** (0 more queries hit, against 3 needed; it never
+  could reach 3 with vector at 14). What else it shows:
+  - **The R4b diagnosis was wrong.** Similarities of 0.41-0.44 are not noise with
+    `voyage-4` queries: expected chunks score 0.41-0.69, the others 0.37-0.72, fully
+    overlapping (so no similarity threshold either, R6). The stored query's pool already
+    held `03 OEE` ("Estructura Rendimiento") and `03 Problem Solving` ("Pérdida
+    Esporádica") at ranks 3-4: the run's "none useful" was about the chunks' content, not
+    about finding the wrong documents.
+  - **Titles are not the bottleneck** (R4b-2's premise): vector finds the right documents
+    from the chunk text alone; titles help full-text only.
+  - **English documents are found by Spanish queries** (R4b-3's premise): poka-yoke kept
+    4 English chunks (similarity 0.64-0.69), Ishikawa the Bosch deck, validating a cause
+    and the action plan the `8D_Training`. Voyage is cross-lingual.
+  - So the gap is what R4 (cleaner chunks) and R4c (the model actually searching) are
+    about, not R4b. Proposal for the user: drop R4b-1b, R4b-2 and R4b-3; the script
+    stays to recheck any later change (after R4's re-embedding, for one).

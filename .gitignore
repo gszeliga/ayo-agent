@@ -22,3 +22,6 @@ knowledge-docs/
 eval/llm/*.json
 !eval/llm/example-report.json
 eval/conversations/
+
+# Search comparisons (R4b-1a): name and quote the knowledge base
+eval/retrieval/
