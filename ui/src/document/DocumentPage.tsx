@@ -12,6 +12,7 @@ import { StatusBadge } from '@/documents/StatusBadge'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { LazyUploadDialog } from '@/upload/LazyUploadDialog'
 
+import { CardTab } from './CardTab'
 import { ChunksTab } from './ChunksTab'
 import { ContentTab } from './ContentTab'
 import { DeleteDialog } from './DeleteDialog'
@@ -44,6 +45,7 @@ export function DocumentPage() {
 
 function DocumentDetail({ docId, back }: { docId: string; back: BackLink }) {
   const { t } = useTranslation('document')
+  const { t: tCard } = useTranslation('card')
   const state: unknown = useLocation().state
   const [searchParams, setSearchParams] = useSearchParams()
   const params = parseDetailParams(searchParams)
@@ -142,6 +144,7 @@ function DocumentDetail({ docId, back }: { docId: string; back: BackLink }) {
               <TabsList>
                 <TabsTrigger value="content">{t('tabs.content')}</TabsTrigger>
                 <TabsTrigger value="chunks">{t('tabs.chunks')}</TabsTrigger>
+                <TabsTrigger value="card">{tCard('tab')}</TabsTrigger>
               </TabsList>
               {/* Radix mounts only the active tab, so each fetches when first opened. */}
               <TabsContent value="content" className="pt-3">
@@ -169,6 +172,19 @@ function DocumentDetail({ docId, back }: { docId: string; back: BackLink }) {
                   view={params.chunkView}
                   onView={(chunkView) => {
                     update({ chunkView })
+                  }}
+                  onGone={() => {
+                    setGone(true)
+                  }}
+                />
+              </TabsContent>
+              <TabsContent value="card" className="pt-3">
+                <CardTab
+                  docId={docId}
+                  name={doc.title ?? doc.source_key}
+                  view={params.cardView}
+                  onView={(cardView) => {
+                    update({ cardView })
                   }}
                   onGone={() => {
                     setGone(true)

@@ -346,6 +346,9 @@ curl -OJ -H "$H" http://127.0.0.1:8000/admin/cards/template  # the blank templat
   it. Only the Markdown: the server has no docling, so a ficha written in Word goes
   through `docling-import-files --cards`. A test checks that the parser reads
   exactly its sections and labels, and that a filled copy sets every field.
+- **In the admin UI**: a document's **Card** tab shows the fields by section and the gaps,
+  and uploads, replaces, downloads and removes the ficha; the list filters on cards
+  ([ui/README.md](../ui/README.md#document-detail)).
 - Logs carry `doc_id`, tenant, sizes and the count of gaps, never the ficha's text.
 
 ## Tenants

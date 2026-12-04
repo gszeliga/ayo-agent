@@ -17,8 +17,9 @@ working rules, update this file in that step's commit.
   F1a done (migration 0006, `cards/`, `PUT/GET/DELETE /admin/documents/{doc_id}/card`).
   F1b done (`docling-import-files --cards DIR [--card-map FILE]`). The dev branch is at
   0006 with 15 cards imported (2026-12-04). F1c-1 done (`has_card` on documents and as a
-  list filter, `markdown` in the card, `GET /admin/cards/template`). **Next: F1c-2 (the
-  UI's Card tab); R4c's check run (billed) when the user says.** Chat side
+  list filter, `markdown` in the card, `GET /admin/cards/template`). F1c-2 done (the UI's
+  Card tab, the list's card filter and icon). **Next: F2 (the card next to retrieved
+  chunks), brief first; R4c's check run (billed) when the user says.** Chat side
   steps done; T23 (the trace per model call: migration 0005, the engine, `get_case_turns`,
   the transcript, the Trace tab; decision 48) is done. Done: T18 (one reply per turn), T19 (the
   validation bar: one clear test plus the user's agreement; decision 45, `draft-10`), T20

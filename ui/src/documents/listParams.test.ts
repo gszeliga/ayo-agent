@@ -16,7 +16,7 @@ import {
 const parse = (search: string) => parseListParams(new URLSearchParams(search))
 
 test('a full URL is read and written back unchanged', () => {
-  const search = 'tenant=planta-norte&q=sellado&status=outdated&sort=title&page=3'
+  const search = 'tenant=planta-norte&q=sellado&status=outdated&card=without&sort=title&page=3'
 
   const params = parse(search)
 
@@ -24,6 +24,7 @@ test('a full URL is read and written back unchanged', () => {
     tenant: 'planta-norte',
     q: 'sellado',
     status: 'outdated',
+    card: 'without',
     sort: 'title',
     page: 3,
   })
@@ -43,6 +44,8 @@ test.each([
   ['status=stale', { status: null }],
   ['status=Outdated', { status: null }],
   ['status=', { status: null }],
+  ['card=none', { card: null }],
+  ['card=With', { card: null }],
   ['page=0', { page: 1 }],
   ['page=-2', { page: 1 }],
   ['page=2.5', { page: 1 }],
@@ -65,10 +68,14 @@ test('the API query uses offset and the fixed page size', () => {
 test('the API query carries the status only when it is set', () => {
   expect(toQuery(parse('status=indexed'))).toMatchObject({ status: 'indexed' })
   expect(toQuery(parse(''))).not.toHaveProperty('status')
+  expect(toQuery(parse('card=with'))).toMatchObject({ has_card: true })
+  expect(toQuery(parse('card=without'))).toMatchObject({ has_card: false })
+  expect(toQuery(parse(''))).not.toHaveProperty('has_card')
 })
 
 test('a status counts as a filter', () => {
   expect(hasFilters(parse('status=outdated'))).toBe(true)
+  expect(hasFilters(parse('card=with'))).toBe(true)
   expect(hasFilters(parse('sort=title&page=2'))).toBe(false)
 })
 

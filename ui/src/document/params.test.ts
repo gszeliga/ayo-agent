@@ -20,39 +20,66 @@ test("the id pattern is the API's", () => {
 })
 
 test.each([
-  ['', { tab: 'content', view: 'rendered', chunkPage: 1, chunkView: 'raw' }, ''],
-  ['view=raw', { tab: 'content', view: 'raw', chunkPage: 1, chunkView: 'raw' }, 'view=raw'],
+  [
+    '',
+    { tab: 'content', view: 'rendered', chunkPage: 1, chunkView: 'raw', cardView: 'fields' },
+    '',
+  ],
+  [
+    'view=raw',
+    { tab: 'content', view: 'raw', chunkPage: 1, chunkView: 'raw', cardView: 'fields' },
+    'view=raw',
+  ],
   [
     'tab=chunks&cpage=3',
-    { tab: 'chunks', view: 'rendered', chunkPage: 3, chunkView: 'raw' },
+    { tab: 'chunks', view: 'rendered', chunkPage: 3, chunkView: 'raw', cardView: 'fields' },
     'tab=chunks&cpage=3',
   ],
   [
     'tab=chunks&cpage=1',
-    { tab: 'chunks', view: 'rendered', chunkPage: 1, chunkView: 'raw' },
+    { tab: 'chunks', view: 'rendered', chunkPage: 1, chunkView: 'raw', cardView: 'fields' },
     'tab=chunks',
   ],
   [
     'tab=vectors&cpage=0&view=x',
-    { tab: 'content', view: 'rendered', chunkPage: 1, chunkView: 'raw' },
+    { tab: 'content', view: 'rendered', chunkPage: 1, chunkView: 'raw', cardView: 'fields' },
     '',
   ],
   [
     'tab=chunks&cview=rendered',
-    { tab: 'chunks', view: 'rendered', chunkPage: 1, chunkView: 'rendered' },
+    { tab: 'chunks', view: 'rendered', chunkPage: 1, chunkView: 'rendered', cardView: 'fields' },
     'tab=chunks&cview=rendered',
   ],
   [
     'tab=chunks&cview=raw',
-    { tab: 'chunks', view: 'rendered', chunkPage: 1, chunkView: 'raw' },
+    { tab: 'chunks', view: 'rendered', chunkPage: 1, chunkView: 'raw', cardView: 'fields' },
     'tab=chunks',
   ],
-  ['cview=rendered', { tab: 'content', view: 'rendered', chunkPage: 1, chunkView: 'rendered' }, ''],
+  [
+    'cview=rendered',
+    { tab: 'content', view: 'rendered', chunkPage: 1, chunkView: 'rendered', cardView: 'fields' },
+    '',
+  ],
   // Each value only where it applies.
   [
     'tab=chunks&view=raw',
-    { tab: 'chunks', view: 'raw', chunkPage: 1, chunkView: 'raw' },
+    { tab: 'chunks', view: 'raw', chunkPage: 1, chunkView: 'raw', cardView: 'fields' },
     'tab=chunks',
+  ],
+  [
+    'tab=card&cardview=ficha',
+    { tab: 'card', view: 'rendered', chunkPage: 1, chunkView: 'raw', cardView: 'ficha' },
+    'tab=card&cardview=ficha',
+  ],
+  [
+    'tab=card&cardview=x&cpage=2',
+    { tab: 'card', view: 'rendered', chunkPage: 2, chunkView: 'raw', cardView: 'fields' },
+    'tab=card',
+  ],
+  [
+    'cardview=ficha',
+    { tab: 'content', view: 'rendered', chunkPage: 1, chunkView: 'raw', cardView: 'ficha' },
+    '',
   ],
 ])('%j reads as %j and is written as %j', (search, params, written) => {
   expect(parse(search)).toEqual(params)

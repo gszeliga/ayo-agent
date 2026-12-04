@@ -4,8 +4,10 @@ export const DOC_ID_PATTERN = /^[a-z]+-[0-9a-f]{12}$/
 
 export const CHUNK_PAGE_SIZE = 20
 
-export type Tab = 'content' | 'chunks'
+export type Tab = 'content' | 'chunks' | 'card'
 export type View = 'rendered' | 'raw'
+/** The card's fields, or the ficha it was read from (rendered). */
+export type CardView = 'fields' | 'ficha'
 
 export interface DetailParams {
   tab: Tab
@@ -14,26 +16,33 @@ export interface DetailParams {
   chunkPage: number
   /** How chunks show; raw by default: exactly the text that was embedded. */
   chunkView: View
+  cardView: CardView
 }
 
 /** The detail's state from the URL; invalid values fall back to the defaults. */
 export function parseDetailParams(search: URLSearchParams): DetailParams {
   const cpage = search.get('cpage') ?? ''
+  const tab = search.get('tab')
   return {
-    tab: search.get('tab') === 'chunks' ? 'chunks' : 'content',
+    tab: tab === 'chunks' || tab === 'card' ? tab : 'content',
     view: search.get('view') === 'raw' ? 'raw' : 'rendered',
     chunkPage: /^[1-9][0-9]{0,5}$/.test(cpage) ? Number(cpage) : 1,
     chunkView: search.get('cview') === 'rendered' ? 'rendered' : 'raw',
+    cardView: search.get('cardview') === 'ficha' ? 'ficha' : 'fields',
   }
 }
 
-/** Defaults left out; `view` only on the content tab, `cpage` and `cview` only on chunks. */
+/** Defaults left out; `view` only on the content tab, `cpage` and `cview` only on chunks,
+ * `cardview` only on the card. */
 export function toDetailSearch(params: DetailParams): URLSearchParams {
   const search = new URLSearchParams()
   if (params.tab === 'chunks') {
     search.set('tab', 'chunks')
     if (params.chunkPage > 1) search.set('cpage', String(params.chunkPage))
     if (params.chunkView === 'rendered') search.set('cview', 'rendered')
+  } else if (params.tab === 'card') {
+    search.set('tab', 'card')
+    if (params.cardView === 'ficha') search.set('cardview', 'ficha')
   } else if (params.view === 'raw') {
     search.set('view', 'raw')
   }
@@ -108,6 +117,7 @@ export function chunkLink(docId: string, chunkIndex: number): string {
     view: 'rendered',
     chunkPage: Math.floor(chunkIndex / CHUNK_PAGE_SIZE) + 1,
     chunkView: 'raw',
+    cardView: 'fields',
   }).toString()
   return `/documents/${docId}?${search}`
 }

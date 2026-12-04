@@ -12,6 +12,7 @@ import { LazyUploadDialog } from '@/upload/LazyUploadDialog'
 
 import { DocumentsTable, DocumentsTableSkeleton } from './DocumentsTable'
 import {
+  CARD_OPTIONS,
   hasFilters,
   lastPage,
   NO_FILTERS,
@@ -23,6 +24,7 @@ import {
   type DocumentSort,
   type ListParams,
   type StatusFilter,
+  type CardFilter,
 } from './listParams'
 import { Pagination } from './Pagination'
 import { useDocuments, useTenants } from './queries'
@@ -46,9 +48,9 @@ export function DocumentsPage() {
   const [bulkDeleting, setBulkDeleting] = useState(false)
   // Set while the reprocess dialog is open; the source is fixed when it opens.
   const [reprocessing, setReprocessing] = useState<ReprocessSource | null>(null)
-  // Kept across pages and sorts; a new tenant, search or status starts a new one.
+  // Kept across pages and sorts; a new tenant, search, status or card filter starts a new one.
   const selection = useSelection(
-    `${params.tenant ?? ''}\u0000${params.q}\u0000${params.status ?? ''}`,
+    `${params.tenant ?? ''}\u0000${params.q}\u0000${params.status ?? ''}\u0000${params.card ?? ''}`,
   )
   const uploadButton = (
     <Button
@@ -168,6 +170,24 @@ export function DocumentsPage() {
               {STATUS_OPTIONS.map((status) => (
                 <option key={status} value={status}>
                   {t(`status.${status}`)}
+                </option>
+              ))}
+            </select>
+            <label htmlFor="card" className="sr-only">
+              {t('filters.card')}
+            </label>
+            <select
+              id="card"
+              className="border-input bg-card h-9 rounded-md border px-3"
+              value={params.card ?? ''}
+              onChange={(event) => {
+                update({ card: (event.target.value || null) as CardFilter | null })
+              }}
+            >
+              <option value="">{t('filters.allCards')}</option>
+              {CARD_OPTIONS.map((card) => (
+                <option key={card} value={card}>
+                  {t(`card.${card}`)}
                 </option>
               ))}
             </select>

@@ -256,6 +256,7 @@ English (`tenant`, `?status=indexed`); ids are shown as they are.
 | session | sesión | |
 | Indexed / Outdated | Indexado / Desactualizado | |
 | admin key | clave de administración | |
+| card (a document's) / ficha | ficha | AYO's own word; field labels are its template's (F1c-2 in `retrieval-progress.md`) |
 
 ## Order of work (one commit per step, brief first, stop after each)
 - [x] **I1** Setup, language picker, locale-aware formatters, the shell translated.

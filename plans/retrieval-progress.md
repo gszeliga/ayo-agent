@@ -10,9 +10,8 @@ Plan agreed 2026-12-01, extended with R4b, then reshaped on 2026-12-04: R4b-1a s
 vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are dropped
 (decision 8), and the fichas become document cards (decisions 9-13, steps F1-F5). R1-R3,
 R4b-1a, R4c (code, `draft-13`) and F1a (cards: storage, parser, template, API) are done.
-**Next**: **F1c-2** (the UI: a document's Card tab, the list's card filter and icon), as
-briefed on 2026-12-04.
-R4c's check run (billed) when the user says.
+**Next**: **F2** (the card next to retrieved chunks), brief first. R4c's check run
+(billed) when the user says.
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
@@ -174,7 +173,7 @@ chunks), read from the stored chunks without any Voyage call:
   - [x] **F1c-1** The API for the UI (decision 14): `has_card` on `Document` (list, detail,
     rename) and as a list filter; `markdown` in the card's `GET`; `GET
     /admin/cards/template` (the Markdown template, as a download).
-  - [ ] **F1c-2** The admin UI: a Card tab on the document page (the fields by the
+  - [x] **F1c-2** The admin UI: a Card tab on the document page (the fields by the
     template's sections, the unfilled ones, the ficha rendered or raw, download, upload
     `.md`, replace, remove, the template), a card icon and a with/without filter in the
     list. The server has no docling: Word fichas go through the CLI.
@@ -463,3 +462,26 @@ chunks), read from the stored chunks without any Voyage call:
   filter, `markdown` in the card, the template's headers and body), contract cases for the
   template (200, 401) and the filter (422). Docs: `knowledge-base.md`, README, CLAUDE.md.
   No billed call.
+- **F1c-2 (2026-12-04): the Card tab and the list's card filter (UI).** `document/`:
+  `CardTab.tsx` (the fields under the template's seven sections, a "not filled in" note
+  and mark for `unfilled`, Fields / Ficha views with `?tab=card&cardview=ficha`, Download
+  under the ficha's name, Replace ficha, Remove, Download template; "No card yet" with
+  Upload ficha and the template), `CardUploadDialog.tsx` (FileDrop, `.md` checked before
+  sending, a 422 shows the API's message under the file, 413 the size, a
+  `document_not_found` is the page's not found), `RemoveCardDialog.tsx` (a plain
+  confirmation; a card already removed counts as removed), `cardQueries.ts` (the card
+  under `['document', id, 'card']`, `card_not_found` read as "no card"; writes set the
+  document's `has_card` and refetch the lists), `cardSections.ts` (the sections as data,
+  every `CardFields` key once: `tsc` and a test). `params.ts`: the `card` tab and
+  `cardview`. The list: `card=with|without` (the API's `has_card`), in "Clear filters"
+  and the selection's key; a card icon (`IdCard`, labelled "Has a card") next to the
+  title. The `card` catalog in both languages (Spanish labels are the template's; "card"
+  is "ficha" in Spanish, glossary in `i18n-progress.md`). Two names changed while
+  testing: the card's "Replace" became "Replace ficha" (the header already has the
+  document's Replace), and the Spanish Ficha view "Original" (the tab is "Ficha"). Tests
+  (MSW; happy-dom for the file upload, as `UploadDialog.test.tsx`): the fields, gaps and
+  Spanish labels, the Ficha view and its URL, download, upload from "No card yet",
+  replace with a 422 then success, a non-Markdown file refused before sending, remove,
+  removed meanwhile, the template download and its failure, the document gone; the list's
+  filter, URL, request, icon and Clear; params; axe on the tab with and without a card, in
+  both languages. Docs: `ui/README.md`. No billed call; not run against the dev branch.

@@ -9,6 +9,8 @@ export const documents = {
     search: 'Search title or file name',
     status: 'Status',
     allStatuses: 'All statuses',
+    card: 'Card',
+    allCards: 'With or without a card',
     sort: 'Sort',
     clear: 'Clear filters',
     loading: 'Loading',
@@ -17,6 +19,8 @@ export const documents = {
   },
   // Keyed by the API's values (`?status=`, `?sort=`), which stay as they are in the URL.
   status: { indexed: 'Indexed', outdated: 'Outdated' },
+  // Keyed by CardFilter (listParams.ts: `?card=`).
+  card: { with: 'With a card', without: 'Without a card' },
   sort: {
     '-updated_at': 'Recently updated',
     updated_at: 'Least recently updated',
@@ -48,6 +52,7 @@ export const documents = {
     chunks: 'Chunks',
     size: 'Size',
     updated: 'Updated',
+    hasCard: 'Has a card',
   },
   pagination: {
     label: 'Pagination',
@@ -123,7 +128,7 @@ export const documents = {
   },
   empty: {
     noMatchTitle: 'No documents match',
-    noMatchDescription: 'Try another search, tenant or status.',
+    noMatchDescription: 'Try another search, tenant, status or card filter.',
     noneTitle: 'No documents yet',
     noneDescription: 'Upload a Markdown document to make it available to the copilot.',
   },

@@ -8,7 +8,8 @@ import { server } from '@/test/server'
 
 type Document = components['schemas']['Document']
 
-/** Stands in for the API: filters by tenant, q and status, pages by limit/offset; records each query. */
+/** Stands in for the API: filters by tenant, q, status and card, pages by limit/offset; records
+ * each query. */
 function serve(documents: Document[] = DOCUMENTS, tenants = TENANTS) {
   const queries: URLSearchParams[] = []
   server.use(
@@ -18,11 +19,13 @@ function serve(documents: Document[] = DOCUMENTS, tenants = TENANTS) {
       const tenant = query.get('tenant')
       const q = query.get('q')?.toLowerCase()
       const status = query.get('status')
+      const hasCard = query.get('has_card')
       const matching = documents.filter(
         (doc) =>
           (!tenant || doc.tenant === tenant) &&
           (!q || `${doc.title ?? ''} ${doc.source_key}`.toLowerCase().includes(q)) &&
-          (!status || doc.status === status),
+          (!status || doc.status === status) &&
+          (!hasCard || String(doc.has_card) === hasCard),
       )
       const offset = Number(query.get('offset'))
       const limit = Number(query.get('limit'))
@@ -200,6 +203,36 @@ test('the status filter updates the URL, the request and the rows', async () => 
   })
 })
 
+test('the card filter updates the URL and the request; rows with a card show it', async () => {
+  const withCard = makeDocument({ title: 'Ficha de prueba OEE', has_card: true })
+  const queries = serve([withCard, makeDocument({ title: 'Sin ficha' })])
+  const { user } = renderApp('/documents', { connected: true })
+  await waitFor(() => {
+    expect(rows()).toHaveLength(2)
+  })
+  expect(within(rows()[0]!).getByRole('img', { name: 'Has a card' })).toBeInTheDocument()
+  expect(within(rows()[1]!).queryByRole('img', { name: 'Has a card' })).not.toBeInTheDocument()
+
+  await user.selectOptions(screen.getByLabelText('Card'), 'Without a card')
+
+  expect(location()).toBe('/documents?card=without')
+  await waitFor(() => {
+    expect(rows()).toHaveLength(1)
+  })
+  expect(queries.at(-1)?.get('has_card')).toBe('false')
+  expect(rows()[0]).toHaveTextContent('Sin ficha')
+
+  await user.selectOptions(screen.getByLabelText('Card'), 'With a card')
+  expect(location()).toBe('/documents?card=with')
+  await waitFor(() => {
+    expect(queries.at(-1)?.get('has_card')).toBe('true')
+  })
+
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+  expect(location()).toBe('/documents')
+  expect(screen.getByLabelText('Card')).toHaveValue('')
+})
+
 test('the status select shows the status in the URL', async () => {
   serve()
   renderApp('/documents?status=indexed', { connected: true })
@@ -215,7 +248,7 @@ test('a status with nothing to show offers to clear the filters', async () => {
   const { user } = renderApp('/documents?status=outdated', { connected: true })
 
   expect(await screen.findByRole('heading', { name: 'No documents match' })).toBeInTheDocument()
-  expect(screen.getByText('Try another search, tenant or status.')).toBeInTheDocument()
+  expect(screen.getByText('Try another search, tenant, status or card filter.')).toBeInTheDocument()
   await user.click(screen.getAllByRole('button', { name: 'Clear filters' }).at(-1)!)
 
   expect(location()).toBe('/documents')
@@ -501,6 +534,8 @@ describe('in Spanish', () => {
     expect(
       await screen.findByRole('heading', { name: 'Ningún documento coincide' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Prueba con otra búsqueda, organización o estado.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Prueba con otra búsqueda, organización, estado o filtro de ficha.'),
+    ).toBeInTheDocument()
   })
 })

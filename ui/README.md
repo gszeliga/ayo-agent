@@ -152,13 +152,15 @@ itself when nothing answers at the address. For a build against an API on anothe
 
 ## Documents list
 
-`/documents?tenant=…&q=…&status=…&sort=…&page=…`: the URL holds the whole view, so it can be
+`/documents?tenant=…&q=…&status=…&card=…&sort=…&page=…`: the URL holds the whole view, so it can be
 reloaded, shared and stepped through with Back. Defaults are left out (`sort=-updated_at`,
 `page=1`) and invalid values fall back to them, the URL corrected in place, so a
 hand-edited URL never reaches the API as a `422` (`src/documents/listParams.ts`; its test
 checks the limits and the status values against `docs/openapi.json`). The status filter
 (All statuses / Indexed / Outdated) is judged by the API against the current settings;
-the tenant counts stay totals, whatever the status. Tenant, status, sort and page changes
+the tenant counts stay totals, whatever the status. The card filter (With or without a
+card / With a card / Without a card, `card=with|without`) is the API's `has_card`; rows
+with a card show a card icon next to the title. Tenant, status, card, sort and page changes
 add history entries; the search updates the URL 300 ms after typing pauses, without one. Changing a
 filter or the sort goes back to page 1; a page past the end moves to the last one. Page
 size is fixed at 25.
@@ -170,17 +172,29 @@ While a page or filter loads, the current rows stay, dimmed.
 
 ## Document detail
 
-`/documents/:docId?tab=chunks&cpage=2&cview=rendered` or `?view=raw`: header (title, status, tenant,
-copyable `doc_id`), a facts panel, and the Content and Chunks tabs, each fetched when first
-opened. The header shows at once from the list's cache when the document is there.
+`/documents/:docId?tab=chunks&cpage=2&cview=rendered`, `?view=raw` or
+`?tab=card&cardview=ficha`: header (title, status, tenant, copyable `doc_id`), a facts
+panel, and the Content, Chunks and Card tabs, each fetched when first opened. The header shows at once from the list's cache when the document is there.
 "← Documents" returns to the list as it was left (the list passes its URL in the location
-state). A malformed id, or a `404` from any of the document's three calls, shows "This
-document no longer exists". "Show vectors" (debug, heavy) is local state, never in the URL.
+state). A malformed id, or a `404` from any of the document's calls (a card's
+`card_not_found` aside: that is "No card yet"), shows "This document no longer exists". "Show vectors" (debug, heavy) is local state, never in the URL.
 
 The Content tab's **Download** button (outlined and labelled, both views; Copy is raw only) saves the stored
 Markdown from the browser (`lib/download.ts`; nothing is fetched again) as the document's
 `source_key`, `.md` added if missing: edit it offline, then **Replace** with that file
 replaces this document (and re-embeds it, like any upload).
+
+The **Card** tab (`src/document/CardTab.tsx`) shows the document's card, its ficha (AYO's
+description of the document for the copilot): the fields under the template's seven
+sections (`cardSections.ts` mirrors `cards/template.py`; a test checks it holds every
+field of the API's `CardFields` once), with the fields still `[…]` in the ficha listed
+and marked "not filled in". **Ficha** (`cardview=ficha`) renders the stored ficha with
+the safe renderer below. **Download** saves it under its own name, **Replace ficha** and
+**Upload ficha** send a `.md` file (`PUT .../card`; a ficha off the template shows the
+API's message, which names the missing section or label), **Remove** asks first and
+keeps the document, and **Download template** fetches the blank template. Field labels
+are in the `card` catalog: Spanish is AYO's template's wording. Word fichas are not
+converted here (the server has no docling): `docling-import-files --cards`.
 
 Chunks show **raw by default**: exactly the text that was embedded, so a table or list the
 splitter cut is visible as such. "Rendered" (`cview=rendered`) renders each chunk on its

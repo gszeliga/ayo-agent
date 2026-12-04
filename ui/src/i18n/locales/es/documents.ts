@@ -9,6 +9,8 @@ export const documents: Catalog['documents'] = {
   filters: {
     search: 'Buscar por título o nombre de archivo',
     status: 'Estado',
+    card: 'Ficha',
+    allCards: 'Con o sin ficha',
     allStatuses: 'Todos los estados',
     sort: 'Ordenar',
     clear: 'Quitar filtros',
@@ -17,6 +19,7 @@ export const documents: Catalog['documents'] = {
     reprocessOutdated_other: 'Reprocesar los {{count}} desactualizados',
   },
   status: { indexed: 'Indexado', outdated: 'Desactualizado' },
+  card: { with: 'Con ficha', without: 'Sin ficha' },
   sort: {
     '-updated_at': 'Actualizados recientemente',
     updated_at: 'Actualizados hace más tiempo',
@@ -48,6 +51,7 @@ export const documents: Catalog['documents'] = {
     chunks: 'Chunks',
     size: 'Tamaño',
     updated: 'Actualizado',
+    hasCard: 'Tiene ficha',
   },
   pagination: {
     label: 'Paginación',
@@ -121,7 +125,7 @@ export const documents: Catalog['documents'] = {
   },
   empty: {
     noMatchTitle: 'Ningún documento coincide',
-    noMatchDescription: 'Prueba con otra búsqueda, organización o estado.',
+    noMatchDescription: 'Prueba con otra búsqueda, organización, estado o filtro de ficha.',
     noneTitle: 'Aún no hay documentos',
     noneDescription: 'Sube un documento Markdown para que el copiloto pueda usarlo.',
   },

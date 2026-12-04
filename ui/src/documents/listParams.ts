@@ -7,6 +7,10 @@ export type StatusFilter = NonNullable<ListQuery['status']>
 /** The status filter's options, "all" being no filter; labels in the `documents` catalog. */
 export const STATUS_OPTIONS: readonly StatusFilter[] = ['indexed', 'outdated']
 
+/** With or without a card (`?card=`, the API's `has_card`); "all" is no filter. */
+export type CardFilter = 'with' | 'without'
+export const CARD_OPTIONS: readonly CardFilter[] = ['with', 'without']
+
 /** The prototype's sort options, in its order; labels in the `documents` catalog. */
 export const SORT_OPTIONS: readonly DocumentSort[] = [
   '-updated_at',
@@ -29,6 +33,7 @@ export interface ListParams {
   tenant: string | null
   q: string
   status: StatusFilter | null
+  card: CardFilter | null
   sort: DocumentSort
   /** 1-based. */
   page: number
@@ -38,12 +43,17 @@ export const DEFAULT_PARAMS: ListParams = {
   tenant: null,
   q: '',
   status: null,
+  card: null,
   sort: '-updated_at',
   page: 1,
 }
 
 function isStatus(value: string): value is StatusFilter {
   return (STATUS_OPTIONS as readonly string[]).includes(value)
+}
+
+function isCardFilter(value: string): value is CardFilter {
+  return (CARD_OPTIONS as readonly string[]).includes(value)
 }
 
 function isSort(value: string): value is DocumentSort {
@@ -55,12 +65,14 @@ export function parseListParams(search: URLSearchParams): ListParams {
   const tenant = search.get('tenant')
   const q = search.get('q')?.trim() ?? ''
   const status = search.get('status') ?? ''
+  const card = search.get('card') ?? ''
   const sort = search.get('sort') ?? ''
   const page = search.get('page') ?? ''
   return {
     tenant: tenant !== null && TENANT_PATTERN.test(tenant) ? tenant : null,
     q: q.length <= Q_MAX_LENGTH ? q : '',
     status: isStatus(status) ? status : DEFAULT_PARAMS.status,
+    card: isCardFilter(card) ? card : DEFAULT_PARAMS.card,
     sort: isSort(sort) ? sort : DEFAULT_PARAMS.sort,
     page: /^[1-9][0-9]{0,6}$/.test(page) ? Number(page) : DEFAULT_PARAMS.page,
   }
@@ -72,20 +84,22 @@ export function toSearchParams(params: ListParams): URLSearchParams {
   if (params.tenant !== null) search.set('tenant', params.tenant)
   if (params.q) search.set('q', params.q)
   if (params.status !== null) search.set('status', params.status)
+  if (params.card !== null) search.set('card', params.card)
   if (params.sort !== DEFAULT_PARAMS.sort) search.set('sort', params.sort)
   if (params.page !== DEFAULT_PARAMS.page) search.set('page', String(params.page))
   return search
 }
 
 export function hasFilters(params: ListParams): boolean {
-  return params.tenant !== null || params.q !== '' || params.status !== null
+  return params.tenant !== null || params.q !== '' || params.status !== null || params.card !== null
 }
 
-/** No tenant, search or status: what "Clear filters" goes back to (sort and page aside). */
+/** No tenant, search, status or card: what "Clear filters" goes back to (sort and page aside). */
 export const NO_FILTERS = {
   tenant: DEFAULT_PARAMS.tenant,
   q: DEFAULT_PARAMS.q,
   status: DEFAULT_PARAMS.status,
+  card: DEFAULT_PARAMS.card,
 } satisfies Partial<ListParams>
 
 /** The API query for a state. */
@@ -94,6 +108,7 @@ export function toQuery(params: ListParams) {
     ...(params.tenant === null ? {} : { tenant: params.tenant }),
     ...(params.q ? { q: params.q } : {}),
     ...(params.status === null ? {} : { status: params.status }),
+    ...(params.card === null ? {} : { has_card: params.card === 'with' }),
     sort: params.sort,
     limit: PAGE_SIZE,
     offset: (params.page - 1) * PAGE_SIZE,

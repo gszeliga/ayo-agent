@@ -5,6 +5,7 @@ import { resources } from '@/i18n/resources'
 import { LANGUAGES, type Language } from '@/lib/language'
 import { a11yViolations } from '@/test/axe'
 import { serveChat, servedCase } from '@/test/chatApi'
+import { makeCard } from '@/test/fixtures/cards'
 import { CASES } from '@/test/fixtures/cases'
 import { DOCUMENTS, TENANTS } from '@/test/fixtures/documents'
 import { PROCEDURE_MD } from '@/test/fixtures/markdown'
@@ -49,6 +50,33 @@ describe.each(LANGUAGES)('in %s', (language: Language) => {
     render(`/documents/${DOC.doc_id}`)
     await screen.findByRole('heading', { name: 'PRO-014 Control de sellado', level: 1 })
     await screen.findByRole('table')
+
+    expect(await a11yViolations()).toEqual([])
+  })
+
+  test('document detail, card with gaps', async () => {
+    server.use(
+      http.get(`${API}/admin/documents/:docId/card`, () =>
+        HttpResponse.json(makeCard(DOC.doc_id, { fields: { unfilled: ['author'] } })),
+      ),
+    )
+    render(`/documents/${DOC.doc_id}?tab=card`)
+    await screen.findByRole('heading', { name: c.card.sections.basic })
+
+    expect(await a11yViolations()).toEqual([])
+  })
+
+  test('document detail, no card', async () => {
+    server.use(
+      http.get(`${API}/admin/documents/:docId/card`, () =>
+        HttpResponse.json(
+          { detail: [{ type: 'card_not_found', loc: ['path', 'doc_id'], msg: 'no card' }] },
+          { status: 404 },
+        ),
+      ),
+    )
+    render(`/documents/${DOC.doc_id}?tab=card`)
+    await screen.findByRole('heading', { name: c.card.empty.title })
 
     expect(await a11yViolations()).toEqual([])
   })

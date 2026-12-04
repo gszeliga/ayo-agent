@@ -1,3 +1,4 @@
+import { IdCard } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router'
@@ -135,9 +136,20 @@ export function DocumentsTable({
                 />
               </TableCell>
               <TableCell className="max-w-0 min-w-64">
-                <Link to={to} state={state} className="block truncate font-medium hover:underline">
-                  {doc.title ?? doc.source_key}
-                </Link>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <Link to={to} state={state} className="truncate font-medium hover:underline">
+                    {doc.title ?? doc.source_key}
+                  </Link>
+                  {doc.has_card && (
+                    <IdCard
+                      role="img"
+                      aria-label={t('table.hasCard')}
+                      className="text-muted-foreground size-4 flex-none"
+                    >
+                      <title>{t('table.hasCard')}</title>
+                    </IdCard>
+                  )}
+                </div>
                 <div className="text-muted-foreground truncate font-mono text-[12px]">
                   {doc.source_key}
                 </div>
