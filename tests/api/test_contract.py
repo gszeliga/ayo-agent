@@ -89,11 +89,13 @@ CASE_SUMMARY = ("post", "/admin/cases/{case_id}/summary")
 PUT_CARD = ("put", "/admin/documents/{doc_id}/card")
 GET_CARD = ("get", "/admin/documents/{doc_id}/card")
 DELETE_CARD = ("delete", "/admin/documents/{doc_id}/card")
+CARD_TEMPLATE = ("get", "/admin/cards/template")
 OPERATIONS = [
     UPLOAD,
     PUT_CARD,
     GET_CARD,
     DELETE_CARD,
+    CARD_TEMPLATE,
     LIST,
     GET,
     CONTENT,
@@ -396,6 +398,12 @@ CASES = {
         422,
         lambda c: delete(c, "/admin/documents/x.md/card"),
     ),
+    "card template 200": (CARD_TEMPLATE, 200, lambda c: get(c, "/admin/cards/template")),
+    "card template 401 no key": (
+        CARD_TEMPLATE,
+        401,
+        lambda c: get(c, "/admin/cards/template", headers={}),
+    ),
     "upload 201 indexed": (UPLOAD, 201, lambda c: post(c, SMALL_DOC)),
     "upload 200 up_to_date": (UPLOAD, 200, lambda c: (post(c, SMALL_DOC), post(c, SMALL_DOC))[1]),
     "upload 401 no key": (UPLOAD, 401, lambda c: post(c, SMALL_DOC, headers={})),
@@ -418,6 +426,7 @@ CASES = {
     "list 422 sort": (LIST, 422, lambda c: get(c, "/admin/documents", sort="size")),
     "list 422 limit": (LIST, 422, lambda c: get(c, "/admin/documents", limit=500)),
     "list 422 status": (LIST, 422, lambda c: get(c, "/admin/documents", status="stale")),
+    "list 422 has_card": (LIST, 422, lambda c: get(c, "/admin/documents", has_card="maybe")),
     "get 200": (GET, 200, get_uploaded),
     "get 401 no key": (
         GET,

@@ -2728,6 +2728,14 @@
             ],
             "title": "Embedder Config"
           },
+          "has_card": {
+            "description": "Whether the document has a card (its ficha): `GET /admin/documents/{doc_id}/card`.",
+            "examples": [
+              true
+            ],
+            "title": "Has Card",
+            "type": "boolean"
+          },
           "outdated_reason": {
             "anyOf": [
               {
@@ -2833,7 +2841,8 @@
           "created_at",
           "updated_at",
           "chunked_at",
-          "embedded_at"
+          "embedded_at",
+          "has_card"
         ],
         "title": "Document",
         "type": "object"
@@ -2870,6 +2879,14 @@
             "$ref": "#/components/schemas/CardFields",
             "description": "What the ficha says, by field."
           },
+          "markdown": {
+            "description": "The stored ficha (Markdown, after normalization): download it, edit it and store it again to replace the card.",
+            "examples": [
+              "## Ficha de documento para la base de conocimiento del copiloto\n\n..."
+            ],
+            "title": "Markdown",
+            "type": "string"
+          },
           "parser_version": {
             "description": "Version of the parser that read the fields from the ficha.",
             "examples": [
@@ -2902,6 +2919,7 @@
           "parser_version",
           "content_sha256",
           "fields",
+          "markdown",
           "created_at",
           "updated_at"
         ],
@@ -4202,6 +4220,66 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/admin/cards/template": {
+      "get": {
+        "description": "The blank ficha template, as Markdown: AYO's Word template\n(`Plantilla_Ficha_Documento`) converted by docling, the shape `PUT\n/admin/documents/{doc_id}/card` reads. Fill in the `[…]` placeholders (a placeholder left\nin place is listed in the card's `unfilled`), save it as `.md` and store it as a card.\n\n| Status | Meaning |\n|---|---|\n| `200` | The template. |\n| `401` | `X-API-Key` missing or wrong. |",
+        "operationId": "get_card_template",
+        "responses": {
+          "200": {
+            "content": {
+              "text/markdown; charset=utf-8": {
+                "examples": {
+                  "template": {
+                    "summary": "The template (start)",
+                    "value": "## Ficha de documento para la base de conocimiento del copiloto\n\n..."
+                  }
+                },
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The template, as a Markdown file to download."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_api_key": {
+                    "summary": "Missing or wrong key",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "header",
+                            "x-api-key"
+                          ],
+                          "msg": "invalid or missing API key",
+                          "type": "invalid_api_key"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`X-API-Key` is missing or wrong."
+          }
+        },
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
+        "summary": "Get the blank ficha template",
+        "tags": [
+          "cards"
+        ]
+      }
+    },
     "/admin/cases": {
       "get": {
         "description": "List the copilot's cases, from every channel, one page at a time,\nnewest update first.\n\nFilter by `tenant`, `phase`, `closed` (`true` only closed cases, `false` only open ones)\nand `q`, a case-insensitive substring of what happens (`what`; `%` and `_` match\nthemselves). `total` counts every match and the order is stable across pages, even on\nties. A case opened by a first message that failed is listed too, with no turns.\n\n`web_session_id` is the web session to keep talking in; a case from another channel has\nnone.\n\n| Status | Meaning |\n|---|---|\n| `200` | A page, possibly empty. |\n| `401` | `X-API-Key` missing or wrong. |\n| `422` | A query parameter is out of range or not allowed (FastAPI validation). |",
@@ -5128,7 +5206,7 @@
     },
     "/admin/documents": {
       "get": {
-        "description": "List the stored documents, one page at a time, newest change first.\n\nFilter by `tenant`, by `q`, a case-insensitive substring of the title or the source key\n(`%` and `_` match themselves), and by `status`. `total` counts every match, so a client\ncan page with `offset` until it has `total` items; the order is stable across pages, even\non ties.\n\nEach item carries a `status` computed now against the current settings: `outdated` means\nthe chunking or embedding settings changed since the document was indexed (or were never\nrecorded). `status=outdated` lists exactly the documents that `GET /admin/settings` counts\nas outdated, whatever their `outdated_reason`.\n\n| Status | Meaning |\n|---|---|\n| `200` | A page, possibly empty. |\n| `401` | `X-API-Key` missing or wrong. |\n| `422` | A query parameter is out of range or not allowed (FastAPI validation). |",
+        "description": "List the stored documents, one page at a time, newest change first.\n\nFilter by `tenant`, by `q`, a case-insensitive substring of the title or the source key\n(`%` and `_` match themselves), by `status`, and by `has_card` (documents with or without\na card, their ficha). `total` counts every match, so a client\ncan page with `offset` until it has `total` items; the order is stable across pages, even\non ties.\n\nEach item carries a `status` computed now against the current settings: `outdated` means\nthe chunking or embedding settings changed since the document was indexed (or were never\nrecorded). `status=outdated` lists exactly the documents that `GET /admin/settings` counts\nas outdated, whatever their `outdated_reason`.\n\n| Status | Meaning |\n|---|---|\n| `200` | A page, possibly empty. |\n| `401` | `X-API-Key` missing or wrong. |\n| `422` | A query parameter is out of range or not allowed (FastAPI validation). |",
         "operationId": "list_documents",
         "parameters": [
           {
@@ -5198,6 +5276,27 @@
                 "outdated"
               ],
               "title": "Status"
+            }
+          },
+          {
+            "description": "Only documents with (`true`) or without (`false`) a card.",
+            "in": "query",
+            "name": "has_card",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only documents with (`true`) or without (`false`) a card.",
+              "examples": [
+                false
+              ],
+              "title": "Has Card"
             }
           },
           {
@@ -5364,7 +5463,7 @@
                 }
               }
             },
-            "description": "A query parameter is not acceptable. `type` is a FastAPI validation code such as `literal_error` (unknown `sort` or `status`), `greater_than_equal` or `less_than_equal` (`limit`, `offset`) or `string_pattern_mismatch` (`tenant`)."
+            "description": "A query parameter is not acceptable. `type` is a FastAPI validation code such as `literal_error` (unknown `sort` or `status`), `bool_parsing` (`has_card`), `greater_than_equal` or `less_than_equal` (`limit`, `offset`) or `string_pattern_mismatch` (`tenant`)."
           }
         },
         "security": [
@@ -6305,7 +6404,7 @@
         ]
       },
       "get": {
-        "description": "A document's card: its ficha read into fields.\n\n| Status | Meaning |\n|---|---|\n| `200` | The card. |\n| `401` | `X-API-Key` missing or wrong. |\n| `404` | No document has this `doc_id`, or it has no card. |\n| `422` | `doc_id` is malformed (FastAPI validation). |",
+        "description": "A document's card: its ficha read into fields, and the stored ficha\nitself (`markdown`), to download, edit and store again.\n\n| Status | Meaning |\n|---|---|\n| `200` | The card. |\n| `401` | `X-API-Key` missing or wrong. |\n| `404` | No document has this `doc_id`, or it has no card. |\n| `422` | `doc_id` is malformed (FastAPI validation). |",
         "operationId": "get_document_card",
         "parameters": [
           {
@@ -6386,6 +6485,7 @@
                           }
                         ]
                       },
+                      "markdown": "## Ficha de documento para la base de conocimiento del copiloto\n\n...",
                       "parser_version": "1",
                       "source_key": "Ficha de documento_03 OEE.md",
                       "updated_at": "2026-12-04T09:30:00Z"
@@ -6602,6 +6702,7 @@
                           }
                         ]
                       },
+                      "markdown": "## Ficha de documento para la base de conocimiento del copiloto\n\n...",
                       "parser_version": "1",
                       "source_key": "Ficha de documento_03 OEE.md",
                       "updated_at": "2026-12-04T09:30:00Z"
@@ -6676,6 +6777,7 @@
                           }
                         ]
                       },
+                      "markdown": "## Ficha de documento para la base de conocimiento del copiloto\n\n...",
                       "parser_version": "1",
                       "source_key": "Ficha de documento_03 OEE.md",
                       "updated_at": "2026-12-04T09:30:00Z"

@@ -1,5 +1,6 @@
 """The card endpoints (`/admin/documents/{doc_id}/card`): a document's ficha, read into
-fields. Behind the admin key, like the rest of `/admin`.
+fields; and the blank ficha template (`/admin/cards/template`). Behind the admin key, like
+the rest of `/admin`.
 
 The ficha is AYO's content: logs carry `doc_id`, tenant and sizes only.
 """
@@ -12,6 +13,7 @@ from psycopg_pool import ConnectionPool
 
 from ayo_copilot.cards.parse import CardParseError
 from ayo_copilot.cards.store import Missing, put_card, read_card, remove_card
+from ayo_copilot.cards.template import load_template
 from ayo_copilot.config import Settings
 from ayo_copilot.dependencies import get_pool, get_settings
 from ayo_copilot.errors import ApiError
@@ -21,6 +23,7 @@ from ayo_copilot.ingestion.storage import InvalidInputError, normalize_source_ke
 from ayo_copilot.routers.admin import (
     DOC_ID_422_RESPONSE,
     DOC_ID_PARAM,
+    MARKDOWN_MEDIA_TYPE,
     UNAUTHORIZED_RESPONSE,
     UploadLimitRoute,
     require_admin_key,
@@ -102,6 +105,7 @@ CARD_EXAMPLE: dict[str, object] = {
         "observations": "Ninguna.",
         "unfilled": [],
     },
+    "markdown": "## Ficha de documento para la base de conocimiento del copiloto\n\n...",
     "created_at": "2026-12-04T09:30:00Z",
     "updated_at": "2026-12-04T09:30:00Z",
 }
@@ -246,7 +250,8 @@ def put_document_card(
     return DocumentCard.from_stored(result.card)
 
 
-GET_DESCRIPTION = """A document's card: its ficha read into fields.
+GET_DESCRIPTION = """A document's card: its ficha read into fields, and the stored ficha
+itself (`markdown`), to download, edit and store again.
 
 | Status | Meaning |
 |---|---|
@@ -311,3 +316,49 @@ def delete_document_card(
     if missing is not None:
         raise _missing(missing)
     return Response(status_code=204)
+
+
+TEMPLATE_DESCRIPTION = """The blank ficha template, as Markdown: AYO's Word template
+(`Plantilla_Ficha_Documento`) converted by docling, the shape `PUT
+/admin/documents/{doc_id}/card` reads. Fill in the `[…]` placeholders (a placeholder left
+in place is listed in the card's `unfilled`), save it as `.md` and store it as a card.
+
+| Status | Meaning |
+|---|---|
+| `200` | The template. |
+| `401` | `X-API-Key` missing or wrong. |
+"""
+TEMPLATE_FILE_NAME = "Plantilla_Ficha_Documento.md"
+
+
+@router.get(
+    "/cards/template",
+    operation_id="get_card_template",
+    summary="Get the blank ficha template",
+    description=TEMPLATE_DESCRIPTION,
+    # Plain `Response`: no JSON 200 is documented, and the errors stay `application/json`.
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The template, as a Markdown file to download.",
+            "content": {
+                MARKDOWN_MEDIA_TYPE: {
+                    "schema": {"type": "string"},
+                    "examples": {
+                        "template": {
+                            "summary": "The template (start)",
+                            "value": "## Ficha de documento para la base de conocimiento del"
+                            " copiloto\n\n...",
+                        }
+                    },
+                }
+            },
+        },
+    },
+)
+def get_card_template() -> Response:
+    return Response(
+        load_template(),
+        media_type=MARKDOWN_MEDIA_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="{TEMPLATE_FILE_NAME}"'},
+    )

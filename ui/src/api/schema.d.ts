@@ -1,6 +1,34 @@
 // Generated from docs/openapi.json by `pnpm gen:api` (openapi-typescript). Do not edit.
 
 export interface paths {
+    "/admin/cards/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the blank ficha template
+         * @description The blank ficha template, as Markdown: AYO's Word template
+         *     (`Plantilla_Ficha_Documento`) converted by docling, the shape `PUT
+         *     /admin/documents/{doc_id}/card` reads. Fill in the `[…]` placeholders (a placeholder left
+         *     in place is listed in the card's `unfilled`), save it as `.md` and store it as a card.
+         *
+         *     | Status | Meaning |
+         *     |---|---|
+         *     | `200` | The template. |
+         *     | `401` | `X-API-Key` missing or wrong. |
+         */
+        get: operations["get_card_template"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/cases": {
         parameters: {
             query?: never;
@@ -173,7 +201,8 @@ export interface paths {
          * @description List the stored documents, one page at a time, newest change first.
          *
          *     Filter by `tenant`, by `q`, a case-insensitive substring of the title or the source key
-         *     (`%` and `_` match themselves), and by `status`. `total` counts every match, so a client
+         *     (`%` and `_` match themselves), by `status`, and by `has_card` (documents with or without
+         *     a card, their ficha). `total` counts every match, so a client
          *     can page with `offset` until it has `total` items; the order is stable across pages, even
          *     on ties.
          *
@@ -323,7 +352,8 @@ export interface paths {
         };
         /**
          * Get a document's card
-         * @description A document's card: its ficha read into fields.
+         * @description A document's card: its ficha read into fields, and the stored ficha
+         *     itself (`markdown`), to download, edit and store again.
          *
          *     | Status | Meaning |
          *     |---|---|
@@ -2163,6 +2193,12 @@ export interface components {
              */
             embedder_config: string | null;
             /**
+             * Has Card
+             * @description Whether the document has a card (its ficha): `GET /admin/documents/{doc_id}/card`.
+             * @example true
+             */
+            has_card: boolean;
+            /**
              * Outdated Reason
              * @description Why it is `outdated` (null when `indexed`): the chunking settings changed, the embedding model changed, or `unknown` (indexed before the settings were recorded). The chunker wins when both changed.
              * @example null
@@ -2234,6 +2270,14 @@ export interface components {
             doc_id: string;
             /** @description What the ficha says, by field. */
             fields: components["schemas"]["CardFields"];
+            /**
+             * Markdown
+             * @description The stored ficha (Markdown, after normalization): download it, edit it and store it again to replace the card.
+             * @example ## Ficha de documento para la base de conocimiento del copiloto
+             *
+             *     ...
+             */
+            markdown: string;
             /**
              * Parser Version
              * @description Version of the parser that read the fields from the ficha.
@@ -2994,6 +3038,35 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_card_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template, as a Markdown file to download. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown; charset=utf-8": string;
+                };
+            };
+            /** @description `X-API-Key` is missing or wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_cases: {
         parameters: {
             query?: {
@@ -3284,6 +3357,8 @@ export interface operations {
                 q?: string | null;
                 /** @description Only documents with this `status` against the current settings. */
                 status?: ("indexed" | "outdated") | null;
+                /** @description Only documents with (`true`) or without (`false`) a card. */
+                has_card?: boolean | null;
                 /** @description Sort key; prefix `-` for descending. Ties are broken by an internal id, so the order is stable. */
                 sort?: "updated_at" | "-updated_at" | "created_at" | "-created_at" | "title" | "-title" | "chunk_count" | "-chunk_count";
                 /** @description Page size, 1 to 100. */
@@ -3315,7 +3390,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A query parameter is not acceptable. `type` is a FastAPI validation code such as `literal_error` (unknown `sort` or `status`), `greater_than_equal` or `less_than_equal` (`limit`, `offset`) or `string_pattern_mismatch` (`tenant`). */
+            /** @description A query parameter is not acceptable. `type` is a FastAPI validation code such as `literal_error` (unknown `sort` or `status`), `bool_parsing` (`has_card`), `greater_than_equal` or `less_than_equal` (`limit`, `offset`) or `string_pattern_mismatch` (`tenant`). */
             422: {
                 headers: {
                     [name: string]: unknown;

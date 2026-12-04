@@ -399,7 +399,8 @@ def _not_found() -> ApiError:
 LIST_DESCRIPTION = """List the stored documents, one page at a time, newest change first.
 
 Filter by `tenant`, by `q`, a case-insensitive substring of the title or the source key
-(`%` and `_` match themselves), and by `status`. `total` counts every match, so a client
+(`%` and `_` match themselves), by `status`, and by `has_card` (documents with or without
+a card, their ficha). `total` counts every match, so a client
 can page with `offset` until it has `total` items; the order is stable across pages, even
 on ties.
 
@@ -427,7 +428,8 @@ as outdated, whatever their `outdated_reason`.
         422: {
             "model": ErrorResponse,
             "description": "A query parameter is not acceptable. `type` is a FastAPI validation"
-            " code such as `literal_error` (unknown `sort` or `status`), `greater_than_equal` or"
+            " code such as `literal_error` (unknown `sort` or `status`), `bool_parsing`"
+            " (`has_card`), `greater_than_equal` or"
             " `less_than_equal` (`limit`, `offset`) or `string_pattern_mismatch` (`tenant`).",
             "content": _examples(
                 literal_error=(
@@ -495,6 +497,13 @@ def list_documents(
             examples=["outdated"],
         ),
     ] = None,
+    has_card: Annotated[
+        bool | None,
+        Query(
+            description="Only documents with (`true`) or without (`false`) a card.",
+            examples=[False],
+        ),
+    ] = None,
     sort: Annotated[
         DocumentSort,
         Query(
@@ -516,6 +525,7 @@ def list_documents(
         tenant=tenant,
         q=q or None,
         status=status,
+        has_card=has_card,
         sort=sort,
         limit=limit,
         offset=offset,

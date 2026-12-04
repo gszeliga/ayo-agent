@@ -198,6 +198,7 @@ API=http://127.0.0.1:8000/admin/documents
 
 curl -H "$H" "$API?tenant=acme&q=sellado&sort=-updated_at&limit=25&offset=0"  # list
 curl -H "$H" "$API?status=outdated"                                         # outdated ones
+curl -H "$H" "$API?tenant=acme&has_card=false"                              # no card yet
 curl -H "$H" "$API/upload-1890b5dc5335"                                      # one document
 curl -H "$H" "$API/upload-1890b5dc5335/content"                              # its Markdown
 curl -H "$H" "$API/upload-1890b5dc5335/chunks?limit=50&offset=0"             # its chunks
@@ -206,12 +207,13 @@ curl -H "$H" "$API/upload-1890b5dc5335/chunks?limit=50&offset=0"             # i
 - **List**: a page `{"items": [...], "total": N, "limit": N, "offset": N}`. Filters:
   `tenant`, `q` (case-insensitive substring of the title or the source key), `status`
   (`indexed` or `outdated` against the current settings: the documents
-  `GET /admin/settings` counts as outdated, whatever the reason). `sort` is
+  `GET /admin/settings` counts as outdated, whatever the reason), `has_card` (`true` or
+  `false`: with or without a [card](#document-cards)). `sort` is
   one of `updated_at`, `created_at`, `title`, `chunk_count`, with `-` for descending
   (default `-updated_at`). `limit` is 1 to 100 (default 25).
 - **One document**: the same object as a list item. `status` is `indexed`, or `outdated`
   when the chunking or embedding settings changed since it was indexed (`outdated_reason`
-  says which).
+  says which). `has_card` says whether it has a card.
 - **Content**: the stored Markdown as `text/markdown; charset=utf-8`, after normalization
   (no BOM, LF line endings).
 - **Chunks**: a page of `{chunk_index, heading, chunk_text, char_count, embedding}` in
@@ -313,8 +315,9 @@ cards yet (steps F2-F4 in `plans/retrieval-progress.md`).
 ```sh
 curl -X PUT -H "$H" -F "file=@Ficha de documento_03 OEE.md" "$API/upload-1890b5dc5335/card"
 # 201 the first time, 200 when it replaces the card: {"doc_id": ..., "fields": {...}, ...}
-curl -H "$H" "$API/upload-1890b5dc5335/card"                 # the card
+curl -H "$H" "$API/upload-1890b5dc5335/card"                 # the card, and the ficha's Markdown
 curl -X DELETE -H "$H" "$API/upload-1890b5dc5335/card"       # 204; the document stays
+curl -OJ -H "$H" http://127.0.0.1:8000/admin/cards/template  # the blank template (.md)
 ```
 
 - **The file** is the ficha as Markdown, as docling writes it from the Word file
@@ -333,10 +336,15 @@ curl -X DELETE -H "$H" "$API/upload-1890b5dc5335/card"       # 204; the document
   or an empty title, topic or summary is `422 invalid_card`, with the place in `msg`, and
   nothing is stored. A changed template shows here instead of losing fields silently.
 - **Stored** with the ficha's Markdown and the parser's version, so cards can be read
-  again when the parser changes. Storing the same ficha again changes nothing. Replacing
+  again when the parser changes. `GET` returns the Markdown too (`markdown`): download it,
+  edit it, store it again. Documents say whether they have a card (`has_card`, also a
+  list filter). Storing the same ficha again changes nothing. Replacing
   or reprocessing the document keeps its card; deleting it deletes the card.
 - **The template** is `src/ayo_copilot/cards/template.md`: AYO's blank Word template
-  (`Plantilla_Ficha_Documento`) through docling. A test checks that the parser reads
+  (`Plantilla_Ficha_Documento`) through docling. `GET /admin/cards/template` serves it as
+  a download (`Plantilla_Ficha_Documento.md`): fill in the `[…]` placeholders and store
+  it. Only the Markdown: the server has no docling, so a ficha written in Word goes
+  through `docling-import-files --cards`. A test checks that the parser reads
   exactly its sections and labels, and that a filled copy sets every field.
 - Logs carry `doc_id`, tenant, sizes and the count of gaps, never the ficha's text.
 

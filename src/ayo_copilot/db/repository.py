@@ -78,9 +78,18 @@ class DocumentRow:
     updated_at: datetime
     chunked_at: datetime | None
     embedded_at: datetime | None
+    # Not a column: whether a card describes the document (`document_cards`).
+    has_card: bool = False
 
 
-_DOCUMENT_COLUMNS = sql.SQL(", ").join(sql.Identifier(f.name) for f in fields(DocumentRow))
+# Works in a `select ... from documents` and in an `update documents ... returning`.
+HAS_CARD = "exists (select 1 from document_cards c where c.document_id = documents.id)"
+_DOCUMENT_COLUMNS = sql.SQL(", ").join(
+    [
+        *(sql.Identifier(f.name) for f in fields(DocumentRow) if f.name != "has_card"),
+        sql.SQL(HAS_CARD + " as has_card"),
+    ]
+)
 
 
 @dataclass(frozen=True)
@@ -302,6 +311,7 @@ def list_documents(
     status: str | None = None,
     chunker_config: str | None = None,
     embedder_config: str | None = None,
+    has_card: bool | None = None,
     sort: str = DEFAULT_SORT,
     limit: int,
     offset: int,
@@ -310,7 +320,8 @@ def list_documents(
 
     `q` is a case-insensitive substring of the title or the source key. `status` keeps the
     documents `indexed` or `outdated` against the given configs (the current ones), which
-    it then requires. Ordering always
+    it then requires. `has_card` keeps the documents with (True) or without (False) a card.
+    Ordering always
     ends with `id`, so rows never repeat or vanish across pages. The page and the count are
     two statements: run them in a repeatable-read transaction for a consistent pair.
     """
@@ -336,6 +347,8 @@ def list_documents(
         conditions.append(indexed if status == "indexed" else sql.SQL("not ") + indexed)
         params["chunker"] = chunker_config
         params["embedder"] = embedder_config
+    if has_card is not None:
+        conditions.append(sql.SQL(HAS_CARD if has_card else "not " + HAS_CARD))
     where = sql.SQL(" where ") + sql.SQL(" and ").join(conditions) if conditions else sql.SQL("")
     order = sql.SQL("{} {}, id").format(
         sql.Identifier(column), sql.SQL("desc" if descending else "asc")

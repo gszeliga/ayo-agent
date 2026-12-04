@@ -183,6 +183,11 @@ class DocumentCard(BaseModel):
         examples=["9f2c1a7e5b0d4c3a8e6f1b2d7c9a0e4f3b5d8c1a2e7f6b9d0c4a3e8f5b1d2c7a"],
     )
     fields: CardFields = Field(description="What the ficha says, by field.")
+    markdown: str = Field(
+        description="The stored ficha (Markdown, after normalization): download it, edit it and"
+        " store it again to replace the card.",
+        examples=["## Ficha de documento para la base de conocimiento del copiloto\n\n..."],
+    )
     created_at: datetime = Field(
         description="When the document first got a card (UTC).",
         examples=["2026-12-04T09:30:00Z"],
@@ -200,6 +205,7 @@ class DocumentCard(BaseModel):
             parser_version=card.parser_version,
             content_sha256=card.content_sha256,
             fields=CardFields.model_validate(card.fields),
+            markdown=card.markdown,
             created_at=card.created_at,
             updated_at=card.updated_at,
         )
@@ -280,6 +286,11 @@ class Document(BaseModel):
         description="When the current chunks were embedded (UTC).",
         examples=["2026-10-15T09:30:04Z"],
     )
+    has_card: bool = Field(
+        description="Whether the document has a card (its ficha): `GET"
+        " /admin/documents/{doc_id}/card`.",
+        examples=[True],
+    )
 
     @classmethod
     def from_row(cls, row: DocumentRow, settings: Settings) -> "Document":
@@ -302,6 +313,7 @@ class Document(BaseModel):
             updated_at=_utc(row.updated_at),
             chunked_at=_utc(row.chunked_at),
             embedded_at=_utc(row.embedded_at),
+            has_card=row.has_card,
         )
 
 

@@ -236,7 +236,7 @@ def test_content_operation_documents_markdown_and_json_errors(spec: dict[str, An
 def test_list_parameters_are_described_with_their_bounds(spec: dict[str, Any]) -> None:
     parameters = {p["name"]: p for p in spec["paths"]["/admin/documents"]["get"]["parameters"]}
 
-    assert set(parameters) == {"tenant", "q", "status", "sort", "limit", "offset"}
+    assert set(parameters) == {"tenant", "q", "status", "has_card", "sort", "limit", "offset"}
     assert all(p["description"] and p["in"] == "query" for p in parameters.values())
     assert set(parameters["sort"]["schema"]["enum"]) == {
         f"{prefix}{key}" for key in SORT_KEYS for prefix in ("", "-")

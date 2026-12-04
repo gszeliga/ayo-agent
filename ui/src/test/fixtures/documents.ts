@@ -31,6 +31,7 @@ export function makeDocument(overrides: Partial<Document> & { hoursAgo?: number 
     updated_at: updated,
     chunked_at: updated,
     embedded_at: updated,
+    has_card: false,
     ...fields,
   }
 }

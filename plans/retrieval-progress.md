@@ -10,7 +10,8 @@ Plan agreed 2026-12-01, extended with R4b, then reshaped on 2026-12-04: R4b-1a s
 vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are dropped
 (decision 8), and the fichas become document cards (decisions 9-13, steps F1-F5). R1-R3,
 R4b-1a, R4c (code, `draft-13`) and F1a (cards: storage, parser, template, API) are done.
-**Next**: **F1c** (the UI: a document's Card tab, the template, `has_card`), brief first.
+**Next**: **F1c-2** (the UI: a document's Card tab, the list's card filter and icon), as
+briefed on 2026-12-04.
 R4c's check run (billed) when the user says.
 
 ## The problem (2026-12-01)
@@ -93,6 +94,11 @@ chunks), read from the stored chunks without any Voyage call:
     the first import for its extension). A v2 suggestion for AYO, their call: a "Consultas
     típicas" field (3-5 questions the document answers) and "Archivo" holding the exact
     document file name.
+14. **F1c in two commits; the template in Markdown only** (the user, 2026-12-04): F1c-1
+    the API, F1c-2 the UI. `GET /admin/cards/template` serves `cards/template.md` only:
+    AYO's Word file is not committed (a ficha written in Word goes through
+    `docling-import-files --cards`). The card's `GET` returns the stored ficha
+    (`markdown`) so the UI can show and download it.
 
 ## Plan (one commit per step, brief first, stop after each)
 - [x] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
@@ -165,10 +171,13 @@ chunks), read from the stored chunks without any Voyage call:
     the failure report; `--dry-run` lists the pairs; a ficha with the same text as
     another is skipped (the A3 form, decision 12); a warning when a "Ficha…" file is
     uploaded as a document. Then the dev-branch import (free: cards are not embedded).
-  - [ ] **F1c** The admin UI: a Card tab on the document page (the fields, upload `.md`,
-    replace, remove, download the template: AYO's Word file and the Markdown, through
-    `GET /admin/cards/template`), `has_card` in the document details and list. The server
-    has no docling: Word fichas go through the CLI or are converted first.
+  - [x] **F1c-1** The API for the UI (decision 14): `has_card` on `Document` (list, detail,
+    rename) and as a list filter; `markdown` in the card's `GET`; `GET
+    /admin/cards/template` (the Markdown template, as a download).
+  - [ ] **F1c-2** The admin UI: a Card tab on the document page (the fields by the
+    template's sections, the unfilled ones, the ficha rendered or raw, download, upload
+    `.md`, replace, remove, the template), a card icon and a with/without filter in the
+    list. The server has no docling: Word fichas go through the CLI.
   - The ficha documents leave search in F3b, after F2 and F3.
 - [ ] **F2** The card next to retrieved chunks: once per document in the reference block
   (what it is, how to apply it, its limits). A few hundred tokens a turn.
@@ -442,3 +451,15 @@ chunks), read from the stored chunks without any Voyage call:
   failures, free (no embedding). Checked read-only: 15 cards on 15 documents, parser
   version 1, 148 vocabulary terms, 44 fields left `[…]` (`unfilled`). The ficha documents
   are still in search (they leave in F3b).
+- **F1c-1 (2026-12-04): the API for the card UI.** `db/repository.py`: `DocumentRow.has_card`
+  (not a column: an `exists` on `document_cards` in the select list, so the list, the
+  detail and the rename's `returning` all carry it) and `list_documents(has_card=)`;
+  `documents.read_document_page` passes it; `GET /admin/documents?has_card=true|false`.
+  `Document.has_card`, `DocumentCard.markdown`. `routers/cards.py`: `GET
+  /admin/cards/template` (`text/markdown`, `Content-Disposition: attachment;
+  filename="Plantilla_Ficha_Documento.md"`, no database). OpenAPI and `schema.d.ts`
+  regenerated (the UI's document fixture gains `has_card`). Tests: the repository (rows,
+  the filter both ways, rename), the API (`has_card` in list, detail and rename, the
+  filter, `markdown` in the card, the template's headers and body), contract cases for the
+  template (200, 401) and the filter (422). Docs: `knowledge-base.md`, README, CLAUDE.md.
+  No billed call.

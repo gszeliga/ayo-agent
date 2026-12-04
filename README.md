@@ -56,7 +56,7 @@ error `type` and example.
 | Method and path | Purpose |
 |---|---|
 | `POST /admin/documents` | Upload a Markdown file; the same `tenant` + `source_key` replaces it |
-| `GET /admin/documents` | List documents (filter by tenant, text or status; sort, paginate) |
+| `GET /admin/documents` | List documents (filter by tenant, text, status or card; sort, paginate) |
 | `GET /admin/documents/{doc_id}` | One document, with its `status` |
 | `GET /admin/documents/{doc_id}/content` | Its stored Markdown |
 | `GET /admin/documents/{doc_id}/chunks` | Its chunks, optionally with vectors |
@@ -65,8 +65,9 @@ error `type` and example.
 | `DELETE /admin/documents/{doc_id}` | Delete it and its chunks |
 | `POST /admin/documents/delete` | Delete up to 100 documents at once |
 | `PUT /admin/documents/{doc_id}/card` | Store its card: its ficha (AYO's template, as Markdown) read into fields |
-| `GET /admin/documents/{doc_id}/card` | Its card |
+| `GET /admin/documents/{doc_id}/card` | Its card: the fields and the ficha's Markdown |
 | `DELETE /admin/documents/{doc_id}/card` | Remove its card (the document stays) |
+| `GET /admin/cards/template` | The blank ficha template (Markdown), to fill in and store as a card |
 | `POST /admin/search` | Find the chunks nearest to a question (filter by tenant or document) |
 | `GET /admin/tenants` | Tenants with document and chunk counts |
 | `GET /admin/settings` | Current indexing settings, document counts by status, and the copilot's models |

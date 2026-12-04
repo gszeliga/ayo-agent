@@ -310,3 +310,38 @@ def test_rename_returns_none_for_an_unknown_doc_id(db_pool: ConnectionPool) -> N
 
     with db_pool.connection() as conn:
         assert rename_document(conn, "upload-000000000000", "Nuevo") is None
+
+
+def test_has_card_in_rows_and_as_a_filter(db_pool: ConnectionPool) -> None:
+    with_card = add_document(db_pool, "con-ficha.md", minutes=1)
+    without = add_document(db_pool, "sin-ficha.md")
+    add_document(db_pool, "otro-tenant.md", tenant="beta")
+    with db_pool.connection() as conn, conn.transaction():
+        conn.execute(
+            "insert into document_cards"
+            " (document_id, source_key, markdown, fields, parser_version, content_sha256)"
+            " select id, 'Ficha - con-ficha.md', '## Ficha', '{}', '1', 'x'"
+            " from documents where doc_id = %s",
+            (with_card,),
+        )
+
+    with db_pool.connection() as conn:
+
+        def ids(**filters: object) -> tuple[list[str], int]:
+            rows, total = list_documents(conn, tenant="acme", limit=10, offset=0, **filters)
+            return [row.doc_id for row in rows], total
+
+        assert ids() == ([with_card, without], 2)
+        assert ids(has_card=True) == ([with_card], 1)
+        assert ids(has_card=False) == ([without], 1)
+        assert [r.has_card for r in list_documents(conn, limit=10, offset=0)[0]] == [
+            True,
+            False,
+            False,
+        ]
+        detail = get_document(conn, with_card)
+        renamed = rename_document(conn, with_card, "Con ficha")
+        assert detail is not None and detail.has_card
+        assert renamed is not None and renamed.has_card
+        other = get_document(conn, without)
+        assert other is not None and not other.has_card

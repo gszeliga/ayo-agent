@@ -28,6 +28,7 @@ FIXTURE = Path(__file__).parents[1] / "fixtures" / "pro-014-control-sellado.md"
 API_KEY = "test-admin-key"
 HEADERS = {"X-API-Key": API_KEY}
 DOCUMENT_FIELDS = {
+    "has_card",
     "doc_id",
     "tenant",
     "title",
@@ -121,6 +122,7 @@ def test_item_shows_what_the_upload_stored(client: TestClient) -> None:
     assert (item["chunker_config"], item["embedder_config"]) == current_configs(settings)
     assert len(item["content_hash"]) == len(item["chunk_signature"]) == 64
     assert len(item["embed_signature"]) == 64
+    assert item["has_card"] is False
 
 
 def test_timestamps_are_utc(client: TestClient) -> None:
