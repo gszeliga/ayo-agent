@@ -6,12 +6,13 @@ useless to me", 2026-12-01), the diagnosis below and the decisions are the agree
 follows the test chat's side steps T9-T17 (`plans/chat-progress.md`).
 
 ## Next (resume here)
-Plan agreed 2026-12-01, extended the same day with R4b (below). R1-R3 are done. Two
-billed runs showed that retrieval does not help yet. R4b-1a (2026-12-04) measured hybrid
-search before building it: vector search already finds the method documents for 14 of 15
-short method queries, and the best hybrid variant gains no query (+7 expected chunks of
-75). **Waiting for the user's decision**: R4b-1b no-go by the agreed rule (proposal: drop
-it); what that means for R4b-2, R4b-3 and the next step is in the R4b-1a log entry.
+Plan agreed 2026-12-01, extended with R4b, then reshaped on 2026-12-04: R4b-1a showed
+vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are dropped
+(decision 8), and the fichas become document cards (decision 9, steps F1-F5). R1-R3,
+R4b-1a and R4c (code, `draft-13`) are done. **Next**: R4c's check run (billed, the user's
+call; the Neon dev branch needs `alembic upgrade head` first), then **F1** (cards stored
+on their documents), brief first; it settles who maintains the fichas (an upload path in
+the UI or the import CLI, or a one-off import).
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
@@ -58,6 +59,20 @@ chunks), read from the stored chunks without any Voyage call:
    would hide AYO's own conventions. It becomes a guidance step (R4c) **after R4b**, once
    searches find method documents; pushing searches that find nothing would only add
    cost.
+8. **R4b-1b, R4b-2 and R4b-3 are dropped** (the user, 2026-12-04, after R4b-1a): vector
+   search already finds the method documents for short method queries (14 of 15), the best
+   hybrid gains no query, titles are not what is missing and Spanish queries find the
+   English documents. `scripts/compare_search.py` stays to measure later changes.
+9. **The fichas become document cards** (the user, 2026-12-04). The 16 "fichas" (of 34
+   originals) were written to explain a document to the copilot (topic, tags, phase,
+   summary, when to retrieve it, how to apply it, limits, related documents), but were
+   imported as documents of their own: unlinked to their original, every chunk headed by
+   the template's title, template instructions, the review section and a person's name
+   embedded, and the cut-off tables of tags, "when to retrieve" and limits dropped by R1's
+   junk rule. Instead: a card per document (table `document_cards`: the ficha's Markdown,
+   parsed fields in `jsonb`, a parser version), used next to retrieved chunks, in a
+   catalog in the cached prompt, and in each chunk's embedded text. Order: R4c, F1-F3, R4
+   with F4 (one re-embedding), F5.
 
 ## Plan (one commit per step, brief first, stop after each)
 - [x] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
@@ -79,8 +94,11 @@ chunks), read from the stored chunks without any Voyage call:
 - [ ] **R4** Cleaner chunks at ingestion (option C): drop tables of contents, image
   placeholders and number-only content when chunking; `CHUNKER_VERSION` bump; reprocess the
   knowledge base (billed re-embedding of ~3,500 chunks, cents; the user's OK). To plan
-  together with K14 (docling enrichments, `plans/kb-import-progress.md`).
-- [ ] **R4b** Make method queries find method documents (agreed 2026-12-01 after the
+  together with K14 (docling enrichments, `plans/kb-import-progress.md`) and F4 (one
+  re-embedding). Also: R1's rule drops cut-off Markdown tables (pipes and dashes count as
+  symbols), seen on the fichas' tables of tags and limits; likely on the originals
+  converted from spreadsheets too.
+- [x] **R4b** (closed 2026-12-04: R4b-1a done, the rest dropped) Make method queries find method documents (agreed 2026-12-01 after the
   `model`-mode run; see the log). Already in place, so not options: Voyage's
   `input_type: "query"` and the heading breadcrumb in the embedded text. Steps, in order:
   - [x] **R4b-1a** The experiment first (the user, 2026-12-04): `scripts/compare_search.py`
@@ -88,20 +106,39 @@ chunks), read from the stored chunks without any Voyage call:
     title) and their fusion (RRF), each through R1's selection. Go for R4b-1b only if the
     best hybrid reaches an expected document for 3+ more queries than vector and loses
     none. Result: **no-go** (log).
-  - [ ] **R4b-1b** Hybrid search in the copilot: a `tsvector` column and GIN index (one
+  - [-] **R4b-1b** (dropped, decision 8) Hybrid search in the copilot: a `tsvector` column and GIN index (one
     migration, no re-embedding), RRF in `search()`, `/admin/search` unchanged (decision
     2). Only on the user's go; proposed to drop (R4b-1a).
-  - [ ] **R4b-2** The document title in the embedded text, in front of the breadcrumb.
+  - [-] **R4b-2** (dropped, decision 8) The document title in the embedded text, in front of the breadcrumb.
     `CHUNKER_VERSION` bump and a re-embedding: **done together with R4**, one bump, one
     billed reprocessing (~3,500 chunks, cents, about an hour on the free tier).
-  - [ ] **R4b-3** Queries in both languages (a third of the knowledge base is English):
+  - [-] **R4b-3** (dropped, decision 8) Queries in both languages (a third of the knowledge base is English):
     the tool's description asks for Spanish and English, or the engine searches once
     per language (one more query embedding per search). Brief to pick one.
   - Reranking (Voyage `rerank-2.5`, billed per search) stays in R6, ideally after R5.
-- [ ] **R4c** The search guidance after R4b (decision 7): the knowledge base is AYO's
+- [x] **R4c** The search guidance after R4b (decision 7): the knowledge base is AYO's
   reference for methods and templates; search it before explaining a method and follow
   its way when it differs from general practice, citing the document. `PROMPTS_VERSION`
   bump; checked with the method-question script (billed, the user's call).
+- [ ] **F1** Cards: table `document_cards` (one per document, `on delete cascade`): the
+  ficha's Markdown, the parsed fields (`jsonb`, a pydantic model: topic, tags, phase,
+  level, summary, retrieve when, how to apply, limits, related), `parser_version`, a hash.
+  The parser skips the template's instructions, the review section and personal data. The
+  link to the original from the ficha's file name (the "Archivo" field is a placeholder in
+  10 of 16), with a manual mapping for the odd ones. A way in (an endpoint such as
+  `PUT /admin/documents/{doc_id}/card`, and the import CLI or the UI: the brief decides,
+  with who maintains the fichas); the 16 ficha documents leave search. No billed call.
+- [ ] **F2** The card next to retrieved chunks: once per document in the reference block
+  (what it is, how to apply it, its limits). A few hundred tokens a turn.
+- [ ] **F3** A catalog of the knowledge base in the cached prompt: one line per document
+  with a card (title, topic, when to retrieve it), ~1.5-2.5k tokens. `PROMPTS_VERSION`
+  bump.
+- [ ] **F4** The card's topic and tags in each chunk's embedded text (contextual
+  embeddings): with R4, one `CHUNKER_VERSION` bump, one billed re-embedding; the card
+  then counts in the embedding signature. Measured with `compare_search.py` before and
+  after, with queries the fichas say each document answers.
+- [ ] **F5** Fichas for the 18 originals without one: drafted by a model from the
+  Markdown on the same template, reviewed by AYO (billed, cents).
 - [ ] **R5** Measure (option D): a small Spanish evaluation set (10-15 questions with the
   documents expected) run through `/admin/search`. **Blocked**: S3's case format is to be
   agreed with ayo (decision 10 in `plans/search-progress.md`); unpark only when the user
@@ -261,3 +298,25 @@ chunks), read from the stored chunks without any Voyage call:
   - So the gap is what R4 (cleaner chunks) and R4c (the model actually searching) are
     about, not R4b. Proposal for the user: drop R4b-1b, R4b-2 and R4b-3; the script
     stays to recheck any later change (after R4's re-embedding, for one).
+- **R4c (2026-12-04): the search guidance after R4b-1a (decision 7).** `SEARCH_GUIDANCE`
+  rewritten (still only when `search_knowledge` is offered): the knowledge base is AYO's
+  reference for methods, tools and templates, and AYO may apply a method its own way;
+  search before explaining, proposing or applying one (5 porqués, Ishikawa, 8D, A3, OEE,
+  SPC, the action plan), even a well-known one; follow AYO's way when it differs and name
+  the document; the query is the method's name in a few words, no case data (example
+  «cómo aplicar los 5 porqués», the shape that hit in R4b-1a, instead of an incident-like
+  one); no search to record facts, greet or confirm, nor the same method twice in a turn;
+  nothing useful: say so briefly and go on. Gone: "No busques en cada turno, solo cuando te
+  haga falta", which the R3 runs suggest Haiku read as "rarely". The `search_knowledge`
+  description says the same. `PROMPTS_VERSION` -> `draft-13` (`.env.example` was still at
+  `draft-9`). Phase prompt files and the defaults (`RETRIEVAL_MODE=engine`,
+  `RETRIEVAL_PHASES=analyse`) unchanged; `engine` mode's prompt unchanged. Docs:
+  `copilot.md`, `configuration.md`. Tests: the guidance's rules and the tool description.
+  `ayo-llm-check`: its scenarios never offer `search_knowledge` and the runner cannot
+  answer one (the engine runs searches, not `execute_tool`), so nothing they see changes
+  but the version. Follow-up **R4c-2**: the runner answers `search_knowledge` with a
+  canned result; scenarios `analyse_method_search` (a method question: a search expected)
+  and `analyse_no_search_for_facts` (a fact: none). Decisions 8 and 9 and steps F1-F5
+  recorded here. The check run (billed, the user's call) is next: the 2026-12-01
+  method-question script on `draft-13`, with the action questions (8D, poka-yoke), Haiku
+  5.5 and optionally DeepSeek v4.1 Flash, about USD 0.01-0.02 each.

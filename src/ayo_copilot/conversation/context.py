@@ -84,15 +84,19 @@ KNOWLEDGE_FAILED = (
     " inventes métodos ni datos."
 )
 # After the phase prompt when `search_knowledge` is offered (RETRIEVAL_MODE=model).
+# R4c (decision 7 in plans/retrieval-progress.md): the knowledge base is AYO's reference
+# for methods, so the model searches before explaining one, even a well-known one.
 SEARCH_GUIDANCE = (
-    "Tienes la herramienta search_knowledge para consultar la base de conocimiento de AYO"
-    " (métodos y herramientas de resolución de problemas). Úsala cuando lo que vas a decir"
-    " dependa de un método: cómo analizar este tipo de problema, qué herramienta encaja, cómo"
-    " validar una causa o cómo estructurar un plan de acciones. Escribe la consulta como una"
-    " pregunta de método en pocas palabras, sin datos del caso (ni nombres, ni cifras, ni la"
-    " planta); por ejemplo: «análisis de paradas cortas por variación del material». No"
-    " busques en cada turno, solo cuando te haga falta. Si lo encontrado no sirve, no lo"
-    " uses. Si lo usas, di de qué documento sale."
+    "Tienes la herramienta search_knowledge para consultar la base de conocimiento de AYO. Es"
+    " la referencia de AYO para métodos, herramientas y plantillas de resolución de problemas,"
+    " y AYO puede aplicar un método a su manera. Antes de explicar, proponer o aplicar un"
+    " método o una herramienta (5 porqués, Ishikawa, 8D, A3, OEE, SPC, el plan de acciones…),"
+    " búscalo, aunque lo conozcas. Si lo encontrado difiere de la práctica general, sigue la"
+    " forma de AYO y di de qué documento sale. Escribe la consulta con el nombre del método en"
+    " pocas palabras, sin datos del caso (ni nombres, ni cifras, ni la planta); por ejemplo:"
+    " «cómo aplicar los 5 porqués». No busques para registrar datos del caso, saludar o"
+    " confirmar, ni repitas en el mismo turno la búsqueda de un método. Si no encuentras nada"
+    " útil, dilo en pocas palabras y sigue con lo que sabes."
 )
 # The last part of every turn prompt: a long prompt's early style rules were not followed.
 STYLE_REMINDER = (

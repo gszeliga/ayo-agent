@@ -11,9 +11,10 @@ working rules, update this file in that step's commit.
 
 - **Active (2026-12-01): retrieval quality** (R1-R6, plus R4b). No spec file; diagnosis,
   decisions, plan and log in `plans/retrieval-progress.md`. R1-R3 done; billed runs showed
-  retrieval does not help yet. R4b-1a (2026-12-04: `scripts/compare_search.py`, hybrid
-  measured first) is done: no-go, vector already finds method documents. **Next: the user
-  decides** whether to drop R4b-1b/R4b-2/R4b-3 (proposed) and what follows. Chat side
+  retrieval does not help yet. R4b-1a (`scripts/compare_search.py`) showed vector
+  search finds method documents: R4b-1b/2/3 dropped. R4c done (search before explaining a
+  method, `draft-13`). The fichas become document cards (decision 9, steps F1-F5).
+  **Next: R4c's check run (billed, ask first), then F1, brief first.** Chat side
   steps done; T23 (the trace per model call: migration 0005, the engine, `get_case_turns`,
   the transcript, the Trace tab; decision 48) is done. The Neon dev branch needs
   `alembic upgrade head` (direct endpoint, the user's OK) before copilot messages work

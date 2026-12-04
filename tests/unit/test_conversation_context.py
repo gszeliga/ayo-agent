@@ -463,6 +463,19 @@ def test_every_phase_ends_with_the_style_reminder(phase: Phase) -> None:
     assert prompt.count(STYLE_REMINDER) == 1
 
 
+def test_search_guidance_makes_the_knowledge_base_the_reference_for_methods() -> None:
+    # R4c, decision 7: search before explaining a method, even a known one; AYO's way wins.
+    assert "Es la referencia de AYO para métodos" in SEARCH_GUIDANCE
+    assert "Antes de explicar, proponer o aplicar un método" in SEARCH_GUIDANCE
+    assert "aunque lo conozcas" in SEARCH_GUIDANCE
+    assert "sigue la forma de AYO y di de qué documento sale" in SEARCH_GUIDANCE
+    assert "sin datos del caso" in SEARCH_GUIDANCE
+    assert "«cómo aplicar los 5 porqués»" in SEARCH_GUIDANCE
+    assert "No busques para registrar datos del caso" in SEARCH_GUIDANCE
+    # The old push away from searching is gone.
+    assert "solo cuando te haga falta" not in SEARCH_GUIDANCE
+
+
 def test_search_guidance_only_when_the_tool_is_offered() -> None:
     case = snapshot("analyse")
     assert SEARCH_GUIDANCE not in system_prompt(case)

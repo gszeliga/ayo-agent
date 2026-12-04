@@ -38,7 +38,11 @@ curl -s http://127.0.0.1:8000/copilot/sessions/$SESSION -H "X-API-Key: $ADMIN_AP
   tenant plus `COMMON_TENANT` (default `ayo`); see [search.md](search.md). With
   `RETRIEVAL_MODE=engine` (default) the engine searches with a query built from the case;
   with `RETRIEVAL_MODE=model` the model searches with its own question through the
-  `search_knowledge` tool (at most `RETRIEVAL_MAX_SEARCHES` per turn).
+  `search_knowledge` tool (at most `RETRIEVAL_MAX_SEARCHES` per turn). Its guidance in the
+  system prompt makes the knowledge base AYO's reference for methods: the model searches
+  before explaining, proposing or applying a method, even a well-known one, with the
+  method's name in a few words and no case data; it follows AYO's way when it differs
+  from general practice and names the document; it does not search to record facts.
 - A turn that closes the case ends there, with no further model call; if the model said
   nothing, the reply is a fixed closing message. A closed case takes no more messages
   (`409 case_closed`): a new problem needs a new `session_id`.
@@ -268,4 +272,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-12 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-13 files=8 sha256=...`), so an edit without a bump shows.

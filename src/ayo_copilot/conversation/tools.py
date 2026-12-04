@@ -85,10 +85,11 @@ def search_knowledge_tool() -> ToolSpec:
     return ToolSpec(
         name=SEARCH_TOOL,
         description=(
-            "Busca en la base de conocimiento de AYO (métodos y herramientas de resolución"
-            " de problemas). Escribe una pregunta de método, breve y concreta (por ejemplo:"
-            " cómo analizar paradas cortas por variación del material), no la descripción del"
-            " incidente. Lo encontrado aparece en el bloque de referencia del sistema."
+            "Busca en la base de conocimiento de AYO, su referencia para métodos, herramientas"
+            " y plantillas de resolución de problemas. Úsala antes de explicar o aplicar un"
+            " método. Escribe el método en pocas palabras (por ejemplo: cómo aplicar los 5"
+            " porqués), nunca la descripción del incidente ni datos del caso. Lo encontrado"
+            " aparece en el bloque de referencia del sistema."
         ),
         parameters=_object({"query": _text(SEARCH_QUERY_MAX)}),
     )

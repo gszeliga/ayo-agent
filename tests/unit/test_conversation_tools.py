@@ -28,6 +28,7 @@ from ayo_copilot.conversation.tools import (
     execute_tool,
     log_event_tool,
     propose_transition_tool,
+    search_knowledge_tool,
     tools_for_phase,
 )
 from ayo_copilot.llm.fake import invalid_tool_call, tool_call
@@ -116,6 +117,14 @@ def test_log_event_says_what_counts_as_evidence_and_as_a_validated_cause() -> No
     assert "una impresión sin datos no es evidencia" in spec.description
     assert "una prueba que activa o elimina el efecto" in spec.description
     assert "el usuario está de acuerdo" in spec.description
+
+
+def test_search_knowledge_asks_for_the_method_before_explaining_it() -> None:
+    description = search_knowledge_tool().description
+    assert "referencia para métodos" in description
+    assert "antes de explicar o aplicar un método" in description
+    assert "cómo aplicar los 5 porqués" in description
+    assert "nunca la descripción del incidente ni datos del caso" in description
 
 
 @pytest.mark.parametrize(
