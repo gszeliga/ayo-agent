@@ -8,11 +8,13 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
+from ayo_copilot.cards.model import CardFields
 from ayo_copilot.cases import CaseDetail as CaseDetailData
 from ayo_copilot.cases import CaseTurns
 from ayo_copilot.config import MAX_SEARCH_TOP_K, Settings
 from ayo_copilot.conversation.case import FIELDS, Event, Phase
 from ayo_copilot.conversation.store import SessionAction, SessionView
+from ayo_copilot.db.cards import StoredCard
 from ayo_copilot.db.conversations import (
     CaseRow,
     CaseUsage,
@@ -160,6 +162,47 @@ def _utc(value: datetime | None) -> datetime | None:
 # Models with nullable fields carry examples per field only: FastAPI drops null values
 # from object-level examples (`exclude_none` in `get_openapi`), so a whole-object example
 # would lose them. Swagger builds the sample from the field examples, nulls included.
+
+
+class DocumentCard(BaseModel):
+    """A document's card: its ficha read into fields. The ficha's Markdown is stored too,
+    so the card can be read again when the parser changes."""
+
+    doc_id: str = Field(
+        description="The document the card describes.", examples=["upload-1890b5dc5335"]
+    )
+    source_key: str = Field(
+        description="File name of the ficha the card was read from.",
+        examples=["Ficha de documento_03 OEE.md"],
+    )
+    parser_version: str = Field(
+        description="Version of the parser that read the fields from the ficha.", examples=["1"]
+    )
+    content_sha256: str = Field(
+        description="SHA-256 (hex) of the stored ficha (UTF-8, after normalization).",
+        examples=["9f2c1a7e5b0d4c3a8e6f1b2d7c9a0e4f3b5d8c1a2e7f6b9d0c4a3e8f5b1d2c7a"],
+    )
+    fields: CardFields = Field(description="What the ficha says, by field.")
+    created_at: datetime = Field(
+        description="When the document first got a card (UTC).",
+        examples=["2026-12-04T09:30:00Z"],
+    )
+    updated_at: datetime = Field(
+        description="Last change of the card (UTC); storing the same ficha again does not move it.",
+        examples=["2026-12-04T09:30:00Z"],
+    )
+
+    @classmethod
+    def from_stored(cls, card: StoredCard) -> "DocumentCard":
+        return cls(
+            doc_id=card.doc_id,
+            source_key=card.source_key,
+            parser_version=card.parser_version,
+            content_sha256=card.content_sha256,
+            fields=CardFields.model_validate(card.fields),
+            created_at=card.created_at,
+            updated_at=card.updated_at,
+        )
 
 
 class Document(BaseModel):

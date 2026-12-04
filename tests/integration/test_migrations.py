@@ -516,3 +516,58 @@ def test_0005_downgrade_drops_the_columns_and_keeps_the_traces(scratch_database_
     command.upgrade(config, "head")
     with psycopg.connect(scratch_database_url) as conn:
         assert {"calls", "embed_ms", "search_ms"} <= _trace_columns(conn)
+
+
+def _insert_card(conn: psycopg.Connection, document_id: str, fields: str = "{}") -> None:
+    conn.execute(
+        "insert into document_cards"
+        " (document_id, source_key, markdown, fields, parser_version, content_sha256)"
+        " values (%s, 'Ficha.md', '## Ficha', %s::jsonb, '1', 'h')",
+        (document_id, fields),
+    )
+
+
+def test_0006_one_card_per_document_deleted_with_it(scratch_database_url: str) -> None:
+    command.upgrade(alembic_config(scratch_database_url), "head")
+
+    with psycopg.connect(scratch_database_url) as conn:
+        doomed = _insert_document(conn, "upload-000000000001", "a.md")
+        kept = _insert_document(conn, "upload-000000000002", "b.md")
+        _insert_card(conn, doomed)
+        _insert_card(conn, kept)
+    with (
+        psycopg.connect(scratch_database_url) as conn,
+        pytest.raises(psycopg.errors.UniqueViolation),
+    ):
+        _insert_card(conn, kept)
+    with psycopg.connect(scratch_database_url) as conn:
+        conn.execute("delete from documents where id = %s", (doomed,))
+        assert conn.execute("select document_id from document_cards").fetchall() == [(kept,)]
+
+
+def test_0006_card_needs_a_document_and_an_object(scratch_database_url: str) -> None:
+    command.upgrade(alembic_config(scratch_database_url), "head")
+
+    with (
+        psycopg.connect(scratch_database_url) as conn,
+        pytest.raises(psycopg.errors.ForeignKeyViolation),
+    ):
+        _insert_card(conn, "8d2e4b71-5c3a-4f09-a6e2-1b7c9d0e3f52")
+    with psycopg.connect(scratch_database_url) as conn:
+        document_id = _insert_document(conn, "upload-000000000001", "a.md")
+        with pytest.raises(psycopg.errors.CheckViolation) as excinfo:
+            _insert_card(conn, document_id, fields="[]")
+        assert excinfo.value.diag.constraint_name == "document_cards_fields_object_check"
+
+
+def test_0006_downgrade_removes_cards_and_keeps_documents(scratch_database_url: str) -> None:
+    config = alembic_config(scratch_database_url)
+    command.upgrade(config, "head")
+    with psycopg.connect(scratch_database_url) as conn:
+        _insert_card(conn, _insert_document(conn, "upload-000000000001", "a.md"))
+
+    command.downgrade(config, "0005")
+
+    with psycopg.connect(scratch_database_url) as conn:
+        assert "document_cards" not in _tables(conn)
+        assert conn.execute("select count(*) from documents").fetchone() == (1,)

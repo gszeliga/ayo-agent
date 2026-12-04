@@ -86,8 +86,14 @@ GET_CASE = ("get", "/admin/cases/{case_id}")
 CASE_TURNS = ("get", "/admin/cases/{case_id}/turns")
 DELETE_CASE = ("delete", "/admin/cases/{case_id}")
 CASE_SUMMARY = ("post", "/admin/cases/{case_id}/summary")
+PUT_CARD = ("put", "/admin/documents/{doc_id}/card")
+GET_CARD = ("get", "/admin/documents/{doc_id}/card")
+DELETE_CARD = ("delete", "/admin/documents/{doc_id}/card")
 OPERATIONS = [
     UPLOAD,
+    PUT_CARD,
+    GET_CARD,
+    DELETE_CARD,
     LIST,
     GET,
     CONTENT,
@@ -301,8 +307,95 @@ def session(client: TestClient, session_id: str = SESSION_ID, headers=None):
     return get(client, f"/copilot/sessions/{session_id}", headers=headers)
 
 
+# The smallest ficha on the template (rows left out are empty fields): under MAX_UPLOAD_BYTES.
+SMALL_FICHA = (
+    "## Ficha de documento\n\n### 1. Datos básicos\n\n| Título del documento | Sellado |\n\n"
+    "### 2. Clasificación (etiquetas para el RAG)\n\n| Tema principal | Sellado de bolsas |\n\n"
+    "### 3. Qué contiene\n\nCómo comprobar el sellado.\n\n"
+    "### 4. Por qué es importante (visión de consultor experto)\n\n"
+    "### 5. Cómo debe usarlo el chatbot\n\n### 6. Límites y precauciones\n\n### 7. Revisión\n"
+).encode()
+
+
+def put_card(
+    client: TestClient,
+    url: str,
+    content: bytes = SMALL_FICHA,
+    filename: str = "Ficha - pro-014.md",
+    headers: dict[str, str] | None = None,
+):
+    return client.put(
+        url,
+        files={"file": (filename, content, "text/markdown")},
+        headers={"X-API-Key": API_KEY} if headers is None else headers,
+    )
+
+
+def card_url(client: TestClient) -> str:
+    """The card URL of a freshly uploaded document."""
+    return f"/admin/documents/{post(client, SMALL_DOC).json()['doc_id']}/card"
+
+
+def with_card(client: TestClient) -> str:
+    url = card_url(client)
+    put_card(client, url)
+    return url
+
+
 # name -> (operation, expected status, how to trigger it)
 CASES = {
+    "card put 201 created": (PUT_CARD, 201, lambda c: put_card(c, card_url(c))),
+    "card put 200 replaced": (PUT_CARD, 200, lambda c: put_card(c, with_card(c))),
+    "card put 401 no key": (PUT_CARD, 401, lambda c: put_card(c, f"{UNKNOWN}/card", headers={})),
+    "card put 404": (PUT_CARD, 404, lambda c: put_card(c, f"{UNKNOWN}/card")),
+    "card put 413 too large": (
+        PUT_CARD,
+        413,
+        lambda c: put_card(c, f"{UNKNOWN}/card", SMALL_FICHA + b"a" * MAX_UPLOAD_BYTES),
+    ),
+    "card put 422 invalid card": (
+        PUT_CARD,
+        422,
+        lambda c: put_card(c, card_url(c), SMALL_FICHA.replace("### 7. Revisión".encode(), b"")),
+    ),
+    "card put 422 extension": (
+        PUT_CARD,
+        422,
+        lambda c: put_card(c, f"{UNKNOWN}/card", filename="Ficha.docx"),
+    ),
+    "card put 422 not UTF-8": (
+        PUT_CARD,
+        422,
+        lambda c: put_card(c, f"{UNKNOWN}/card", "## Ficha de documento ñ".encode("latin-1")),
+    ),
+    "card put 422 no file": (
+        PUT_CARD,
+        422,
+        lambda c: c.put(f"{UNKNOWN}/card", headers={"X-API-Key": API_KEY}),
+    ),
+    "card put 422 malformed id": (
+        PUT_CARD,
+        422,
+        lambda c: put_card(c, "/admin/documents/pro-014.md/card"),
+    ),
+    "card get 200": (GET_CARD, 200, lambda c: get(c, with_card(c))),
+    "card get 401 no key": (GET_CARD, 401, lambda c: get(c, f"{UNKNOWN}/card", headers={})),
+    "card get 404 document": (GET_CARD, 404, lambda c: get(c, f"{UNKNOWN}/card")),
+    "card get 404 card": (GET_CARD, 404, lambda c: get(c, card_url(c))),
+    "card get 422 malformed id": (GET_CARD, 422, lambda c: get(c, "/admin/documents/x.md/card")),
+    "card delete 204": (DELETE_CARD, 204, lambda c: delete(c, with_card(c))),
+    "card delete 401 no key": (
+        DELETE_CARD,
+        401,
+        lambda c: delete(c, f"{UNKNOWN}/card", headers={}),
+    ),
+    "card delete 404 document": (DELETE_CARD, 404, lambda c: delete(c, f"{UNKNOWN}/card")),
+    "card delete 404 card": (DELETE_CARD, 404, lambda c: delete(c, card_url(c))),
+    "card delete 422 malformed id": (
+        DELETE_CARD,
+        422,
+        lambda c: delete(c, "/admin/documents/x.md/card"),
+    ),
     "upload 201 indexed": (UPLOAD, 201, lambda c: post(c, SMALL_DOC)),
     "upload 200 up_to_date": (UPLOAD, 200, lambda c: (post(c, SMALL_DOC), post(c, SMALL_DOC))[1]),
     "upload 401 no key": (UPLOAD, 401, lambda c: post(c, SMALL_DOC, headers={})),

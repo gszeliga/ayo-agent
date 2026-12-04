@@ -265,6 +265,44 @@ no document come back in `not_found`, not as an error, so repeating the request 
 A `POST` rather than `DELETE`, since proxies may drop a body on `DELETE`. Each deleted
 document gets the same log line as a single delete.
 
+## Document cards
+
+AYO describes a document for the copilot in a **ficha** ("Ficha de documento para la base
+de conocimiento del copiloto"): a Word file on AYO's template with seven sections (basic
+data, classification and tags, what it contains, why it matters, how the copilot should
+use it, limits, review). Stored as the document's **card**, it stays linked to its
+document instead of being searched as a document of its own. The copilot does not use
+cards yet (steps F2-F4 in `plans/retrieval-progress.md`).
+
+```sh
+curl -X PUT -H "$H" -F "file=@Ficha de documento_03 OEE.md" "$API/upload-1890b5dc5335/card"
+# 201 the first time, 200 when it replaces the card: {"doc_id": ..., "fields": {...}, ...}
+curl -H "$H" "$API/upload-1890b5dc5335/card"                 # the card
+curl -X DELETE -H "$H" "$API/upload-1890b5dc5335/card"       # 204; the document stays
+```
+
+- **The file** is the ficha as Markdown, as docling writes it from the Word file
+  (`docling-import-files` converts it; the upload limits are the documents' ones). One
+  card per document; the document must exist (`404 document_not_found`).
+- **The fields** (`CardFields` in the OpenAPI document) are every row and part of the
+  template, in English names: `title`, `topic`, `tags` (split on commas), `phase`,
+  `summary`, `structure`, `key_ideas`, `vocabulary` (term and definition),
+  `importance`, `retrieve_when`, `apply_how`, `illustrative`, `not_covered`, the review's
+  date and chatbot test, and the rest. Not kept: two people's names ("Responsable de la
+  ficha", "Revisado por") and the template's instructions. "No aplica" leaves a field
+  empty; the template's `[…]` placeholder leaves it empty and lists it in `unfilled`, so
+  the gaps still to fill show.
+- **Strict about the template**: a missing or unknown section, an unknown label or part,
+  or an empty title, topic or summary is `422 invalid_card`, with the place in `msg`, and
+  nothing is stored. A changed template shows here instead of losing fields silently.
+- **Stored** with the ficha's Markdown and the parser's version, so cards can be read
+  again when the parser changes. Storing the same ficha again changes nothing. Replacing
+  or reprocessing the document keeps its card; deleting it deletes the card.
+- **The template** is `src/ayo_copilot/cards/template.md`: AYO's blank Word template
+  (`Plantilla_Ficha_Documento`) through docling. A test checks that the parser reads
+  exactly its sections and labels, and that a filled copy sets every field.
+- Logs carry `doc_id`, tenant, sizes and the count of gaps, never the ficha's text.
+
 ## Tenants
 
 ```sh

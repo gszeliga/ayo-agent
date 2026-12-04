@@ -314,6 +314,69 @@ export interface paths {
         patch: operations["update_document"];
         trace?: never;
     };
+    "/admin/documents/{doc_id}/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a document's card
+         * @description A document's card: its ficha read into fields.
+         *
+         *     | Status | Meaning |
+         *     |---|---|
+         *     | `200` | The card. |
+         *     | `401` | `X-API-Key` missing or wrong. |
+         *     | `404` | No document has this `doc_id`, or it has no card. |
+         *     | `422` | `doc_id` is malformed (FastAPI validation). |
+         */
+        get: operations["get_document_card"];
+        /**
+         * Store a document's card
+         * @description Store a document's card: its ficha, a Markdown file on AYO's template
+         *     (`Ficha de documento para la base de conocimiento del copiloto`, converted from Word by
+         *     docling). Replaces the card the document had.
+         *
+         *     The ficha is read into fields (see `CardFields`): every row and part of the template,
+         *     except two people's names ("Responsable de la ficha", "Revisado por") and the template's
+         *     instructions. "No aplica" leaves a field empty; a `[…]` placeholder leaves it empty and
+         *     lists it in `unfilled`. The reading is strict about the template's shape, so a changed
+         *     template shows here: a missing or unknown section, an unknown label, or an empty title,
+         *     topic or summary is `422 invalid_card`, and nothing is stored.
+         *
+         *     The card is not used by the copilot yet, and the document is not reprocessed. Storing the
+         *     same ficha again changes nothing (`updated_at` stays).
+         *
+         *     | Status | Meaning |
+         *     |---|---|
+         *     | `201` | Stored: the document had no card. |
+         *     | `200` | Stored: it replaced the document's card (or was the same). |
+         *     | `401` | `X-API-Key` missing or wrong. |
+         *     | `404` | No document has this `doc_id`. |
+         *     | `413` | The file is larger than `MAX_UPLOAD_BYTES`. |
+         *     | `422` | Not a `.md` file, not UTF-8, empty, not a ficha on the template, or a bad `doc_id`. |
+         */
+        put: operations["put_document_card"];
+        post?: never;
+        /**
+         * Remove a document's card
+         * @description Remove a document's card. The document stays.
+         *
+         *     | Status | Meaning |
+         *     |---|---|
+         *     | `204` | Removed. |
+         *     | `401` | `X-API-Key` missing or wrong. |
+         *     | `404` | No document has this `doc_id`, or it has no card. |
+         *     | `422` | `doc_id` is malformed (FastAPI validation). |
+         */
+        delete: operations["delete_document_card"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/documents/{doc_id}/chunks": {
         parameters: {
             query?: never;
@@ -655,6 +718,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Body_put_document_card */
+        Body_put_document_card: {
+            /**
+             * File
+             * @description The ficha as Markdown (`.md`, UTF-8).
+             */
+            file: string;
+        };
         /** Body_upload_document */
         Body_upload_document: {
             /**
@@ -686,6 +757,224 @@ export interface components {
              * @example PRO-014 Control de sellado
              */
             title?: string | null;
+        };
+        /**
+         * CardFields
+         * @description A ficha's content, by field. Two people's names ("Responsable de la ficha",
+         *     "Revisado por") and the template's instructions are not kept.
+         */
+        CardFields: {
+            /**
+             * Apply How
+             * @description From the ficha's row «¿Cómo debe aplicarlo en la conversación?».
+             * @example Como marco para guiar el cálculo del indicador.
+             */
+            apply_how?: string | null;
+            /**
+             * Author
+             * @description From the ficha's row «Autor / organización».
+             * @example AYO Consulting
+             */
+            author?: string | null;
+            /**
+             * Card Date
+             * @description From the ficha's row «Fecha de la ficha».
+             * @example 02/11/2026
+             */
+            card_date?: string | null;
+            /**
+             * Card Version
+             * @description From the ficha's row «Versión».
+             * @example 1.0
+             */
+            card_version?: string | null;
+            /**
+             * Chatbot Test
+             * @description From the ficha's row «Prueba con el chatbot realizada».
+             * @example Sí: «¿cómo calculo el OEE?», respuesta correcta.
+             */
+            chatbot_test?: string | null;
+            /**
+             * Confidential
+             * @description From the ficha's row «¿Contiene datos confidenciales?».
+             * @example No
+             */
+            confidential?: string | null;
+            /**
+             * Context
+             * @description From the ficha's row «Sector o contexto de planta».
+             * @example General
+             */
+            context?: string | null;
+            /**
+             * Conversion Issues
+             * @description From the ficha's row «¿Hay problemas en la conversión a markdown?».
+             * @example Las imágenes con texto pueden salir incompletas.
+             */
+            conversion_issues?: string | null;
+            /**
+             * Doc Type
+             * @description From the ficha's row «Tipo de documento».
+             * @example Manual
+             */
+            doc_type?: string | null;
+            /**
+             * Guide Questions
+             * @description From the ficha's row «Preguntas guía que puede hacer al usuario».
+             * @example ¿Cuál es el OEE de la línea y cómo se calcula?
+             */
+            guide_questions?: string | null;
+            /**
+             * Illustrative
+             * @description From the ficha's row «¿Qué partes son ilustrativas y no deben usarse como datos reales?».
+             * @example Las cifras del ejemplo de cálculo son ilustrativas.
+             */
+            illustrative?: string | null;
+            /**
+             * Importance
+             * @description Section «Por qué es importante (visión de consultor experto)»: one item per reason.
+             * @example [
+             *       "Visibiliza las pérdidas ocultas."
+             *     ]
+             */
+            importance?: string[];
+            /**
+             * Key Ideas
+             * @description Section «Qué contiene», part «Ideas clave».
+             * @example [
+             *       "OEE = Disponibilidad x Rendimiento x Calidad."
+             *     ]
+             */
+            key_ideas?: string[];
+            /**
+             * Language
+             * @description From the ficha's row «Idioma original».
+             * @example Español
+             */
+            language?: string | null;
+            /**
+             * Level
+             * @description From the ficha's row «Nivel de profundidad».
+             * @example Introductorio
+             */
+            level?: string | null;
+            /**
+             * Not Covered
+             * @description From the ficha's row «¿Qué no cubre el documento?».
+             * @example No detalla técnicas de análisis de causas.
+             */
+            not_covered?: string | null;
+            /**
+             * Observations
+             * @description From the ficha's row «Observaciones».
+             * @example Ninguna.
+             */
+            observations?: string | null;
+            /**
+             * Outdated
+             * @description From the ficha's row «¿Está desactualizado o es específico de un contexto?».
+             * @example Atemporal.
+             */
+            outdated?: string | null;
+            /**
+             * Phase
+             * @description From the ficha's row «Fase de resolución de problemas a la que ayuda».
+             * @example Definir el problema, planificar y seguir.
+             */
+            phase?: string | null;
+            /**
+             * Related
+             * @description From the ficha's row «¿Con qué otros documentos de la base se complementa?».
+             * @example Resolución de problemas, A3, DMAIC.
+             */
+            related?: string | null;
+            /**
+             * Restrictions
+             * @description From the ficha's row «¿Hay restricciones de uso o derechos de autor?».
+             * @example Uso interno.
+             */
+            restrictions?: string | null;
+            /**
+             * Retrieve When
+             * @description From the ficha's row «¿En qué situaciones debe recuperar este documento?».
+             * @example El usuario plantea averías, paradas o microparadas.
+             */
+            retrieve_when?: string | null;
+            /**
+             * Review Date
+             * @description From the ficha's row «Fecha de revisión».
+             * @example 20/11/2026
+             */
+            review_date?: string | null;
+            /**
+             * Source File
+             * @description From the ficha's row «Archivo en la base de conocimiento». The file the author had in mind; the card is linked to its document by the API.
+             * @example 03 OEE.ppt
+             */
+            source_file?: string | null;
+            /**
+             * Source Year
+             * @description From the ficha's row «Fuente y año».
+             * @example Documento interno. 2026.
+             */
+            source_year?: string | null;
+            /**
+             * Structure
+             * @description Section «Qué contiene», part «Estructura o apartados principales»: one item per section or step.
+             * @example [
+             *       "Definición: qué es el OEE y sus tres pérdidas."
+             *     ]
+             */
+            structure?: string[];
+            /**
+             * Summary
+             * @description Section «Qué contiene»: the summary before its parts.
+             * @example Manual de AYO que explica qué es el OEE y cómo se calcula.
+             */
+            summary: string;
+            /**
+             * Tags
+             * @description From the ficha's row «Etiquetas (5 a 8)». Split on commas.
+             * @example [
+             *       "OEE",
+             *       "disponibilidad",
+             *       "rendimiento",
+             *       "calidad"
+             *     ]
+             */
+            tags?: string[];
+            /**
+             * Title
+             * @description From the ficha's row «Título del documento».
+             * @example Overall Equipment Effectiveness (OEE)
+             */
+            title: string;
+            /**
+             * Topic
+             * @description From the ficha's row «Tema principal».
+             * @example Overall Equipment Effectiveness (OEE)
+             */
+            topic: string;
+            /**
+             * Typical Errors
+             * @description From the ficha's row «Errores típicos que debe detectar y señalar».
+             * @example Confundir baja velocidad con paros menores.
+             */
+            typical_errors?: string | null;
+            /**
+             * Unfilled
+             * @description Fields the ficha left as the template's `[…]` placeholder, in template order: the gaps still to fill.
+             * @example [
+             *       "review_date",
+             *       "chatbot_test"
+             *     ]
+             */
+            unfilled?: string[];
+            /**
+             * Vocabulary
+             * @description Section «Qué contiene», part «Vocabulario propio que el chatbot debe usar».
+             */
+            vocabulary?: components["schemas"]["Term"][];
         };
         /**
          * CaseDetail
@@ -1919,6 +2208,53 @@ export interface components {
             updated_at: string;
         };
         /**
+         * DocumentCard
+         * @description A document's card: its ficha read into fields. The ficha's Markdown is stored too,
+         *     so the card can be read again when the parser changes.
+         */
+        DocumentCard: {
+            /**
+             * Content Sha256
+             * @description SHA-256 (hex) of the stored ficha (UTF-8, after normalization).
+             * @example 9f2c1a7e5b0d4c3a8e6f1b2d7c9a0e4f3b5d8c1a2e7f6b9d0c4a3e8f5b1d2c7a
+             */
+            content_sha256: string;
+            /**
+             * Created At
+             * Format: date-time
+             * @description When the document first got a card (UTC).
+             * @example 2026-12-04T09:30:00Z
+             */
+            created_at: string;
+            /**
+             * Doc Id
+             * @description The document the card describes.
+             * @example upload-1890b5dc5335
+             */
+            doc_id: string;
+            /** @description What the ficha says, by field. */
+            fields: components["schemas"]["CardFields"];
+            /**
+             * Parser Version
+             * @description Version of the parser that read the fields from the ficha.
+             * @example 1
+             */
+            parser_version: string;
+            /**
+             * Source Key
+             * @description File name of the ficha the card was read from.
+             * @example Ficha de documento_03 OEE.md
+             */
+            source_key: string;
+            /**
+             * Updated At
+             * Format: date-time
+             * @description Last change of the card (UTC); storing the same ficha again does not move it.
+             * @example 2026-12-04T09:30:00Z
+             */
+            updated_at: string;
+        };
+        /**
          * DocumentDeleteRequest
          * @description The documents to delete at once.
          */
@@ -2598,6 +2934,24 @@ export interface components {
             tenant: string;
         };
         /**
+         * Term
+         * @description One entry of the ficha's vocabulary.
+         */
+        Term: {
+            /**
+             * Definition
+             * @description Its short definition; empty when the ficha gives none.
+             * @example Interrupciones breves de la máquina, de menos de 5 minutos.
+             */
+            definition: string;
+            /**
+             * Term
+             * @description The term, as the ficha writes it.
+             * @example Microparadas
+             */
+            term: string;
+        };
+        /**
          * ToolUse
          * @description One tool call the copilot made in the turn: what it tried to record, not the values.
          * @example {
@@ -3225,6 +3579,176 @@ export interface operations {
                 };
             };
             /** @description `doc_id` is not a document id, or the body is not acceptable. `type` is a FastAPI validation code such as `string_too_short` or `string_too_long` (`title`), `missing`, `extra_forbidden` (a field other than `title`), `json_invalid` or `string_pattern_mismatch` (`doc_id`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_document_card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the document, as returned by the upload and the listing: `<source type>-<12 hex>`. */
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The card. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCard"];
+                };
+            };
+            /** @description `X-API-Key` is missing or wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No document has this `doc_id` (`document_not_found`), or it has no card (`card_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `doc_id` is not a document id (FastAPI validation): it never matches a document. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_document_card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the document, as returned by the upload and the listing: `<source type>-<12 hex>`. */
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_put_document_card"];
+            };
+        };
+        responses: {
+            /** @description Stored: it replaced the document's card (or was the same). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCard"];
+                };
+            };
+            /** @description Stored: the document had no card. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCard"];
+                };
+            };
+            /** @description `X-API-Key` is missing or wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No document has this `doc_id`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The file is larger than `MAX_UPLOAD_BYTES`. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The file is not acceptable, or `doc_id` is malformed. `type` is one of `invalid_card`, `file_extension`, `file_encoding`, `file_empty`, `source_key_invalid`, or a FastAPI validation code such as `missing` or `string_pattern_mismatch`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_document_card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the document, as returned by the upload and the listing: `<source type>-<12 hex>`. */
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `X-API-Key` is missing or wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No document has this `doc_id` (`document_not_found`), or it has no card (`card_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `doc_id` is not a document id (FastAPI validation): it never matches a document. */
             422: {
                 headers: {
                     [name: string]: unknown;

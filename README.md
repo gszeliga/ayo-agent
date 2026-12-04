@@ -38,7 +38,7 @@ For a Neon dev branch or a psql shell, see [docs/operations.md](docs/operations.
 
 | File | What you find there |
 |---|---|
-| [docs/knowledge-base.md](docs/knowledge-base.md) | Uploading, reading, renaming, replacing, reprocessing and deleting documents; tenants; indexing settings; chunking |
+| [docs/knowledge-base.md](docs/knowledge-base.md) | Uploading, reading, renaming, replacing, reprocessing and deleting documents; document cards (fichas); tenants; indexing settings; chunking |
 | [docs/search.md](docs/search.md) | Searching the knowledge base: the request, the filters, how results are ranked |
 | [docs/copilot.md](docs/copilot.md) | Talking to the copilot; inspecting its cases; the flow of a turn, the phase rules, the tools, the trace; editing the prompt files |
 | [docs/configuration.md](docs/configuration.md) | Every setting, by group; browser clients (CORS) |
@@ -64,6 +64,9 @@ error `type` and example.
 | `POST /admin/documents/{doc_id}/reprocess` | Re-chunk and re-embed it with the current settings |
 | `DELETE /admin/documents/{doc_id}` | Delete it and its chunks |
 | `POST /admin/documents/delete` | Delete up to 100 documents at once |
+| `PUT /admin/documents/{doc_id}/card` | Store its card: its ficha (AYO's template, as Markdown) read into fields |
+| `GET /admin/documents/{doc_id}/card` | Its card |
+| `DELETE /admin/documents/{doc_id}/card` | Remove its card (the document stays) |
 | `POST /admin/search` | Find the chunks nearest to a question (filter by tenant or document) |
 | `GET /admin/tenants` | Tenants with document and chunk counts |
 | `GET /admin/settings` | Current indexing settings, document counts by status, and the copilot's models |
@@ -122,7 +125,8 @@ Details in [ui/README.md](ui/README.md#test-chat).
 ```
 src/ayo_copilot/   the app: API (app.py, routers/, schemas.py, errors.py), settings,
                    database access (db/), ingestion pipeline (ingestion/), language
-                   model access (llm/), conversation engine and prompts (conversation/)
+                   model access (llm/), conversation engine and prompts (conversation/),
+                   document cards and the ficha template (cards/)
 migrations/        Alembic migrations
 scripts/           dev_db.sh, db_shell.sh, export_openapi.py, seed_demo_cases.py, compare_search.py
 docs/              the topic docs above, openapi.json, decisions/ (architecture decision records)

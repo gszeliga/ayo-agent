@@ -100,6 +100,7 @@ def test_info_comes_from_the_package(spec: dict[str, Any]) -> None:
     assert "X-API-Key" in spec["info"]["description"]
     assert {tag["name"] for tag in spec["tags"]} == {
         "documents",
+        "cards",
         "search",
         "settings",
         "copilot",

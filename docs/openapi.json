@@ -1,6 +1,21 @@
 {
   "components": {
     "schemas": {
+      "Body_put_document_card": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "The ficha as Markdown (`.md`, UTF-8).",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_put_document_card",
+        "type": "object"
+      },
       "Body_upload_document": {
         "properties": {
           "file": {
@@ -60,6 +75,480 @@
           "tenant"
         ],
         "title": "Body_upload_document",
+        "type": "object"
+      },
+      "CardFields": {
+        "additionalProperties": false,
+        "description": "A ficha's content, by field. Two people's names (\"Responsable de la ficha\",\n\"Revisado por\") and the template's instructions are not kept.",
+        "properties": {
+          "apply_how": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «¿Cómo debe aplicarlo en la conversación?».",
+            "examples": [
+              "Como marco para guiar el cálculo del indicador."
+            ],
+            "title": "Apply How"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Autor / organización».",
+            "examples": [
+              "AYO Consulting"
+            ],
+            "title": "Author"
+          },
+          "card_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Fecha de la ficha».",
+            "examples": [
+              "02/11/2026"
+            ],
+            "title": "Card Date"
+          },
+          "card_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Versión».",
+            "examples": [
+              "1.0"
+            ],
+            "title": "Card Version"
+          },
+          "chatbot_test": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Prueba con el chatbot realizada».",
+            "examples": [
+              "Sí: «¿cómo calculo el OEE?», respuesta correcta."
+            ],
+            "title": "Chatbot Test"
+          },
+          "confidential": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «¿Contiene datos confidenciales?».",
+            "examples": [
+              "No"
+            ],
+            "title": "Confidential"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Sector o contexto de planta».",
+            "examples": [
+              "General"
+            ],
+            "title": "Context"
+          },
+          "conversion_issues": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «¿Hay problemas en la conversión a markdown?».",
+            "examples": [
+              "Las imágenes con texto pueden salir incompletas."
+            ],
+            "title": "Conversion Issues"
+          },
+          "doc_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Tipo de documento».",
+            "examples": [
+              "Manual"
+            ],
+            "title": "Doc Type"
+          },
+          "guide_questions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Preguntas guía que puede hacer al usuario».",
+            "examples": [
+              "¿Cuál es el OEE de la línea y cómo se calcula?"
+            ],
+            "title": "Guide Questions"
+          },
+          "illustrative": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «¿Qué partes son ilustrativas y no deben usarse como datos reales?».",
+            "examples": [
+              "Las cifras del ejemplo de cálculo son ilustrativas."
+            ],
+            "title": "Illustrative"
+          },
+          "importance": {
+            "description": "Section «Por qué es importante (visión de consultor experto)»: one item per reason.",
+            "examples": [
+              [
+                "Visibiliza las pérdidas ocultas."
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Importance",
+            "type": "array"
+          },
+          "key_ideas": {
+            "description": "Section «Qué contiene», part «Ideas clave».",
+            "examples": [
+              [
+                "OEE = Disponibilidad x Rendimiento x Calidad."
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Key Ideas",
+            "type": "array"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Idioma original».",
+            "examples": [
+              "Español"
+            ],
+            "title": "Language"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Nivel de profundidad».",
+            "examples": [
+              "Introductorio"
+            ],
+            "title": "Level"
+          },
+          "not_covered": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «¿Qué no cubre el documento?».",
+            "examples": [
+              "No detalla técnicas de análisis de causas."
+            ],
+            "title": "Not Covered"
+          },
+          "observations": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Observaciones».",
+            "examples": [
+              "Ninguna."
+            ],
+            "title": "Observations"
+          },
+          "outdated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «¿Está desactualizado o es específico de un contexto?».",
+            "examples": [
+              "Atemporal."
+            ],
+            "title": "Outdated"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Fase de resolución de problemas a la que ayuda».",
+            "examples": [
+              "Definir el problema, planificar y seguir."
+            ],
+            "title": "Phase"
+          },
+          "related": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «¿Con qué otros documentos de la base se complementa?».",
+            "examples": [
+              "Resolución de problemas, A3, DMAIC."
+            ],
+            "title": "Related"
+          },
+          "restrictions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «¿Hay restricciones de uso o derechos de autor?».",
+            "examples": [
+              "Uso interno."
+            ],
+            "title": "Restrictions"
+          },
+          "retrieve_when": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «¿En qué situaciones debe recuperar este documento?».",
+            "examples": [
+              "El usuario plantea averías, paradas o microparadas."
+            ],
+            "title": "Retrieve When"
+          },
+          "review_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Fecha de revisión».",
+            "examples": [
+              "20/11/2026"
+            ],
+            "title": "Review Date"
+          },
+          "source_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Archivo en la base de conocimiento». The file the author had in mind; the card is linked to its document by the API.",
+            "examples": [
+              "03 OEE.ppt"
+            ],
+            "title": "Source File"
+          },
+          "source_year": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Fuente y año».",
+            "examples": [
+              "Documento interno. 2026."
+            ],
+            "title": "Source Year"
+          },
+          "structure": {
+            "description": "Section «Qué contiene», part «Estructura o apartados principales»: one item per section or step.",
+            "examples": [
+              [
+                "Definición: qué es el OEE y sus tres pérdidas."
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Structure",
+            "type": "array"
+          },
+          "summary": {
+            "description": "Section «Qué contiene»: the summary before its parts.",
+            "examples": [
+              "Manual de AYO que explica qué es el OEE y cómo se calcula."
+            ],
+            "title": "Summary",
+            "type": "string"
+          },
+          "tags": {
+            "description": "From the ficha's row «Etiquetas (5 a 8)». Split on commas.",
+            "examples": [
+              [
+                "OEE",
+                "disponibilidad",
+                "rendimiento",
+                "calidad"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "description": "From the ficha's row «Título del documento».",
+            "examples": [
+              "Overall Equipment Effectiveness (OEE)"
+            ],
+            "title": "Title",
+            "type": "string"
+          },
+          "topic": {
+            "description": "From the ficha's row «Tema principal».",
+            "examples": [
+              "Overall Equipment Effectiveness (OEE)"
+            ],
+            "title": "Topic",
+            "type": "string"
+          },
+          "typical_errors": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the ficha's row «Errores típicos que debe detectar y señalar».",
+            "examples": [
+              "Confundir baja velocidad con paros menores."
+            ],
+            "title": "Typical Errors"
+          },
+          "unfilled": {
+            "description": "Fields the ficha left as the template's `[…]` placeholder, in template order: the gaps still to fill.",
+            "examples": [
+              [
+                "review_date",
+                "chatbot_test"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unfilled",
+            "type": "array"
+          },
+          "vocabulary": {
+            "description": "Section «Qué contiene», part «Vocabulario propio que el chatbot debe usar».",
+            "items": {
+              "$ref": "#/components/schemas/Term"
+            },
+            "title": "Vocabulary",
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "topic",
+          "summary"
+        ],
+        "title": "CardFields",
         "type": "object"
       },
       "CaseDetail": {
@@ -2349,6 +2838,76 @@
         "title": "Document",
         "type": "object"
       },
+      "DocumentCard": {
+        "description": "A document's card: its ficha read into fields. The ficha's Markdown is stored too,\nso the card can be read again when the parser changes.",
+        "properties": {
+          "content_sha256": {
+            "description": "SHA-256 (hex) of the stored ficha (UTF-8, after normalization).",
+            "examples": [
+              "9f2c1a7e5b0d4c3a8e6f1b2d7c9a0e4f3b5d8c1a2e7f6b9d0c4a3e8f5b1d2c7a"
+            ],
+            "title": "Content Sha256",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When the document first got a card (UTC).",
+            "examples": [
+              "2026-12-04T09:30:00Z"
+            ],
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "doc_id": {
+            "description": "The document the card describes.",
+            "examples": [
+              "upload-1890b5dc5335"
+            ],
+            "title": "Doc Id",
+            "type": "string"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/CardFields",
+            "description": "What the ficha says, by field."
+          },
+          "parser_version": {
+            "description": "Version of the parser that read the fields from the ficha.",
+            "examples": [
+              "1"
+            ],
+            "title": "Parser Version",
+            "type": "string"
+          },
+          "source_key": {
+            "description": "File name of the ficha the card was read from.",
+            "examples": [
+              "Ficha de documento_03 OEE.md"
+            ],
+            "title": "Source Key",
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "Last change of the card (UTC); storing the same ficha again does not move it.",
+            "examples": [
+              "2026-12-04T09:30:00Z"
+            ],
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "doc_id",
+          "source_key",
+          "parser_version",
+          "content_sha256",
+          "fields",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DocumentCard",
+        "type": "object"
+      },
       "DocumentDeleteRequest": {
         "additionalProperties": false,
         "description": "The documents to delete at once.",
@@ -3539,6 +4098,34 @@
           "chunk_count"
         ],
         "title": "TenantSummary",
+        "type": "object"
+      },
+      "Term": {
+        "additionalProperties": false,
+        "description": "One entry of the ficha's vocabulary.",
+        "properties": {
+          "definition": {
+            "description": "Its short definition; empty when the ficha gives none.",
+            "examples": [
+              "Interrupciones breves de la máquina, de menos de 5 minutos."
+            ],
+            "title": "Definition",
+            "type": "string"
+          },
+          "term": {
+            "description": "The term, as the ficha writes it.",
+            "examples": [
+              "Microparadas"
+            ],
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "definition"
+        ],
+        "title": "Term",
         "type": "object"
       },
       "ToolUse": {
@@ -5581,6 +6168,692 @@
         ]
       }
     },
+    "/admin/documents/{doc_id}/card": {
+      "delete": {
+        "description": "Remove a document's card. The document stays.\n\n| Status | Meaning |\n|---|---|\n| `204` | Removed. |\n| `401` | `X-API-Key` missing or wrong. |\n| `404` | No document has this `doc_id`, or it has no card. |\n| `422` | `doc_id` is malformed (FastAPI validation). |",
+        "operationId": "delete_document_card",
+        "parameters": [
+          {
+            "description": "Id of the document, as returned by the upload and the listing: `<source type>-<12 hex>`.",
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "description": "Id of the document, as returned by the upload and the listing: `<source type>-<12 hex>`.",
+              "examples": [
+                "upload-1890b5dc5335"
+              ],
+              "pattern": "^[a-z]+-[0-9a-f]{12}$",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_api_key": {
+                    "summary": "Missing or wrong key",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "header",
+                            "x-api-key"
+                          ],
+                          "msg": "invalid or missing API key",
+                          "type": "invalid_api_key"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`X-API-Key` is missing or wrong."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "card_not_found": {
+                    "summary": "No card",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "path",
+                            "doc_id"
+                          ],
+                          "msg": "the document has no card",
+                          "type": "card_not_found"
+                        }
+                      ]
+                    }
+                  },
+                  "document_not_found": {
+                    "summary": "Unknown document",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "path",
+                            "doc_id"
+                          ],
+                          "msg": "document not found",
+                          "type": "document_not_found"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No document has this `doc_id` (`document_not_found`), or it has no card (`card_not_found`)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "string_pattern_mismatch": {
+                    "summary": "Malformed id",
+                    "value": {
+                      "detail": [
+                        {
+                          "ctx": {
+                            "pattern": "^[a-z]+-[0-9a-f]{12}$"
+                          },
+                          "input": "pro-014.md",
+                          "loc": [
+                            "path",
+                            "doc_id"
+                          ],
+                          "msg": "String should match pattern '^[a-z]+-[0-9a-f]{12}$'",
+                          "type": "string_pattern_mismatch"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`doc_id` is not a document id (FastAPI validation): it never matches a document."
+          }
+        },
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
+        "summary": "Remove a document's card",
+        "tags": [
+          "cards"
+        ]
+      },
+      "get": {
+        "description": "A document's card: its ficha read into fields.\n\n| Status | Meaning |\n|---|---|\n| `200` | The card. |\n| `401` | `X-API-Key` missing or wrong. |\n| `404` | No document has this `doc_id`, or it has no card. |\n| `422` | `doc_id` is malformed (FastAPI validation). |",
+        "operationId": "get_document_card",
+        "parameters": [
+          {
+            "description": "Id of the document, as returned by the upload and the listing: `<source type>-<12 hex>`.",
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "description": "Id of the document, as returned by the upload and the listing: `<source type>-<12 hex>`.",
+              "examples": [
+                "upload-1890b5dc5335"
+              ],
+              "pattern": "^[a-z]+-[0-9a-f]{12}$",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "card": {
+                    "summary": "A card",
+                    "value": {
+                      "content_sha256": "9f2c1a7e5b0d4c3a8e6f1b2d7c9a0e4f3b5d8c1a2e7f6b9d0c4a3e8f5b1d2c7a",
+                      "created_at": "2026-12-04T09:30:00Z",
+                      "doc_id": "upload-1890b5dc5335",
+                      "fields": {
+                        "apply_how": "Como marco para guiar el cálculo del indicador.",
+                        "author": "AYO Consulting",
+                        "card_date": "02/11/2026",
+                        "card_version": "1.0",
+                        "chatbot_test": "Sí: «¿cómo calculo el OEE?», respuesta correcta.",
+                        "confidential": "No",
+                        "context": "General",
+                        "conversion_issues": "Las imágenes con texto pueden salir incompletas.",
+                        "doc_type": "Manual",
+                        "guide_questions": "¿Cuál es el OEE de la línea y cómo se calcula?",
+                        "illustrative": "Las cifras del ejemplo de cálculo son ilustrativas.",
+                        "importance": [
+                          "Visibiliza las pérdidas ocultas."
+                        ],
+                        "key_ideas": [
+                          "OEE = Disponibilidad x Rendimiento x Calidad."
+                        ],
+                        "language": "Español",
+                        "level": "Introductorio",
+                        "not_covered": "No detalla técnicas de análisis de causas.",
+                        "observations": "Ninguna.",
+                        "outdated": "Atemporal.",
+                        "phase": "Definir el problema, planificar y seguir.",
+                        "related": "Resolución de problemas, A3, DMAIC.",
+                        "restrictions": "Uso interno.",
+                        "retrieve_when": "El usuario plantea averías, paradas o microparadas.",
+                        "review_date": "20/11/2026",
+                        "source_file": "03 OEE.ppt",
+                        "source_year": "Documento interno. 2026.",
+                        "structure": [
+                          "Definición: qué es el OEE y sus tres pérdidas."
+                        ],
+                        "summary": "Manual de AYO que explica qué es el OEE y cómo se calcula.",
+                        "tags": [
+                          "OEE",
+                          "disponibilidad",
+                          "rendimiento",
+                          "calidad"
+                        ],
+                        "title": "Overall Equipment Effectiveness (OEE)",
+                        "topic": "Overall Equipment Effectiveness (OEE)",
+                        "typical_errors": "Confundir baja velocidad con paros menores.",
+                        "unfilled": [],
+                        "vocabulary": [
+                          {
+                            "definition": "Interrupciones breves de la máquina, de menos de 5 minutos.",
+                            "term": "Microparadas"
+                          }
+                        ]
+                      },
+                      "parser_version": "1",
+                      "source_key": "Ficha de documento_03 OEE.md",
+                      "updated_at": "2026-12-04T09:30:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCard"
+                }
+              }
+            },
+            "description": "The card."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_api_key": {
+                    "summary": "Missing or wrong key",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "header",
+                            "x-api-key"
+                          ],
+                          "msg": "invalid or missing API key",
+                          "type": "invalid_api_key"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`X-API-Key` is missing or wrong."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "card_not_found": {
+                    "summary": "No card",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "path",
+                            "doc_id"
+                          ],
+                          "msg": "the document has no card",
+                          "type": "card_not_found"
+                        }
+                      ]
+                    }
+                  },
+                  "document_not_found": {
+                    "summary": "Unknown document",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "path",
+                            "doc_id"
+                          ],
+                          "msg": "document not found",
+                          "type": "document_not_found"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No document has this `doc_id` (`document_not_found`), or it has no card (`card_not_found`)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "string_pattern_mismatch": {
+                    "summary": "Malformed id",
+                    "value": {
+                      "detail": [
+                        {
+                          "ctx": {
+                            "pattern": "^[a-z]+-[0-9a-f]{12}$"
+                          },
+                          "input": "pro-014.md",
+                          "loc": [
+                            "path",
+                            "doc_id"
+                          ],
+                          "msg": "String should match pattern '^[a-z]+-[0-9a-f]{12}$'",
+                          "type": "string_pattern_mismatch"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`doc_id` is not a document id (FastAPI validation): it never matches a document."
+          }
+        },
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
+        "summary": "Get a document's card",
+        "tags": [
+          "cards"
+        ]
+      },
+      "put": {
+        "description": "Store a document's card: its ficha, a Markdown file on AYO's template\n(`Ficha de documento para la base de conocimiento del copiloto`, converted from Word by\ndocling). Replaces the card the document had.\n\nThe ficha is read into fields (see `CardFields`): every row and part of the template,\nexcept two people's names (\"Responsable de la ficha\", \"Revisado por\") and the template's\ninstructions. \"No aplica\" leaves a field empty; a `[…]` placeholder leaves it empty and\nlists it in `unfilled`. The reading is strict about the template's shape, so a changed\ntemplate shows here: a missing or unknown section, an unknown label, or an empty title,\ntopic or summary is `422 invalid_card`, and nothing is stored.\n\nThe card is not used by the copilot yet, and the document is not reprocessed. Storing the\nsame ficha again changes nothing (`updated_at` stays).\n\n| Status | Meaning |\n|---|---|\n| `201` | Stored: the document had no card. |\n| `200` | Stored: it replaced the document's card (or was the same). |\n| `401` | `X-API-Key` missing or wrong. |\n| `404` | No document has this `doc_id`. |\n| `413` | The file is larger than `MAX_UPLOAD_BYTES`. |\n| `422` | Not a `.md` file, not UTF-8, empty, not a ficha on the template, or a bad `doc_id`. |",
+        "operationId": "put_document_card",
+        "parameters": [
+          {
+            "description": "Id of the document, as returned by the upload and the listing: `<source type>-<12 hex>`.",
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "description": "Id of the document, as returned by the upload and the listing: `<source type>-<12 hex>`.",
+              "examples": [
+                "upload-1890b5dc5335"
+              ],
+              "pattern": "^[a-z]+-[0-9a-f]{12}$",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_put_document_card"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "card": {
+                    "summary": "A card",
+                    "value": {
+                      "content_sha256": "9f2c1a7e5b0d4c3a8e6f1b2d7c9a0e4f3b5d8c1a2e7f6b9d0c4a3e8f5b1d2c7a",
+                      "created_at": "2026-12-04T09:30:00Z",
+                      "doc_id": "upload-1890b5dc5335",
+                      "fields": {
+                        "apply_how": "Como marco para guiar el cálculo del indicador.",
+                        "author": "AYO Consulting",
+                        "card_date": "02/11/2026",
+                        "card_version": "1.0",
+                        "chatbot_test": "Sí: «¿cómo calculo el OEE?», respuesta correcta.",
+                        "confidential": "No",
+                        "context": "General",
+                        "conversion_issues": "Las imágenes con texto pueden salir incompletas.",
+                        "doc_type": "Manual",
+                        "guide_questions": "¿Cuál es el OEE de la línea y cómo se calcula?",
+                        "illustrative": "Las cifras del ejemplo de cálculo son ilustrativas.",
+                        "importance": [
+                          "Visibiliza las pérdidas ocultas."
+                        ],
+                        "key_ideas": [
+                          "OEE = Disponibilidad x Rendimiento x Calidad."
+                        ],
+                        "language": "Español",
+                        "level": "Introductorio",
+                        "not_covered": "No detalla técnicas de análisis de causas.",
+                        "observations": "Ninguna.",
+                        "outdated": "Atemporal.",
+                        "phase": "Definir el problema, planificar y seguir.",
+                        "related": "Resolución de problemas, A3, DMAIC.",
+                        "restrictions": "Uso interno.",
+                        "retrieve_when": "El usuario plantea averías, paradas o microparadas.",
+                        "review_date": "20/11/2026",
+                        "source_file": "03 OEE.ppt",
+                        "source_year": "Documento interno. 2026.",
+                        "structure": [
+                          "Definición: qué es el OEE y sus tres pérdidas."
+                        ],
+                        "summary": "Manual de AYO que explica qué es el OEE y cómo se calcula.",
+                        "tags": [
+                          "OEE",
+                          "disponibilidad",
+                          "rendimiento",
+                          "calidad"
+                        ],
+                        "title": "Overall Equipment Effectiveness (OEE)",
+                        "topic": "Overall Equipment Effectiveness (OEE)",
+                        "typical_errors": "Confundir baja velocidad con paros menores.",
+                        "unfilled": [],
+                        "vocabulary": [
+                          {
+                            "definition": "Interrupciones breves de la máquina, de menos de 5 minutos.",
+                            "term": "Microparadas"
+                          }
+                        ]
+                      },
+                      "parser_version": "1",
+                      "source_key": "Ficha de documento_03 OEE.md",
+                      "updated_at": "2026-12-04T09:30:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCard"
+                }
+              }
+            },
+            "description": "Stored: it replaced the document's card (or was the same)."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "card": {
+                    "summary": "A card",
+                    "value": {
+                      "content_sha256": "9f2c1a7e5b0d4c3a8e6f1b2d7c9a0e4f3b5d8c1a2e7f6b9d0c4a3e8f5b1d2c7a",
+                      "created_at": "2026-12-04T09:30:00Z",
+                      "doc_id": "upload-1890b5dc5335",
+                      "fields": {
+                        "apply_how": "Como marco para guiar el cálculo del indicador.",
+                        "author": "AYO Consulting",
+                        "card_date": "02/11/2026",
+                        "card_version": "1.0",
+                        "chatbot_test": "Sí: «¿cómo calculo el OEE?», respuesta correcta.",
+                        "confidential": "No",
+                        "context": "General",
+                        "conversion_issues": "Las imágenes con texto pueden salir incompletas.",
+                        "doc_type": "Manual",
+                        "guide_questions": "¿Cuál es el OEE de la línea y cómo se calcula?",
+                        "illustrative": "Las cifras del ejemplo de cálculo son ilustrativas.",
+                        "importance": [
+                          "Visibiliza las pérdidas ocultas."
+                        ],
+                        "key_ideas": [
+                          "OEE = Disponibilidad x Rendimiento x Calidad."
+                        ],
+                        "language": "Español",
+                        "level": "Introductorio",
+                        "not_covered": "No detalla técnicas de análisis de causas.",
+                        "observations": "Ninguna.",
+                        "outdated": "Atemporal.",
+                        "phase": "Definir el problema, planificar y seguir.",
+                        "related": "Resolución de problemas, A3, DMAIC.",
+                        "restrictions": "Uso interno.",
+                        "retrieve_when": "El usuario plantea averías, paradas o microparadas.",
+                        "review_date": "20/11/2026",
+                        "source_file": "03 OEE.ppt",
+                        "source_year": "Documento interno. 2026.",
+                        "structure": [
+                          "Definición: qué es el OEE y sus tres pérdidas."
+                        ],
+                        "summary": "Manual de AYO que explica qué es el OEE y cómo se calcula.",
+                        "tags": [
+                          "OEE",
+                          "disponibilidad",
+                          "rendimiento",
+                          "calidad"
+                        ],
+                        "title": "Overall Equipment Effectiveness (OEE)",
+                        "topic": "Overall Equipment Effectiveness (OEE)",
+                        "typical_errors": "Confundir baja velocidad con paros menores.",
+                        "unfilled": [],
+                        "vocabulary": [
+                          {
+                            "definition": "Interrupciones breves de la máquina, de menos de 5 minutos.",
+                            "term": "Microparadas"
+                          }
+                        ]
+                      },
+                      "parser_version": "1",
+                      "source_key": "Ficha de documento_03 OEE.md",
+                      "updated_at": "2026-12-04T09:30:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCard"
+                }
+              }
+            },
+            "description": "Stored: the document had no card."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_api_key": {
+                    "summary": "Missing or wrong key",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "header",
+                            "x-api-key"
+                          ],
+                          "msg": "invalid or missing API key",
+                          "type": "invalid_api_key"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`X-API-Key` is missing or wrong."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "document_not_found": {
+                    "summary": "Unknown document",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "path",
+                            "doc_id"
+                          ],
+                          "msg": "document not found",
+                          "type": "document_not_found"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No document has this `doc_id`."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "file_too_large": {
+                    "summary": "File too large",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "file"
+                          ],
+                          "msg": "file exceeds 5242880 bytes",
+                          "type": "file_too_large"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The file is larger than `MAX_UPLOAD_BYTES`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "file_encoding": {
+                    "summary": "Not UTF-8",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "file"
+                          ],
+                          "msg": "file is not valid UTF-8",
+                          "type": "file_encoding"
+                        }
+                      ]
+                    }
+                  },
+                  "file_extension": {
+                    "summary": "Not a .md file",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "file"
+                          ],
+                          "msg": "file must have a .md extension",
+                          "type": "file_extension"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_card": {
+                    "summary": "Not a ficha on the template",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "file"
+                          ],
+                          "msg": "missing section '5. Cómo debe usarlo el chatbot'",
+                          "type": "invalid_card"
+                        }
+                      ]
+                    }
+                  },
+                  "missing": {
+                    "summary": "No file (FastAPI validation)",
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "file"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The file is not acceptable, or `doc_id` is malformed. `type` is one of `invalid_card`, `file_extension`, `file_encoding`, `file_empty`, `source_key_invalid`, or a FastAPI validation code such as `missing` or `string_pattern_mismatch`."
+          }
+        },
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
+        "summary": "Store a document's card",
+        "tags": [
+          "cards"
+        ]
+      }
+    },
     "/admin/documents/{doc_id}/chunks": {
       "get": {
         "description": "The document's chunks in order, one page at a time: how the chunker\nsplit it, and what the embeddings were computed from.\n\n`total` is the document's `chunk_count`. Vectors are left out (`embedding` is null) unless\n`include_embedding=true`: each one is a float per dimension (1024 with the default model),\nso a full page with vectors is several megabytes of JSON.\n\n| Status | Meaning |\n|---|---|\n| `200` | A page of chunks, possibly empty. |\n| `401` | `X-API-Key` missing or wrong. |\n| `404` | No document has this `doc_id`. |\n| `422` | `doc_id` is malformed or a query parameter is out of range (FastAPI validation). |",
@@ -7022,6 +8295,10 @@
     {
       "description": "Upload, list and inspect the Markdown documents the copilot retrieves from.",
       "name": "documents"
+    },
+    {
+      "description": "A document's card: its ficha (AYO's description of the document for the copilot) read into fields.",
+      "name": "cards"
     },
     {
       "description": "Try questions against the knowledge base: the chunks the copilot would retrieve, with their similarity.",

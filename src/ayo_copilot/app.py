@@ -21,7 +21,7 @@ from ayo_copilot.ingestion.embedding import (
     build_embedder,
 )
 from ayo_copilot.llm.build import build_llm_provider, describe_llm_provider
-from ayo_copilot.routers import admin, cases, copilot
+from ayo_copilot.routers import admin, cards, cases, copilot
 from ayo_copilot.schemas import HealthResponse
 
 logger = logging.getLogger(__name__)
@@ -78,6 +78,11 @@ OPENAPI_TAGS = [
         "name": "documents",
         "description": "Upload, list and inspect the Markdown documents the copilot"
         " retrieves from.",
+    },
+    {
+        "name": "cards",
+        "description": "A document's card: its ficha (AYO's description of the document"
+        " for the copilot) read into fields.",
     },
     {
         "name": "search",
@@ -270,6 +275,7 @@ def create_app(settings: Settings | None = None, *, docs_enabled: bool | None = 
         logger.info("CORS allowed origins: %s", ", ".join(cors_origins))
     install_error_handlers(app)
     app.include_router(admin.router)
+    app.include_router(cards.router)
     app.include_router(copilot.router)
     app.include_router(cases.router)
 

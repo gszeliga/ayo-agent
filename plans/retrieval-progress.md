@@ -8,11 +8,11 @@ follows the test chat's side steps T9-T17 (`plans/chat-progress.md`).
 ## Next (resume here)
 Plan agreed 2026-12-01, extended with R4b, then reshaped on 2026-12-04: R4b-1a showed
 vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are dropped
-(decision 8), and the fichas become document cards (decision 9, steps F1-F5). R1-R3,
-R4b-1a and R4c (code, `draft-13`) are done. **Next**: R4c's check run (billed, the user's
-call; the Neon dev branch needs `alembic upgrade head` first), then **F1** (cards stored
-on their documents), brief first; it settles who maintains the fichas (an upload path in
-the UI or the import CLI, or a one-off import).
+(decision 8), and the fichas become document cards (decisions 9-13, steps F1-F5). R1-R3,
+R4b-1a, R4c (code, `draft-13`) and F1a (cards: storage, parser, template, API) are done.
+**Next: F1b** (`docling-import-files --cards`), brief first; then F1c (the UI). R4c's
+check run (billed) when the user says; the Neon dev branch needs `alembic upgrade head`
+first (now to 0006).
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
@@ -74,6 +74,27 @@ chunks), read from the stored chunks without any Voyage call:
    catalog in the cached prompt, and in each chunk's embedded text. Order: R4c, F1-F3, R4
    with F4 (one re-embedding), F5.
 
+10. **A card links to its document by foreign key** (2026-12-04): `document_cards.document_id`
+    -> `documents.id`, one card per document, deleted with it; replacing or reprocessing
+    a document keeps it. The API names the document (`/admin/documents/{doc_id}/card`);
+    only the import CLI matches file names, to find the `doc_id`. Keyed by
+    `(tenant, file name)` was ruled out: dangling cards.
+11. **Nothing useful is dropped from a ficha** (the user, 2026-12-04): every field is kept
+    (section 7's chatbot test questions are the best future input for ranking and
+    evaluation) except two people's names and the template's instructions; the whole
+    Markdown is stored, so a later parser can read it again.
+12. **The A3 form's ficha is skipped** (the user, 2026-12-04): its Word file
+    (`Ficha - OPSFRM-10-ARL ….xlsx`, a Word file despite the name, like the other two
+    `.xlsx` fichas) has the same text as the 8D Report's ("Report 8D", "AYO / Wallbox");
+    AYO is to write the real one.
+13. **Fichas maintained in the UI too, and imported with docling** (the user, 2026-12-04):
+    F1c gives the UI upload and a downloadable template; F1b extends
+    `docling-import-files` rather than a new CLI. The template is AYO's own file
+    (`knowledge-docs/Fichas/Plantilla-Template/Plantilla_Ficha_Documento.tmp`, skipped by
+    the first import for its extension). A v2 suggestion for AYO, their call: a "Consultas
+    típicas" field (3-5 questions the document answers) and "Archivo" holding the exact
+    document file name.
+
 ## Plan (one commit per step, brief first, stop after each)
 - [x] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
   `select_chunks(results, top_k, max_per_document)` and `is_low_content(text)` (after
@@ -120,14 +141,36 @@ chunks), read from the stored chunks without any Voyage call:
   reference for methods and templates; search it before explaining a method and follow
   its way when it differs from general practice, citing the document. `PROMPTS_VERSION`
   bump; checked with the method-question script (billed, the user's call).
-- [ ] **F1** Cards: table `document_cards` (one per document, `on delete cascade`): the
-  ficha's Markdown, the parsed fields (`jsonb`, a pydantic model: topic, tags, phase,
-  level, summary, retrieve when, how to apply, limits, related), `parser_version`, a hash.
-  The parser skips the template's instructions, the review section and personal data. The
-  link to the original from the ficha's file name (the "Archivo" field is a placeholder in
-  10 of 16), with a manual mapping for the odd ones. A way in (an endpoint such as
-  `PUT /admin/documents/{doc_id}/card`, and the import CLI or the UI: the brief decides,
-  with who maintains the fichas); the 16 ficha documents leave search. No billed call.
+- [ ] **F1** Cards (decisions 10-13), in three steps:
+  - [x] **F1a** Storage, parser, template, API. `cards/parse.py`: `parse_ficha(markdown)
+    -> CardFields` (pydantic; `CARD_PARSER_VERSION`), on docling's Markdown of the Word
+    fichas. Every field kept but two names ("Responsable de la ficha", "Revisado por")
+    and the template's instruction text; section 3 split into `structure`, `key_ideas`,
+    `vocabulary` (term, definition); section 7 kept (review date, chatbot test,
+    observations); "No aplica" and `[…]` stored empty and counted. Strict: a missing
+    section or required field, or an unknown section or label, is `422 invalid_card`
+    naming it. `cards/template.md`: AYO's blank template
+    (`Plantilla_Ficha_Documento.tmp`, a Word file) through docling; a filled copy must
+    parse with every field set (the parser and the template share one definition).
+    Migration 0006 `document_cards` (`document_id` primary key, foreign key `on delete
+    cascade`; `source_key`, `markdown`, `fields` jsonb, `parser_version`,
+    `content_sha256`, `updated_at`), `SCHEMA_REVISIONS`. `PUT` (201 created / 200
+    replaced; 404 `document_not_found`, 413, 422 `invalid_card`), `GET` (404
+    `card_not_found`), `DELETE` (204) on `/admin/documents/{doc_id}/card`. Card text never
+    logged. The ficha documents stay in search until F2 and F3. No billed call.
+  - [ ] **F1b** `docling-import-files --cards DIR [--card-map FILE]`: fichas converted
+    like documents (Word, the misnamed `.xlsx`, `.md`), sent to the card endpoint after the
+    documents; the document by `--card-map`, else the file name (prefix "Ficha de
+    documento_" / "Ficha – " / "Ficha - " dropped, `.pdf` -> `.md`, case ignored; 14 of
+    16), else unmatched and skipped; `doc_id` = `make_doc_id(tenant, name)`; 404 / 422 in
+    the failure report; `--dry-run` lists the pairs; a ficha with the same text as
+    another is skipped (the A3 form, decision 12); a warning when a "Ficha…" file is
+    uploaded as a document. Then the dev-branch import (free: cards are not embedded).
+  - [ ] **F1c** The admin UI: a Card tab on the document page (the fields, upload `.md`,
+    replace, remove, download the template: AYO's Word file and the Markdown, through
+    `GET /admin/cards/template`), `has_card` in the document details and list. The server
+    has no docling: Word fichas go through the CLI or are converted first.
+  - After F2 and F3: delete the 16 ficha documents on the dev branch (the user's OK).
 - [ ] **F2** The card next to retrieved chunks: once per document in the reference block
   (what it is, how to apply it, its limits). A few hundred tokens a turn.
 - [ ] **F3** A catalog of the knowledge base in the cached prompt: one line per document
@@ -320,3 +363,34 @@ chunks), read from the stored chunks without any Voyage call:
   recorded here. The check run (billed, the user's call) is next: the 2026-12-01
   method-question script on `draft-13`, with the action questions (8D, poka-yoke), Haiku
   5.5 and optionally DeepSeek v4.1 Flash, about USD 0.01-0.02 each.
+- **F1a (2026-12-04): document cards, storage to API (decisions 10-13).** `cards/`:
+  `template.py` (the template as data: seven sections, 31 table rows and the field each
+  fills, `None` for the two names; section 3's three parts; required `title`, `topic`,
+  `summary`), `template.md` (AYO's `Plantilla_Ficha_Documento.tmp`, a Word file, through
+  `DoclingConverter`, unchanged), `model.py` (`CardFields`, 32 fields + `unfilled`, `Term`;
+  also the API schema), `parse.py` (`parse_ficha`: docling's escapes undone, the text before
+  section 1 and the instruction paragraphs of sections 3 and 4 dropped, tables by label,
+  section 3 split into summary and parts, list items with continuation lines, vocabulary
+  as `**Term:**`, `**Term**:` or `Term:`, tags split on commas; "No aplica" empty, `[…]`
+  empty and in `unfilled`; strict errors name the section, label or part, never the
+  content; `CARD_PARSER_VERSION` 1), `store.py` (`put_card`: parsed before the
+  transaction, the document locked `for key share`; `read_card` / `remove_card` tell a
+  missing document from a missing card). Migration 0006 `document_cards` (plus
+  `created_at`, a check that `fields` is an object), `db/cards.py` (upsert with
+  `xmax = 0` for created, `updated_at` moves only on a change). `routers/cards.py`, tag
+  `cards`: `PUT` (201 / 200; 404 `document_not_found`; 413; 422 `invalid_card`,
+  `file_extension`, `file_encoding`, `file_empty`, `source_key_invalid`), `GET` and
+  `DELETE` (404 `document_not_found` / `card_not_found`). The card's `source_key` is the
+  ficha's file name. Checked locally on the 16 real fichas (not committed: AYO's content):
+  all 16 parse, 154 vocabulary terms (all with a definition), gaps as seen by eye (the
+  review fields in all, "Archivo" in 10, the version in 5). Docs: README (endpoints,
+  layout), `knowledge-base.md` ("Document cards"), `CLAUDE.md` (layout, the
+  `CARD_PARSER_VERSION` convention). OpenAPI and `schema.d.ts` regenerated. Tests: the
+  parser on an invented ficha (`tests/fixtures/ficha_sellado.md`: both heading styles,
+  both bold styles, escapes, placeholders, "No aplica", names dropped) and nine ways off
+  the template; the template against `SECTIONS` (sections, labels, parts; blank is not a
+  card; filled sets every field; the model's fields equal the template's); migration
+  0006 (one per document, cascade, the checks, downgrade); the store (create, replace,
+  same again, unknown document, a bad ficha keeps the old card, missing document vs card,
+  remove, kept on re-upload, gone with the document, no content in the logs); the API
+  contract (every status) and error types. No billed call.

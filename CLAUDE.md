@@ -13,8 +13,10 @@ working rules, update this file in that step's commit.
   decisions, plan and log in `plans/retrieval-progress.md`. R1-R3 done; billed runs showed
   retrieval does not help yet. R4b-1a (`scripts/compare_search.py`) showed vector
   search finds method documents: R4b-1b/2/3 dropped. R4c done (search before explaining a
-  method, `draft-13`). The fichas become document cards (decision 9, steps F1-F5).
-  **Next: R4c's check run (billed, ask first), then F1, brief first.** Chat side
+  method, `draft-13`). The fichas become document cards (decisions 9-13, steps F1-F5):
+  F1a done (migration 0006, `cards/`, `PUT/GET/DELETE /admin/documents/{doc_id}/card`).
+  **Next: F1b (`docling-import-files --cards`), brief first; R4c's check run (billed)
+  when the user says.** Chat side
   steps done; T23 (the trace per model call: migration 0005, the engine, `get_case_turns`,
   the transcript, the Trace tab; decision 48) is done. The Neon dev branch needs
   `alembic upgrade head` (direct endpoint, the user's OK) before copilot messages work
@@ -195,7 +197,12 @@ src/ayo_copilot/
   routers/admin.py     /admin: upload, list, get, content, chunks, rename, reprocess, delete, bulk delete, search, tenants, settings, health (provisional X-API-Key auth, size limits)
   routers/copilot.py   /copilot: send a message, get a session (own key dependency), LLM errors -> 502/503
   routers/cases.py     /admin/cases: list, get, page turns, delete, generate the summary (billed); every channel
+  routers/cards.py     /admin/documents/{doc_id}/card: put (a ficha), get, delete
   documents.py         admin read/write operations on stored documents (own transactions)
+  cards/               document cards: template.py (the ficha template as data: sections, rows,
+                       fields), template.md (AYO's blank template through docling), model.py
+                       (CardFields, also the API schema), parse.py (parse_ficha, strict;
+                       CARD_PARSER_VERSION), store.py (put, read, remove; own transactions)
   cases.py             admin read operations on the copilot's cases (own transactions): page, detail, turns, delete
   health.py            /admin/health: check_database, EmbeddingMonitor (cached probe), TrackedEmbedder
   search.py            search(): embed_query, then exact vector search in one read-only transaction
@@ -204,6 +211,7 @@ src/ayo_copilot/
                        LLMSettings (ayo-llm-check), ConversationSettings < Settings
   db/pool.py           open_pool (register_vector per connection, check on checkout), set_db_log_level
   db/repository.py     hand-written SQL: upsert_document, replace_chunks, search_chunks, ...
+  db/cards.py          hand-written SQL for document cards (lock_document, upsert_card, get_card, delete_card)
   db/conversations.py  hand-written SQL for cases, events, actions, links, traces, summaries (TraceRecord, StoredTrace, SummaryRecord)
   db/schema.py         SCHEMA_REVISIONS (every Alembic revision; the head is expected) + the startup log line
   ingestion/chunking.py    normalize_markdown, chunk_markdown (header + recursive splitters, small-chunk policy)
@@ -247,6 +255,7 @@ migrations/            Alembic; 0001 = documents + chunks (vector(1024), HNSW co
                        0003 = problems, problem_events, actions, conversation_links, turn_traces
                        0004 = case_summaries (one AI summary per case)
                        0005 = turn_traces.calls (one entry per model call), embed_ms, search_ms
+                       0006 = document_cards (one card per document: the ficha and its fields)
 scripts/               dev_db.sh, db_shell.sh (psql; no tests, a personal tool), export_openapi.py,
                        seed_demo_cases.py (demo cases for the test chat; no tests; fake or Voyage embeddings),
                        compare_search.py (vector vs full-text vs hybrid on labelled queries; reads only; billed query embeddings)
@@ -282,6 +291,9 @@ ui/                    admin UI: React + Vite + TS, Tailwind v4 + shadcn/ui; lay
 - Vector search is exact (ADR 0002): never rely on the HNSW index for filtered queries.
   Search queries are as sensitive as documents: never log the query or the chunks found.
 - HTTP client is `httpx2` (pydantic's fork), not `httpx`; tests mock it with `MockTransport`.
+- Changing what a ficha parses to: bump `CARD_PARSER_VERSION` (`cards/parse.py`); a change to
+  AYO's template means updating `cards/template.md` and `cards/template.py` together
+  (`tests/unit/test_cards_template.py` checks they agree).
 - Changing chunking behaviour or the embedded text format: bump `CHUNKER_VERSION`.
   Changing the vector size needs a new migration (startup checks it).
 - A new migration also goes at the end of `SCHEMA_REVISIONS` (`db/schema.py`); startup logs

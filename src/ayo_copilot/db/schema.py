@@ -10,7 +10,7 @@ import logging
 from psycopg import Connection
 
 # Every Alembic revision, oldest first; the last one is the head this code expects.
-SCHEMA_REVISIONS: tuple[str, ...] = ("0001", "0002", "0003", "0004", "0005")
+SCHEMA_REVISIONS: tuple[str, ...] = ("0001", "0002", "0003", "0004", "0005", "0006")
 
 UPGRADE_HINT = "run `uv run alembic upgrade head`"
 
