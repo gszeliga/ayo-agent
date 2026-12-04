@@ -1,4 +1,5 @@
-"""Uploading one Markdown file to `POST /admin/documents`, and what the API answered.
+"""Uploading one Markdown file to `POST /admin/documents`, and what the API answered; for
+`--cards`, listing the tenant's documents and storing a ficha as a document's card.
 
 A per-file refusal (413, 422, 502, ...) is an `UploadRejectedError`: the run goes on. A
 failure every later file would share (a wrong key, a wrong URL, the API unreachable) is an
@@ -14,7 +15,10 @@ from urllib.parse import urlsplit
 import httpx2
 from pydantic import SecretStr
 
+from ayo_copilot.docling_import.cards import Listed
+
 UPLOAD_PATH = "/admin/documents"
+LIST_PAGE_SIZE = 100
 # The server chunks and embeds during the request: a large document takes a while, and
 # longer when the server paces its embedding requests (Voyage's free tier: minutes).
 READ_TIMEOUT_SECONDS = 600.0
@@ -26,6 +30,14 @@ class Uploaded:
     status: Literal["indexed", "up_to_date"]
     doc_id: str
     chunk_count: int | None = None
+
+
+@dataclass(frozen=True)
+class CardStored:
+    """`created`: the document had no card; `stored`: it replaced one (or was the same)."""
+
+    status: Literal["created", "stored"]
+    doc_id: str
 
 
 class UploadRejectedError(Exception):
@@ -93,8 +105,67 @@ class Uploader:
             raise UploadAbortedError(f"no upload endpoint at this URL ({reason})")
         raise UploadRejectedError(reason)
 
+    def list_documents(self, tenant: str) -> list[Listed]:
+        """Every document of `tenant` (id and name), page by page. Any failure stops the run:
+        cards cannot be matched without the list."""
+        listed: list[Listed] = []
+        while True:
+            response = self._send(
+                "GET",
+                UPLOAD_PATH,
+                params={"tenant": tenant, "limit": LIST_PAGE_SIZE, "offset": len(listed)},
+            )
+            if response.status_code != 200:
+                raise UploadAbortedError(f"cannot list the documents ({_api_error(response)})")
+            body = response.json()
+            page = [Listed(item["doc_id"], item["source_key"]) for item in body["items"]]
+            listed += page
+            if not page or len(listed) >= body["total"]:
+                return listed
+
+    def put_card(self, markdown: Path, doc_id: str) -> CardStored:
+        """Store the ficha as the document's card. A refusal of this ficha (not on the
+        template, no such document, too large) is rejected; a key or URL problem aborts."""
+        content = markdown.read_bytes()
+        response = self._send(
+            "PUT",
+            f"{UPLOAD_PATH}/{doc_id}/card",
+            files={"file": (markdown.name, content, "text/markdown")},
+        )
+        if response.status_code in (200, 201):
+            status = "created" if response.status_code == 201 else "stored"
+            return CardStored(status, response.json()["doc_id"])
+        reason = _api_error(response)
+        if response.status_code == 401:
+            raise UploadAbortedError(f"the API refused the key ({reason})")
+        if response.status_code in (404, 405) and _error_type(response) != "document_not_found":
+            raise UploadAbortedError(f"no card endpoint at this URL ({reason})")
+        raise UploadRejectedError(reason)
+
+    def _send(self, method: str, url: str, **kwargs: object) -> httpx2.Response:
+        try:
+            return self._client.request(
+                method,
+                url,
+                headers={"X-API-Key": self._key.get_secret_value()},
+                **kwargs,  # type: ignore[arg-type]
+            )
+        except httpx2.ReadTimeout:
+            raise UploadRejectedError(
+                f"no answer within {self.read_timeout:g} s (ReadTimeout)"
+            ) from None
+        except httpx2.TransportError as error:
+            raise UploadAbortedError(f"cannot reach the API ({type(error).__name__})") from None
+
     def close(self) -> None:
         self._client.close()
+
+
+def _error_type(response: httpx2.Response) -> str | None:
+    try:
+        return response.json()["detail"][0]["type"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        return None
 
 
 def _api_error(response: httpx2.Response) -> str:

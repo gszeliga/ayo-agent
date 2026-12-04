@@ -40,12 +40,13 @@ path is printed with `-s`).
 
 ```sh
 uv sync --group convert                     # docling (torch, layout models): not in plain `uv sync`
-uv run docling-import-files PATH --tenant T [--out DIR] [-r] [--reconvert] [--dry-run] [-v]
+uv run docling-import-files [PATH] --tenant T [--out DIR] [-r] [--reconvert] [--dry-run] [-v]
                                             [--office-converter PATH]   # .ppt/.doc/.xls: x2t or soffice
                                             [--delay SECONDS]   # between embedded uploads (rate limits)
                                             [--timeout SECONDS] # wait for each upload's answer (600)
                                             [--threads N]       # docling's threads (cores - 4)
 uv run docling-import-files PATH --no-upload  # convert only
+uv run docling-import-files [PATH] --tenant T --cards DIR [--card-map FILE]   # fichas -> cards (free)
 ```
 
 Details in [knowledge-base.md](knowledge-base.md#converting-and-uploading-documents-with-docling).

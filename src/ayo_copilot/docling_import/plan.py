@@ -6,6 +6,7 @@ anything is written (unsupported file given by name, missing path, two sources t
 write the same Markdown file).
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -87,6 +88,7 @@ def plan_import(
     recursive: bool = False,
     reconvert: bool = False,
     legacy: bool = False,
+    exclude: Sequence[Path] = (),
 ) -> Plan:
     """The plan for `path` (a file or a folder): items and skipped files, sorted by path.
 
@@ -95,7 +97,8 @@ def plan_import(
     that source's output, not a document of its own. Old Office files (`LEGACY_SUFFIXES`)
     are sources only when `legacy` (an office converter is available), and never when their
     newer-format copy sits next to them. A scanned file of any other type is skipped
-    (hidden files and folders are not scanned at all).
+    (hidden files and folders are not scanned at all, nor `out_dir` and the `exclude`
+    folders: another stage's input, such as `--cards`).
     """
     if not path.exists():
         raise PlanError(f"no such file or folder: {path}")
@@ -109,7 +112,7 @@ def plan_import(
         files = [path]
     else:
         root = path
-        files = _scan(path, recursive=recursive, skip=out_dir)
+        files = _scan(path, recursive=recursive, skip=[*exclude, *([out_dir] if out_dir else [])])
 
     skipped: list[Skipped] = []
     sources = []
@@ -152,15 +155,15 @@ def plan_import(
     return Plan(sorted(items, key=lambda item: item.source), sorted(skipped, key=lambda s: s.path))
 
 
-def _scan(folder: Path, *, recursive: bool, skip: Path | None) -> list[Path]:
-    """Regular files under `folder`, without hidden ones and without `skip`'s tree."""
-    skip_resolved = skip.resolve() if skip is not None else None
+def _scan(folder: Path, *, recursive: bool, skip: Sequence[Path]) -> list[Path]:
+    """Regular files under `folder`, without hidden ones and without the `skip` trees."""
+    skipped = [path.resolve() for path in skip]
     found = []
     for entry in folder.rglob("*") if recursive else folder.iterdir():
         relative = entry.relative_to(folder)
         if any(part.startswith(".") for part in relative.parts) or not entry.is_file():
             continue
-        if skip_resolved is not None and entry.resolve().is_relative_to(skip_resolved):
+        if any(entry.resolve().is_relative_to(tree) for tree in skipped):
             continue
         found.append(entry)
     return found

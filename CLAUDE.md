@@ -15,8 +15,9 @@ working rules, update this file in that step's commit.
   search finds method documents: R4b-1b/2/3 dropped. R4c done (search before explaining a
   method, `draft-13`). The fichas become document cards (decisions 9-13, steps F1-F5):
   F1a done (migration 0006, `cards/`, `PUT/GET/DELETE /admin/documents/{doc_id}/card`).
-  **Next: F1b (`docling-import-files --cards`), brief first; R4c's check run (billed)
-  when the user says.** Chat side
+  F1b done (`docling-import-files --cards DIR [--card-map FILE]`). **Next: the dev-branch
+  card import (the user's OK: `alembic upgrade head` there first), then F1c (the UI), brief
+  first; R4c's check run (billed) when the user says.** Chat side
   steps done; T23 (the trace per model call: migration 0005, the engine, `get_case_turns`,
   the transcript, the Trace tab; decision 48) is done. The Neon dev branch needs
   `alembic upgrade head` (direct endpoint, the user's OK) before copilot messages work
@@ -162,7 +163,7 @@ uv run ayo-llm-check models --list [--match TEXT] [--all] [--sort COL,-COL]   # 
 uv run ayo-llm-check models --detail ID    # one model: listing details + one row per provider, usable or not (free)
 uv run ayo-transcript SESSION_ID          # a session's transcript -> eval/conversations/ (reads only)
 uv sync --group convert                   # docling + onnxruntime, optional (torch): plain `uv sync` removes it
-uv run docling-import-files PATH --tenant T [--out DIR] [-r] [--dry-run] [--no-upload] [-v] [--office-converter PATH] [--delay S] [--timeout S] [--threads N]   # docling -> Markdown -> upload (BILLED embeddings; ask first)
+uv run docling-import-files [PATH] --tenant T [--cards DIR [--card-map FILE]] [--out DIR] [-r] [--dry-run] [--no-upload] [-v] [--office-converter PATH] [--delay S] [--timeout S] [--threads N]   # docling -> Markdown -> upload (BILLED embeddings; ask first); --cards: fichas -> cards (free)
 uv run python scripts/compare_search.py eval/retrieval/queries.json --host HOST   # search comparison (BILLED query embeddings; ask first)
 uv run python scripts/seed_demo_cases.py  # demo cases (no model call); --host for the dev branch, --reset [--yes], --embedder voyage (BILLED; ask first)
 uv run ayo-llm-check run --models A,B --runs 3   # tool-calling check: REAL, billed calls (cap: --max-calls)
@@ -244,10 +245,11 @@ src/ayo_copilot/
   conversation/channels.py IncomingMessage, ChannelAdapter, WebAdapter, handle_message (resolve case + turn)
   conversation/transcript.py     render_transcript (view + traces -> Markdown), write_transcript
   conversation/transcript_cli.py ayo-transcript (read-only; eval/conversations/, git-ignored)
-  docling_import/      docling-import-files: plan.py (scan, Markdown names, up to date, clashes, skipped),
+  docling_import/      docling-import-files: plan.py (scan, Markdown names, up to date, clashes, skipped, excluded folders),
+                       cards.py (--cards: a ficha's document by --card-map or its name; same-text and shared conflicts),
                        converter.py (Converter protocol, DoclingConverter, write_markdown),
                        office.py (.ppt/.doc/.xls -> new format: x2t or soffice, UpgradingConverter),
-                       upload.py (Uploader: POST /admin/documents, rejected vs aborted), cli.py
+                       upload.py (Uploader: POST /admin/documents, list, put_card; rejected vs aborted), cli.py
   llm/openrouter.py    OpenRouterProvider (httpx2): serializers, error mapping, parse_completion,
                        retries (Retry-After, budget), one log line per call with generation ids
 migrations/            Alembic; 0001 = documents + chunks (vector(1024), HNSW cosine)

@@ -10,9 +10,10 @@ Plan agreed 2026-12-01, extended with R4b, then reshaped on 2026-12-04: R4b-1a s
 vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are dropped
 (decision 8), and the fichas become document cards (decisions 9-13, steps F1-F5). R1-R3,
 R4b-1a, R4c (code, `draft-13`) and F1a (cards: storage, parser, template, API) are done.
-**Next: F1b** (`docling-import-files --cards`), brief first; then F1c (the UI). R4c's
-check run (billed) when the user says; the Neon dev branch needs `alembic upgrade head`
-first (now to 0006).
+**Next**: the dev-branch card import (F1b's last part; the user's OK:
+`alembic upgrade head` there first, the API on the dev branch, a `--dry-run`, then the
+run; card map in `knowledge-docs/card-map.json`), then **F1c** (the UI), brief first.
+R4c's check run (billed) when the user says.
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
@@ -158,7 +159,7 @@ chunks), read from the stored chunks without any Voyage call:
     replaced; 404 `document_not_found`, 413, 422 `invalid_card`), `GET` (404
     `card_not_found`), `DELETE` (204) on `/admin/documents/{doc_id}/card`. Card text never
     logged. The ficha documents stay in search until F2 and F3. No billed call.
-  - [ ] **F1b** `docling-import-files --cards DIR [--card-map FILE]`: fichas converted
+  - [x] **F1b** `docling-import-files --cards DIR [--card-map FILE]`: fichas converted
     like documents (Word, the misnamed `.xlsx`, `.md`), sent to the card endpoint after the
     documents; the document by `--card-map`, else the file name (prefix "Ficha de
     documento_" / "Ficha – " / "Ficha - " dropped, `.pdf` -> `.md`, case ignored; 14 of
@@ -170,12 +171,19 @@ chunks), read from the stored chunks without any Voyage call:
     replace, remove, download the template: AYO's Word file and the Markdown, through
     `GET /admin/cards/template`), `has_card` in the document details and list. The server
     has no docling: Word fichas go through the CLI or are converted first.
-  - After F2 and F3: delete the 16 ficha documents on the dev branch (the user's OK).
+  - The ficha documents leave search in F3b, after F2 and F3.
 - [ ] **F2** The card next to retrieved chunks: once per document in the reference block
   (what it is, how to apply it, its limits). A few hundred tokens a turn.
 - [ ] **F3** A catalog of the knowledge base in the cached prompt: one line per document
   with a card (title, topic, when to retrieve it), ~1.5-2.5k tokens. `PROMPTS_VERSION`
   bump.
+- [ ] **F3b** Remove the ficha documents from the knowledge base (after F2 and F3, once
+  their content reaches the copilot through the cards). List the `Ficha…` source keys of
+  tenant `ayo` on the dev branch and check each has its card (the A3 form's ficha has
+  none: wrong anyway, decision 12); then a bulk delete (UI or `POST
+  /admin/documents/delete`) with the user's OK (a deletion on a remote database). No
+  code. Then `compare_search.py` again, its labels updated (some expected documents were
+  fichas), to check search did not get worse.
 - [ ] **F4** The card's topic and tags in each chunk's embedded text (contextual
   embeddings): with R4, one `CHUNKER_VERSION` bump, one billed re-embedding; the card
   then counts in the embedding signature. Measured with `compare_search.py` before and
@@ -394,3 +402,38 @@ chunks), read from the stored chunks without any Voyage call:
   same again, unknown document, a bad ficha keeps the old card, missing document vs card,
   remove, kept on re-upload, gone with the document, no content in the logs); the API
   contract (every status) and error types. No billed call.
+- **F1b (2026-12-04): `docling-import-files --cards DIR [--card-map FILE]`.** New
+  `docling_import/cards.py` (pure): `card_name` (prefix "Ficha de documento_" / "Ficha - "
+  / "Ficha – " / "Ficha_" dropped, case ignored; then a document extension left in the
+  name; `.md`), `load_card_map` (an object from a ficha's stem to a `source_key` or null),
+  `unused_map_keys`, `same_text_groups`, `match_cards` (map, then name; names compared
+  casefolded after NFC; outcomes matched, skipped by the map, skipped as identical,
+  unmatched, shared). `upload.py`: `Uploader.list_documents` (paged by 100) and `put_card`
+  (201 created / 200 stored; `document_not_found`, 422 and 413 rejected per ficha;
+  401 and a 404 that is not `document_not_found` abort). `plan.py`: `plan_import(...,
+  exclude=)` (the cards folder left out of PATH's scan). `cli.py`: PATH optional with
+  `--cards`; `--card-map` needs `--cards`; fichas planned like documents (under `--out`,
+  in `<out>/<cards folder>/`); a `Ficha…` document gets a warning, an unused map key too;
+  after the documents, `_run_cards` converts the fichas, lists the tenant's documents
+  once, matches and stores each (`card created` / `card stored` / `card skipped` /
+  `card failed` lines, a `N fichas: ...; cards: ...` summary, failures in the report, exit
+  1 on a failed card, 2 when stopped); `--dry-run` previews the matches against the list
+  and this run's documents (names only without a key). Deviations from the brief, both
+  small: two fichas for one document fail at matching (after the documents are uploaded,
+  since a ficha's document may come from this run) instead of stopping the run before
+  anything is sent; and a ficha the map skips no longer counts as a twin, so skipping the
+  wrong one of an identical pair stores the other (found by checking the real fichas: the
+  first version skipped the 8D Report's ficha too). Checked locally (read-only, free)
+  against the dev branch's document names: without a map 12 match, 2 unmatched (8D
+  Training, Toyota), 2 skipped as identical; with `knowledge-docs/card-map.json` (git-
+  ignored: the two names and the A3 form's ficha as null) 15 match and the A3 form's is
+  skipped. Docs: `knowledge-base.md` ("Fichas: `--cards`", linked from the cards
+  section), README, `development.md`, `CLAUDE.md`. Tests: the name rules (both dashes,
+  `_`, an extension left, no prefix), NFC and case, the map (match, null, case-insensitive
+  keys, unused keys, bad files), unmatched with the name looked for, shared, identical
+  and resolved by the map; the uploader's paging, card statuses and an unreachable API;
+  the CLI against a fake API (cards only, a second run, documents then cards, the folder
+  kept out of `-r`, the `Ficha…` warning, the map, identical fichas, unmatched and 422
+  failing alone, a wrong key stopping, the dry run with and without a key, `--out`, the
+  argument checks, no ficha content or key printed). F3b added to the plan (deleting the
+  ficha documents after F2 and F3). No billed call.

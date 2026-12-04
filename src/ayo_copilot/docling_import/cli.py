@@ -1,5 +1,5 @@
-"""`docling-import-files PATH --tenant T [--out DIR] [-r] [--reconvert] [--delay S] [--timeout S]
-[--threads N] [-v] ...`.
+"""`docling-import-files [PATH] --tenant T [--cards DIR [--card-map FILE]] [--out DIR] [-r]
+[--reconvert] [--delay S] [--timeout S] [--threads N] [-v] ...`.
 
 Converts a document, or the documents in a folder, to Markdown with docling (old Office
 files, `.ppt` `.doc` `.xls`, through an office converter first: office.py), then uploads
@@ -13,6 +13,13 @@ minute. An `unchanged` answer embedded nothing, so the next upload does not wait
 `--timeout` is how long to wait for the API's answer to one upload (default 600 s: a server
 pacing its embedding requests takes minutes on a long document); a file without an answer
 in time fails alone, as the server may still be indexing it.
+
+`--cards DIR` holds fichas (AYO's description of a document for the copilot): converted
+the same way, never uploaded as documents (the folder is left out of PATH's scan), but
+stored as their document's card (`PUT /admin/documents/{doc_id}/card`) after the
+documents are uploaded. Each ficha's document is found by `--card-map` or its file name
+among the tenant's documents (cards.py); `--dry-run` shows the matches. A file named
+`Ficha…` uploaded as a document gets a warning. Cards are not embedded: no `--delay`.
 
 The key is `ADMIN_API_KEY` (environment, then `.env`), never a flag and never printed. The
 `source_key` is the Markdown file's name: two files with the same name in one run would
@@ -41,6 +48,17 @@ from typing import TextIO
 from pydantic import SecretStr
 
 from ayo_copilot.config import ImportSettings
+from ayo_copilot.docling_import.cards import (
+    CardMapError,
+    CardMatch,
+    Listed,
+    Outcome,
+    load_card_map,
+    looks_like_ficha,
+    match_cards,
+    same_text_groups,
+    unused_map_keys,
+)
 from ayo_copilot.docling_import.converter import (
     SPARE_CORES,
     Converter,
@@ -60,6 +78,7 @@ from ayo_copilot.docling_import.plan import (
     OFFICE_HINT,
     Action,
     Item,
+    Plan,
     PlanError,
     Skipped,
     SkipReason,
@@ -67,12 +86,14 @@ from ayo_copilot.docling_import.plan import (
 )
 from ayo_copilot.docling_import.upload import (
     READ_TIMEOUT_SECONDS,
+    CardStored,
     UploadAbortedError,
     Uploaded,
     Uploader,
     UploadRejectedError,
     api_origin,
 )
+from ayo_copilot.ingestion.signatures import make_doc_id
 from ayo_copilot.ingestion.storage import InvalidInputError, normalize_source_key, validate_tenant
 
 PROG = "docling-import-files"
@@ -80,6 +101,7 @@ DEFAULT_API_URL = "http://127.0.0.1:8000"
 MAX_ERROR_CHARS = 200
 CONVERT_KEYS = ("converted", "up to date", "as is", "failed")
 UPLOAD_KEYS = ("indexed", "unchanged", "failed", "not attempted")
+CARD_KEYS = ("created", "stored", "skipped", "failed", "not attempted")
 
 _say = partial(print, flush=True)
 
@@ -109,6 +131,10 @@ def main(
     parser = _parser()
     args = parser.parse_args(argv)
     upload = not args.no_upload
+    if args.path is None and args.cards is None:
+        parser.error("give PATH, --cards DIR, or both")
+    if args.card_map is not None and args.cards is None:
+        parser.error("--card-map needs --cards")
     if upload and args.tenant is None:
         parser.error("--tenant is required to upload (or pass --no-upload)")
     if args.verbose:
@@ -121,26 +147,54 @@ def main(
         return 2
 
     try:
-        plan = plan_import(
-            args.path,
-            out_dir=args.out,
-            recursive=args.recursive,
-            reconvert=args.reconvert,
-            legacy=office is not None,
+        plan = (
+            plan_import(
+                args.path,
+                out_dir=args.out,
+                recursive=args.recursive,
+                reconvert=args.reconvert,
+                legacy=office is not None,
+                exclude=[args.cards] if args.cards is not None else [],
+            )
+            if args.path is not None
+            else Plan([])
         )
-        items = plan.items
+        # Fichas under `--out` go in a folder of their own: no clash with a document's file.
+        card_plan = (
+            plan_import(
+                args.cards,
+                out_dir=args.out / args.cards.name if args.out is not None else None,
+                recursive=args.recursive,
+                reconvert=args.reconvert,
+                legacy=office is not None,
+            )
+            if args.cards is not None
+            else Plan([])
+        )
+        items, card_items = plan.items, card_plan.items
         keys = _source_keys(items) if upload else {}
-    except PlanError as error:
+        card_map = load_card_map(args.card_map) if args.card_map is not None else {}
+    except (PlanError, CardMapError) as error:
         _say(f"{PROG}: {error}", file=err)
         return 2
-    for skipped in plan.skipped:
+    for skipped in [*plan.skipped, *card_plan.skipped]:
         _say(f"{'skipped':<11} {skipped.path} ({_skip_reason(skipped)})", file=out)
-    if not items:
-        _say(f"{PROG}: no documents found in {args.path}", file=err)
+    if not items and not card_items:
+        where = " or ".join(str(p) for p in (args.path, args.cards) if p is not None)
+        _say(f"{PROG}: no documents found in {where}", file=err)
         return 2
+    for item in items:
+        if looks_like_ficha(item.source):
+            _say(
+                f"{'warning':<11} {item.source} looks like a ficha: pass its folder as --cards"
+                " to store it as a card",
+                file=out,
+            )
+    for key in unused_map_keys(card_map, [item.markdown for item in card_items]):
+        _say(f"{'warning':<11} --card-map names no ficha of this run: {key!r}", file=out)
     upgrades = office is not None and any(
         item.action is Action.CONVERT and item.source.suffix.lower() in LEGACY_SUFFIXES
-        for item in items
+        for item in [*items, *card_items]
     )
     if upgrades:
         assert office is not None
@@ -151,6 +205,12 @@ def main(
             _say(_describe(item, dry_run=True), file=out)
             if upload:
                 _say(f"{'would upload':<11} {item.markdown} as {keys[item]}", file=out)
+        for item in card_items:
+            _say(_describe(item, dry_run=True), file=out)
+        if upload and card_items:
+            return _preview_cards(
+                args, card_items, card_map, keys, load_api_key, make_uploader, out, err
+            )
         return 0
 
     uploader: Uploader | None = None
@@ -163,7 +223,7 @@ def main(
         _say(f"uploading to {api_origin(args.api_url)}, tenant {args.tenant}", file=out)
 
     converter: Converter | None = None
-    if any(item.action is Action.CONVERT for item in items):
+    if any(item.action is Action.CONVERT for item in [*items, *card_items]):
         try:
             converter = (make_converter or partial(DoclingConverter, threads=args.threads))()
             if upgrades:
@@ -232,21 +292,207 @@ def main(
                 last_embedded = clock()
             uploaded["indexed" if result.status == "indexed" else "unchanged"] += 1
             _say(_describe_upload(item, result), file=out)
+        cards_converted: Counter[str] = Counter()
+        cards: Counter[str] = Counter()
+        if card_items and aborted:
+            cards["not attempted"] += len(card_items)
+            not_attempted += len(card_items)
+        elif card_items:
+            assert converter is not None or not any(
+                item.action is Action.CONVERT for item in card_items
+            )
+            aborted, card_not_attempted = _run_cards(
+                card_items,
+                converter=converter,
+                uploader=uploader,
+                tenant=args.tenant,
+                card_map=card_map,
+                converted=cards_converted,
+                cards=cards,
+                failures=failures,
+                out=out,
+                err=err,
+            )
+            not_attempted += card_not_attempted
     finally:
         if uploader is not None:
             uploader.close()
 
-    noun = "document" if len(items) == 1 else "documents"
-    summary = f"{len(items)} {noun}: {_counts(converted, CONVERT_KEYS)}"
-    if upload:
-        summary += f"; uploaded: {_counts(uploaded, UPLOAD_KEYS)}"
-    if plan.skipped:
-        summary += f"; {len(plan.skipped)} skipped"
-    _say(summary, file=out)
+    if items:
+        noun = "document" if len(items) == 1 else "documents"
+        summary = f"{len(items)} {noun}: {_counts(converted, CONVERT_KEYS)}"
+        if upload:
+            summary += f"; uploaded: {_counts(uploaded, UPLOAD_KEYS)}"
+        if plan.skipped:
+            summary += f"; {len(plan.skipped)} skipped"
+        _say(summary, file=out)
+    if card_items:
+        noun = "ficha" if len(card_items) == 1 else "fichas"
+        summary = f"{len(card_items)} {noun}: {_counts(cards_converted, CONVERT_KEYS)}"
+        if upload:
+            summary += f"; cards: {_counts(cards, CARD_KEYS)}"
+        if card_plan.skipped:
+            summary += f"; {len(card_plan.skipped)} skipped"
+        _say(summary, file=out)
     _report_failures(failures, not_attempted if aborted else 0, out)
     if aborted:
         return 2
-    return 1 if converted["failed"] or uploaded["failed"] else 0
+    failed = converted["failed"] or uploaded["failed"]
+    return 1 if failed or cards_converted["failed"] or cards["failed"] else 0
+
+
+def _run_cards(
+    card_items: list[Item],
+    *,
+    converter: Converter | None,
+    uploader: Uploader | None,
+    tenant: str | None,
+    card_map: dict[str, str | None],
+    converted: Counter[str],
+    cards: Counter[str],
+    failures: list[tuple[str, Path, str]],
+    out: TextIO,
+    err: TextIO,
+) -> tuple[bool, int]:
+    """Convert the fichas, then (when uploading) match each to a document and store it as
+    the document's card. Returns whether the run was stopped, and the cards not attempted."""
+    to_convert = sum(item.action is Action.CONVERT for item in card_items)
+    started = 0
+    ready: list[Item] = []
+    for item in card_items:
+        if item.action is Action.CONVERT:
+            assert converter is not None
+            started += 1
+            _say(f"{'converting':<11} ({started}/{to_convert}) {item.source} …", file=out)
+            try:
+                _convert(converter, item)
+            except Exception as error:
+                converted["failed"] += 1
+                reason = _safe_error(error)
+                failures.append(("convert", item.source, reason))
+                _say(f"failed      {item.source} ({reason})", file=out)
+                continue
+            converted["converted"] += 1
+        else:
+            converted[_label(item.action)] += 1
+        _say(_describe(item, dry_run=False), file=out)
+        ready.append(item)
+    if uploader is None or not ready:
+        return False, 0
+
+    assert tenant is not None
+    texts = {item.markdown: item.markdown.read_text(encoding="utf-8") for item in ready}
+    try:
+        listed = uploader.list_documents(tenant)
+    except UploadAbortedError as error:
+        _say(f"{PROG}: stopped: {_cap(str(error))}", file=err)
+        cards["not attempted"] += len(ready)
+        return True, len(ready)
+    matches = match_cards(list(texts), listed, card_map, same_text_groups(texts))
+    for index, match in enumerate(matches):
+        if match.outcome is not Outcome.MATCHED:
+            reason = _match_problem(match, tenant)
+            if match.outcome in (Outcome.SKIPPED_MAP, Outcome.SKIPPED_SAME_TEXT):
+                cards["skipped"] += 1
+                _say(f"{'card skipped':<11} {match.ficha} ({reason})", file=out)
+            else:
+                cards["failed"] += 1
+                failures.append(("card", match.ficha, reason))
+                _say(f"{'card failed':<11} {match.ficha} ({reason})", file=out)
+            continue
+        assert match.document is not None
+        try:
+            stored = uploader.put_card(match.ficha, match.document.doc_id)
+        except UploadRejectedError as error:
+            cards["failed"] += 1
+            failures.append(("card", match.ficha, _cap(str(error))))
+            _say(f"{'card failed':<11} {match.ficha} ({_cap(str(error))})", file=out)
+            continue
+        except UploadAbortedError as error:
+            cards["failed"] += 1
+            left = len(matches) - index - 1
+            cards["not attempted"] += left
+            failures.append(("card", match.ficha, _cap(str(error))))
+            _say(f"{'card failed':<11} {match.ficha} ({_cap(str(error))})", file=out)
+            _say(f"{PROG}: stopped: {_cap(str(error))}", file=err)
+            return True, left
+        cards[stored.status] += 1
+        _say(_describe_card(match, stored), file=out)
+    return False, 0
+
+
+def _preview_cards(
+    args: argparse.Namespace,
+    card_items: list[Item],
+    card_map: dict[str, str | None],
+    keys: dict[Item, str],
+    load_api_key: Callable[[], SecretStr | None],
+    make_uploader: Callable[..., Uploader],
+    out: TextIO,
+    err: TextIO,
+) -> int:
+    """`--dry-run`: what each ficha would match, against the tenant's documents (one free
+    read; needs the key) and this run's; without the key, the names it would look for."""
+    run_documents = [Listed(make_doc_id(args.tenant, key), key) for key in keys.values()]
+    # Fichas not converted yet have no text: they cannot be compared before the run.
+    texts = {
+        item.markdown: item.markdown.read_text(encoding="utf-8")
+        for item in card_items
+        if item.action is not Action.CONVERT and item.markdown.is_file()
+    }
+    groups = same_text_groups(texts)
+    fichas = [item.markdown for item in card_items]
+    api_key = load_api_key()
+    if api_key is None:
+        _say(f"{'note':<11} ADMIN_API_KEY is not set: names only, not checked", file=out)
+        listed: list[Listed] = []
+    else:
+        uploader = make_uploader(args.api_url, api_key, read_timeout=args.timeout)
+        try:
+            listed = uploader.list_documents(args.tenant)
+        except UploadAbortedError as error:
+            _say(f"{PROG}: {_cap(str(error))}", file=err)
+            return 2
+        finally:
+            uploader.close()
+    for match in match_cards(fichas, [*listed, *run_documents], card_map, groups):
+        if match.outcome is Outcome.MATCHED:
+            assert match.document is not None
+            _say(
+                f"{'would store':<11} {match.ficha} -> {match.document.source_key}"
+                f" ({match.document.doc_id}, by {match.via})",
+                file=out,
+            )
+        elif match.outcome is Outcome.UNMATCHED and api_key is None:
+            _say(f"{'would match':<11} {match.ficha} -> {match.via}", file=out)
+        else:
+            verb = "would skip" if match.outcome is not Outcome.UNMATCHED else "no match"
+            if match.outcome is Outcome.SHARED:
+                verb = "no match"
+            _say(f"{verb:<11} {match.ficha} ({_match_problem(match, args.tenant)})", file=out)
+    return 0
+
+
+def _match_problem(match: CardMatch, tenant: str) -> str:
+    others = ", ".join(p.name for p in match.others)
+    match match.outcome:
+        case Outcome.SKIPPED_MAP:
+            return "null in --card-map"
+        case Outcome.SKIPPED_SAME_TEXT:
+            return f"same text as {others}: say in --card-map which one to skip"
+        case Outcome.UNMATCHED:
+            return f"no document named {match.via!r} in tenant {tenant}"
+        case Outcome.SHARED:
+            assert match.document is not None
+            return f"{match.document.source_key} is also matched by {others}"
+        case _:
+            return match.outcome.value
+
+
+def _describe_card(match: CardMatch, stored: CardStored) -> str:
+    assert match.document is not None
+    label = "card created" if stored.status == "created" else "card stored"
+    return f"{label:<11} {match.ficha} -> {match.document.source_key} ({stored.doc_id})"
 
 
 def _report_failures(
@@ -388,9 +634,23 @@ def _parser() -> argparse.ArgumentParser:
         description="Convert documents (PDF, DOCX, PPTX, XLSX, HTML, images, ...) to Markdown"
         " with docling and upload them to the knowledge base.",
     )
-    parser.add_argument("path", type=Path, help="a document, or a folder of documents")
+    parser.add_argument("path", type=Path, nargs="?", help="a document, or a folder of documents")
     parser.add_argument(
         "--tenant", type=_tenant, help="tenant to upload to (required unless --no-upload)"
+    )
+    parser.add_argument(
+        "--cards",
+        type=Path,
+        metavar="DIR",
+        help="a folder of fichas: converted, then stored as their documents' cards (after the"
+        " documents); never uploaded as documents",
+    )
+    parser.add_argument(
+        "--card-map",
+        type=Path,
+        metavar="FILE",
+        help="JSON: a ficha's file name (no extension) -> its document's source_key, or null"
+        " to skip the ficha; for names the default rule does not match",
     )
     parser.add_argument(
         "--out",

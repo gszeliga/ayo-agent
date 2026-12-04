@@ -108,6 +108,42 @@ attempted. A rerun redoes only what failed: converted files are up to date and i
 ones come back `unchanged`. Exit status: `0` all done, `1` some file failed, `2` the run
 could not start or was stopped. It prints paths, statuses and error types only, never document content.
 
+### Fichas: `--cards`
+
+A folder of fichas (AYO's description of a document for the copilot, see
+[Document cards](#document-cards)) goes with `--cards`. The fichas are converted like any
+document, but never uploaded as documents: after the documents, each one is stored as its
+document's card. Cards are not embedded, so this part is free.
+
+```sh
+uv run docling-import-files docs/ --tenant ayo --cards fichas/ --card-map card-map.json
+uv run docling-import-files --cards fichas/ --tenant ayo            # cards only
+uv run docling-import-files --cards fichas/ --tenant ayo --dry-run  # the matches; sends nothing
+```
+
+- **Which document**: from `--card-map` if it names the ficha, else from the ficha's file
+  name: the "Ficha de documento_" or "Ficha - " (or "Ficha – ") prefix dropped, then an
+  extension left in the name (`Ficha - Plantilla QK.pdf.docx` -> `Plantilla QK.md`). The
+  name is looked up among the tenant's documents (one read of the list) and this run's,
+  ignoring case. A ficha matching nothing fails with the name it looked for.
+- **`--card-map`**: a JSON object from a ficha's file name, without extension, to its
+  document's `source_key`, or to `null` to skip that ficha on purpose:
+  ```json
+  {"Ficha – 8D Training": "8D_Training_1613337276.md",
+   "Ficha - OPSFRM-10-ARL Rev. 1 A3 Problem Solving Form - Master": null}
+  ```
+  A key that names no ficha of the run gets a warning (a typo, or a renamed ficha).
+- **Conflicts**: two fichas with the same text are both skipped, since nothing says which
+  is right (skip the wrong one in the map); two fichas for one document both fail.
+- **The cards folder is left out of the document scan**, even under `PATH -r`; a file
+  named `Ficha…` uploaded as a document gets a warning. Under `--out`, converted fichas go
+  in `<out>/<cards folder name>/`.
+- `--dry-run` reads the tenant's document list (free; needs the key) and prints each
+  match (`would store`, `would skip`, `no match`); without the key, the names it would
+  look for. A 422 (not on the template) or a 404 (no such document) fails that ficha
+  alone; a wrong key or URL stops the run. The summary has a `N fichas: ...; cards: ...`
+  line, and failed cards are in the report at the end.
+
 ### Voyage's free tier
 
 Without a payment method, Voyage allows only a few requests and about 10K tokens a minute
@@ -282,7 +318,8 @@ curl -X DELETE -H "$H" "$API/upload-1890b5dc5335/card"       # 204; the document
 ```
 
 - **The file** is the ficha as Markdown, as docling writes it from the Word file
-  (`docling-import-files` converts it; the upload limits are the documents' ones). One
+  (`docling-import-files --cards` converts and stores a folder of them: see
+  [Fichas](#fichas---cards)); the upload limits are the documents' ones. One
   card per document; the document must exist (`404 document_not_found`).
 - **The fields** (`CardFields` in the OpenAPI document) are every row and part of the
   template, in English names: `title`, `topic`, `tags` (split on commas), `phase`,
