@@ -10,9 +10,7 @@ Plan agreed 2026-12-01, extended with R4b, then reshaped on 2026-12-04: R4b-1a s
 vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are dropped
 (decision 8), and the fichas become document cards (decisions 9-13, steps F1-F5). R1-R3,
 R4b-1a, R4c (code, `draft-13`) and F1a (cards: storage, parser, template, API) are done.
-**Next**: the dev-branch card import (F1b's last part; the user's OK:
-`alembic upgrade head` there first, the API on the dev branch, a `--dry-run`, then the
-run; card map in `knowledge-docs/card-map.json`), then **F1c** (the UI), brief first.
+**Next**: **F1c** (the UI: a document's Card tab, the template, `has_card`), brief first.
 R4c's check run (billed) when the user says.
 
 ## The problem (2026-12-01)
@@ -437,3 +435,10 @@ chunks), read from the stored chunks without any Voyage call:
   failing alone, a wrong key stopping, the dry run with and without a key, `--out`, the
   argument checks, no ficha content or key printed). F3b added to the plan (deleting the
   ficha documents after F2 and F3). No billed call.
+- **F1b, the dev-branch import (2026-12-04).** With the user's OK: `alembic upgrade head`
+  on the dev branch through the direct endpoint (0005 -> 0006; nothing dropped), the API
+  run locally against it, a `--dry-run` (15 would store, 13 by name and 2 by the map; the
+  A3 form's ficha skipped by the map), then the run: `cards: 15 created, 1 skipped`, no
+  failures, free (no embedding). Checked read-only: 15 cards on 15 documents, parser
+  version 1, 148 vocabulary terms, 44 fields left `[…]` (`unfilled`). The ficha documents
+  are still in search (they leave in F3b).

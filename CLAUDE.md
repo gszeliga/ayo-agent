@@ -15,13 +15,11 @@ working rules, update this file in that step's commit.
   search finds method documents: R4b-1b/2/3 dropped. R4c done (search before explaining a
   method, `draft-13`). The fichas become document cards (decisions 9-13, steps F1-F5):
   F1a done (migration 0006, `cards/`, `PUT/GET/DELETE /admin/documents/{doc_id}/card`).
-  F1b done (`docling-import-files --cards DIR [--card-map FILE]`). **Next: the dev-branch
-  card import (the user's OK: `alembic upgrade head` there first), then F1c (the UI), brief
-  first; R4c's check run (billed) when the user says.** Chat side
+  F1b done (`docling-import-files --cards DIR [--card-map FILE]`). The dev branch is at
+  0006 with 15 cards imported (2026-12-04). **Next: F1c (the UI), brief first; R4c's check
+  run (billed) when the user says.** Chat side
   steps done; T23 (the trace per model call: migration 0005, the engine, `get_case_turns`,
-  the transcript, the Trace tab; decision 48) is done. The Neon dev branch needs
-  `alembic upgrade head` (direct endpoint, the user's OK) before copilot messages work
-  there again. Done: T18 (one reply per turn), T19 (the
+  the transcript, the Trace tab; decision 48) is done. Done: T18 (one reply per turn), T19 (the
   validation bar: one clear test plus the user's agreement; decision 45, `draft-10`), T20
   (a summary that hits `SUMMARY_MAX_TOKENS` is `502 summary_truncated`; decision 46), T21
   (the hop cap's refusal kept from the user; `draft-11`) and T22 (prompt caching: a
