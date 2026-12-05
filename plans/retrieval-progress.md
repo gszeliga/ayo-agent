@@ -11,8 +11,9 @@ vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are
 (decision 8), and the fichas become document cards (decisions 9-13, steps F1-F5). R1-R3,
 R4b-1a, R4c (code, `draft-13`) and F1a (cards: storage, parser, template, API) are done.
 **Next**: **F2** (the card next to retrieved chunks), brief first. R4c's check run
-(billed) when the user says. F4a (contextualized embeddings, an experiment; decision 15)
-is planned before R4/F4's re-embedding.
+(billed) when the user says. R6a (reranking, an experiment; decision 16) and F4a
+(contextualized embeddings, an experiment; decision 15) are planned before R4/F4's
+re-embedding, R6a first.
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
@@ -109,6 +110,16 @@ chunks), read from the stored chunks without any Voyage call:
     an experiment (F4a) first, like R4b-1a: same queries, a go/no-go rule fixed before the
     run; its result decides F4's shape (prefix, context model, or both) so R4 and F4 still
     make one re-embedding.
+16. **Reranking is measured now, before F4a** (the user, 2026-12-05). R6 had it "ideally
+    after R5"; R4b-1a's labelled queries measure it today. It fits what R4b-1a found:
+    expected and other chunks have overlapping similarities (0.41-0.69 vs 0.37-0.72), which
+    a reranker (query and chunk read together) can separate, and the right documents are
+    already in the pool (ranks 3-4 of 20). It can also push down junk that R1 lets through.
+    No re-embedding, migration or ingestion change: one call per search, behind a setting.
+    Voyage `rerank-3`: $0.05 per million tokens, 200M free (Voyage's pricing page,
+    2026-12-05); billed as query tokens times chunks plus the chunks' tokens. If it fixes
+    the order, F4a matters less; a wider pool (the best hybrid's held more expected
+    chunks: 46 vs 39) may reopen hybrid search (decision 8).
 
 ## Plan (one commit per step, brief first, stop after each)
 - [x] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
@@ -151,7 +162,7 @@ chunks), read from the stored chunks without any Voyage call:
   - [-] **R4b-3** (dropped, decision 8) Queries in both languages (a third of the knowledge base is English):
     the tool's description asks for Spanish and English, or the engine searches once
     per language (one more query embedding per search). Brief to pick one.
-  - Reranking (Voyage `rerank-2.5`, billed per search) stays in R6, ideally after R5.
+  - Reranking (Voyage, billed per search): measured in R6a (decision 16), decided in R6.
 - [x] **R4c** The search guidance after R4b (decision 7): the knowledge base is AYO's
   reference for methods and templates; search it before explaining a method and follow
   its way when it differs from general practice, citing the document. `PROMPTS_VERSION`
@@ -212,8 +223,9 @@ chunks), read from the stored chunks without any Voyage call:
   `eval/retrieval/` (git-ignored, no chunk text). To check in the brief: the request
   limits (~120k tokens a request, 32k a chunk; documents over them split or listed),
   today's price (a third-party table says $0.12 per million tokens: confirm on Voyage's
-  page) and the free tier for this model, the token total of the tenant's chunks. Billed
-  (the whole knowledge base once plus 15 queries: expected cents; the user's OK). The
+  page; Voyage's pricing page lists the model in the 200M-token free tier), the token
+  total of the tenant's chunks. Billed (the whole knowledge base once plus 15 queries:
+  expected free or cents; the user's OK). The
   go/no-go rule agreed in the brief, before the run (a proposal: no query lost, and at
   least +6 expected chunks kept or more first ranks better than worse). Optionally a
   third variant: the card's prefix (F4) with `voyage-4`, to compare the two ways. No
@@ -228,6 +240,20 @@ chunks), read from the stored chunks without any Voyage call:
   documents expected) run through `/admin/search`. **Blocked**: S3's case format is to be
   agreed with ayo (decision 10 in `plans/search-progress.md`); unpark only when the user
   says so. Needed before a similarity threshold or reranking.
+- [ ] **R6a** Reranking, an experiment (decision 16), brief first, before F4a. Rerank
+  variants in `scripts/compare_search.py` (still reads only): each query's `vector` pool
+  (and the best hybrid's, `hybrid-spanish+title`) reranked by Voyage's rerank endpoint
+  (`rerank-3`; `rerank-3-lite` as a cheaper variant if worth it), with and without an
+  instruction (Spanish or English, e.g. prefer how a method is applied over tables of
+  contents, lists or labels), then the same `select_chunks` and metrics: queries hit,
+  expected chunks kept, first expected rank. Optionally a wider pool (40) to see whether
+  reranking gains from it. The report keeps titles, headings and scores only (no chunk
+  text); the reranker's latency per call recorded. To check in the brief: the request
+  limits, the chunks' token sizes (the cost estimate assumes ~500 tokens a chunk, so ~10k
+  tokens a rerank), the free tier on our key. Billed (15 queries times the variants, a
+  few hundred thousand tokens at most: inside the free allowance; the user's OK). The
+  go/no-go rule agreed in the brief, before the run. If go: the reranker in `search()`
+  behind a setting (off by default), as its own step.
 - [ ] **R6** Decide: the default `RETRIEVAL_MODE`, `RETRIEVAL_PHASES` (today only
   `analyse`), a threshold, reranking. Each a small step of its own, after R3-R5.
   Proposed default after the runs: `model` (`engine` adds ~35% prompt cost and noise).
@@ -518,3 +544,8 @@ chunks), read from the stored chunks without any Voyage call:
   vector search already finds the documents; the room is in chunks kept and ranks), cheap
   to measure, best decided before R4/F4's one re-embedding. Decision 15, step F4a. No code,
   no billed call.
+- **R6a added to the plan (2026-12-05).** The user asked about rerankers; answer: more
+  likely to help than contextualized embeddings (overlapping similarities, the right
+  documents already in the pool), no re-embedding, inside the free allowance to measure.
+  Decision 16, step R6a (before F4a); F4a's note on `voyage-context-4`'s free tier. No
+  code, no billed call.
