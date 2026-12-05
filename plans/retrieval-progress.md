@@ -11,9 +11,15 @@ vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are
 (decision 8), and the fichas become document cards (decisions 9-13, steps F1-F5). R1-R3,
 R4b-1a, R4c (code, `draft-13`) and F1a (cards: storage, parser, template, API) are done.
 **Next**: **F2** (the card next to retrieved chunks), brief first. R4c's check run
-(billed) when the user says. R6a's code is done (reranking, an experiment; decision 16):
-its billed run when the user says, then the verdict by decision 17's rule. F4a
-(contextualized embeddings, an experiment; decision 15) after it, before R4/F4's
+(billed) when the user says.
+**To continue R6a** (reranking; decisions 16-17): the 2026-12-05 run was a no-go by the
+rule, but the labels are too narrow (the Bosch deck's Ishikawa section counted as a miss;
+log). Next for it: **a fresh, broader labelling of `eval/retrieval/queries.json`, done
+blind** (by the user or AYO, from the documents' content, without looking at any report),
+then the same run again (`python -u … --rerank-only --wide`; billed, ~1-2 cents, ~1 hour
+on the free tier; the user's OK) and decision 17's rule. Keep the old labels' results
+for comparison (the reports name the run). The new labels then serve F4a and R4 too.
+F4a (contextualized embeddings, an experiment; decision 15) after R6a, before R4/F4's
 re-embedding.
 
 ## The problem (2026-12-01)
@@ -251,7 +257,8 @@ chunks), read from the stored chunks without any Voyage call:
   agreed with ayo (decision 10 in `plans/search-progress.md`); unpark only when the user
   says so. Needed before a similarity threshold or reranking.
 - [ ] **R6a** Reranking, an experiment (decision 16), before F4a. Run 2026-12-05: **no-go by
-  decision 17's rule** (log); closed or relabelled at the user's call. Rerank
+  decision 17's rule** (log). Open: a blind, broader relabelling, then a rerun (the user,
+  2026-12-05; "Next" above). Rerank
   variants in `scripts/compare_search.py` (still reads only): each query's `vector` pool
   (and the best hybrid's, `hybrid-spanish+title`) reranked by Voyage's rerank endpoint
   (`rerank-3`; `rerank-3-lite` as a cheaper variant if worth it), with and without an
