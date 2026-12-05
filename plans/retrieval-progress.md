@@ -11,7 +11,8 @@ vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are
 (decision 8), and the fichas become document cards (decisions 9-13, steps F1-F5). R1-R3,
 R4b-1a, R4c (code, `draft-13`) and F1a (cards: storage, parser, template, API) are done.
 **Next**: **F2** (the card next to retrieved chunks), brief first. R4c's check run
-(billed) when the user says.
+(billed) when the user says. F4a (contextualized embeddings, an experiment; decision 15)
+is planned before R4/F4's re-embedding.
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
@@ -98,6 +99,16 @@ chunks), read from the stored chunks without any Voyage call:
     AYO's Word file is not committed (a ficha written in Word goes through
     `docling-import-files --cards`). The card's `GET` returns the stored ficha
     (`markdown`) so the UI can show and download it.
+15. **Contextualized embeddings are measured before R4/F4's re-embedding** (the user,
+    2026-12-05). Voyage's contextualized chunk models (`voyage-context-4`, GA 2026-07)
+    embed each chunk with its whole document as context: an automatic version of F4's
+    hand-made prefix (the card's topic and tags), and it would cover the 18 documents
+    without a ficha too. Expected gain is small: R4b-1a showed vector search already finds
+    the method documents (14 of 15 queries); the room is in the expected chunks kept (39
+    of 75) and first-hit ranks, and noisy chunks (R4) stay noisy, maybe ranked higher. So
+    an experiment (F4a) first, like R4b-1a: same queries, a go/no-go rule fixed before the
+    run; its result decides F4's shape (prefix, context model, or both) so R4 and F4 still
+    make one re-embedding.
 
 ## Plan (one commit per step, brief first, stop after each)
 - [x] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
@@ -190,6 +201,23 @@ chunks), read from the stored chunks without any Voyage call:
   /admin/documents/delete`) with the user's OK (a deletion on a remote database). No
   code. Then `compare_search.py` again, its labels updated (some expected documents were
   fichas), to check search did not get worse.
+- [ ] **F4a** Contextualized embeddings, an experiment (decision 15), brief first. A
+  script beside `compare_search.py` (reads only, changes nothing stored): each document's
+  stored chunks, in order and with today's embedded text, sent per document to Voyage's
+  contextualized embeddings endpoint (`voyage-context-4`, 1024 dimensions,
+  `input_type`), kept in memory; the 15 labelled queries embedded with the same model;
+  exact cosine in Python over the ~3,500 vectors; the same `select_chunks` (pool, top 5,
+  at most 2 per document). Compared with `vector` (`voyage-4`, the stored vectors):
+  queries hit, expected chunks kept, first expected rank per query; report in
+  `eval/retrieval/` (git-ignored, no chunk text). To check in the brief: the request
+  limits (~120k tokens a request, 32k a chunk; documents over them split or listed),
+  today's price (a third-party table says $0.12 per million tokens: confirm on Voyage's
+  page) and the free tier for this model, the token total of the tenant's chunks. Billed
+  (the whole knowledge base once plus 15 queries: expected cents; the user's OK). The
+  go/no-go rule agreed in the brief, before the run (a proposal: no query lost, and at
+  least +6 expected chunks kept or more first ranks better than worse). Optionally a
+  third variant: the card's prefix (F4) with `voyage-4`, to compare the two ways. No
+  change to the service.
 - [ ] **F4** The card's topic and tags in each chunk's embedded text (contextual
   embeddings): with R4, one `CHUNKER_VERSION` bump, one billed re-embedding; the card
   then counts in the embedding signature. Measured with `compare_search.py` before and
@@ -485,3 +513,8 @@ chunks), read from the stored chunks without any Voyage call:
   removed meanwhile, the template download and its failure, the document gone; the list's
   filter, URL, request, icon and Clear; params; axe on the tab with and without a card, in
   both languages. Docs: `ui/README.md`. No billed call; not run against the dev branch.
+- **F4a added to the plan (2026-12-05).** The user asked whether Voyage's contextualized
+  chunk embeddings would beat plain `voyage-4`; answer: likely a small gain (R4b-1a's
+  vector search already finds the documents; the room is in chunks kept and ranks), cheap
+  to measure, best decided before R4/F4's one re-embedding. Decision 15, step F4a. No code,
+  no billed call.
