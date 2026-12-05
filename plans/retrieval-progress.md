@@ -587,3 +587,18 @@ chunks), read from the stored chunks without any Voyage call:
   (R4b-1a's other variants are unchanged), about 75 reranks, roughly 0.3-0.7M tokens
   (under 5 cents; `rerank-3` in the free allowance, `rerank-2.5` not), about 1-1.5 hours
   paced on the free tier; the user's OK first.
+- **R6a, the first run failed (2026-12-05, billed, the user's OK).** On the dev branch,
+  `--rerank-only --wide`. The first try stopped at connecting (Neon's compute asleep,
+  no Voyage call). The second: the 15 queries' first pass done (45 reranks, 149,472
+  tokens counted, one 429 waited out; best: `rerank25`), then the wide pass's first
+  request (50 chunks) refused with 429 three times a minute apart: one request too big for
+  the free tier's per-minute tokens (an inference: 20-chunk requests, ~3.3k tokens, passed).
+  The script wrote its report only at the end, so the first pass's results were lost
+  (about half a cent spent). Fix: `Reranker` splits a pool into requests of at most
+  `RERANK_MAX_TOKENS` (4,000) estimated tokens (`plan_batches`, the query counted with each
+  chunk; scores are per chunk, so the split changes nothing), `wide_pass` adds a variant
+  only once every query has it, and a rerank or embedding failure ends with the report of
+  what was done (marked incomplete) and exit code 1. Docs: `python -u`, since the progress
+  lines were buffered in the log file. Tests: a split pool keeps the documents' order, a
+  failed wide pass leaves the first pass whole.
+

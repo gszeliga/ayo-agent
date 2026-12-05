@@ -69,6 +69,7 @@ from ayo_copilot.ingestion.embedding import (
     EmbeddingError,
     build_embedder,
     estimate_tokens,
+    plan_batches,
 )
 from ayo_copilot.ingestion.rate_limit import RateLimiter
 from ayo_copilot.ingestion.service import current_configs
@@ -83,6 +84,12 @@ OUT_DIR = Path(__file__).resolve().parent.parent / "eval" / "retrieval"
 WIDE_POOL = 50
 WIDE_HYBRID = "hybrid-spanish+title"
 RERANK_TIMEOUT_S = 60.0
+# Estimated tokens per rerank request: a bigger pool is split (each chunk is scored against
+# the query on its own, so the scores do not change). Voyage's free tier refused a
+# 50-chunk request (~10k estimated tokens) again and again, a minute apart; 20-chunk ones
+# (~3.3k counted) passed.
+RERANK_MAX_TOKENS = 4000
+MAX_RERANK_DOCUMENTS = 1000  # Voyage's limit per request
 # Voyage takes an instruction inside the query (prepended or appended; no field of its
 # own). Documented for rerank-2.5 only, hence not sent to rerank-3.
 RERANK_INSTRUCTION = (
@@ -199,8 +206,10 @@ def rerank_text(hit: SearchHit) -> str:
 
 
 class Reranker:
-    """Voyage's `POST /rerank`, paced by a `RateLimiter`; a retryable failure (429, 5xx, no
-    answer) waits `RATE_LIMIT_PAUSE_S` and tries again, up to `RATE_LIMIT_TRIES` times."""
+    """Voyage's `POST /rerank`, paced by a `RateLimiter`; documents split into requests of
+    at most `max_request_tokens` estimated tokens (the query counted with each document); a
+    retryable failure (429, 5xx, no answer) waits `RATE_LIMIT_PAUSE_S` and tries again, up
+    to `RATE_LIMIT_TRIES` times."""
 
     def __init__(
         self,
@@ -211,7 +220,9 @@ class Reranker:
         client: httpx2.Client | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        max_request_tokens: int | None = RERANK_MAX_TOKENS,
     ) -> None:
+        self.max_request_tokens = max_request_tokens
         self._headers = {"Authorization": f"Bearer {api_key}"}
         self._client = client or httpx2.Client(base_url=base_url, timeout=RERANK_TIMEOUT_S)
         self._limiter = limiter
@@ -222,6 +233,20 @@ class Reranker:
         self._client.close()
 
     def rerank(self, query: str, documents: Sequence[str], *, model: str) -> RerankCall:
+        """Scores in the documents' order; tokens and seconds summed over the requests."""
+        batches = plan_batches(
+            [f"{query}\n{d}" for d in documents],
+            max_count=MAX_RERANK_DOCUMENTS,
+            max_tokens=self.max_request_tokens,
+        )
+        calls = [self._request(query, [documents[i] for i in b], model=model) for b in batches]
+        return RerankCall(
+            scores=[score for call in calls for score in call.scores],
+            tokens=sum(call.tokens for call in calls),
+            seconds=sum(call.seconds for call in calls),
+        )
+
+    def _request(self, query: str, documents: Sequence[str], *, model: str) -> RerankCall:
         if not documents:
             return RerankCall(scores=[], tokens=0, seconds=0.0)
         estimate = estimate_tokens(query) * len(documents) + sum(map(estimate_tokens, documents))
@@ -447,6 +472,35 @@ def run_query(
     return variants, Pools(vector_wide=list(found), hybrid=hybrid)
 
 
+def wide_pass(
+    reranker: Reranker,
+    queries: Sequence[Query],
+    runs: dict[str, dict[str, list[Kept]]],
+    pools: dict[str, Pools],
+    stats: dict[str, RerankStats],
+    *,
+    top_k: int,
+) -> None:
+    """`--wide`: the best rerank on the wide vector pool and on the hybrid pool. A variant
+    joins `runs` and `stats` only once every query has it, so a failure leaves no half."""
+    best = best_rerank(runs)
+    print(f"Wide pass with {best.name} ({best.model}).")
+    for pool_name, pick in (
+        (f"vector{WIDE_POOL}", lambda p: p.vector_wide),
+        ("hybrid", lambda p: p.hybrid),
+    ):
+        name = f"{best.name}-{pool_name}"
+        stat = RerankStats()
+        ranked = {
+            q.id: kept(rerank_pool(reranker, q, pick(pools[q.id]), best, stat), q, top_k=top_k)
+            for q in queries
+        }
+        for query_id, chunks in ranked.items():
+            runs[query_id][name] = chunks
+        stats[name] = stat
+        print(f"  {name} (rerank tokens so far: {sum(s.tokens for s in stats.values())})")
+
+
 def hits_and_kept(runs: dict[str, dict[str, list[Kept]]], name: str) -> tuple[int, int]:
     """Queries hit and expected chunks kept by one variant."""
     hit = sum(any(k.expected for k in variants[name]) for variants in runs.values())
@@ -553,6 +607,9 @@ def main() -> None:
             base_url=settings.voyage_base_url,
         )
     stats: dict[str, RerankStats] = {}
+    runs: dict[str, dict[str, list[Kept]]] = {}
+    pools: dict[str, Pools] = {}
+    failure: str | None = None
 
     db = open_pool(url)
     embedder = build_embedder(settings)
@@ -571,8 +628,6 @@ def main() -> None:
             print(f"Embedding {len(queries)} queries with {settings.embedding_model} (billed).")
             if reranker is not None:
                 print(f"Reranking with {', '.join(sorted({c.model for c in RERANKS}))} (billed).")
-            runs = {}
-            pools = {}
             for q in queries:
                 embedding = embed(embedder, q.query)
                 runs[q.id], pools[q.id] = run_query(
@@ -591,18 +646,11 @@ def main() -> None:
                 tokens = sum(s.tokens for s in stats.values())
                 print(f"  {q.id}" + (f" (rerank tokens so far: {tokens})" if reranker else ""))
         if reranker is not None and args.wide:
-            best = best_rerank(runs)
-            print(f"Wide pass with {best.name} ({best.model}).")
-            for pool_name, pick in (
-                (f"vector{WIDE_POOL}", lambda p: p.vector_wide),
-                ("hybrid", lambda p: p.hybrid),
-            ):
-                name = f"{best.name}-{pool_name}"
-                stats[name] = RerankStats()
-                for q in queries:
-                    ranked = rerank_pool(reranker, q, pick(pools[q.id]), best, stats[name])
-                    runs[q.id][name] = kept(ranked, q, top_k=args.top_k)
-                print(f"  {name} (rerank tokens so far: {sum(s.tokens for s in stats.values())})")
+            wide_pass(reranker, queries, runs, pools, stats, top_k=args.top_k)
+    except (RerankError, EmbeddingError) as error:
+        # Keep what is done: the report covers the queries and variants completed.
+        failure = str(error)
+        print(f"Stopped: {failure}. Writing the report of what is done.")
     finally:
         db.close()
         close = getattr(embedder, "close", None)
@@ -617,12 +665,19 @@ def main() -> None:
         f"Tenant `{tenant}`, {embedder_config}, pool {pool}, top {args.top_k},"
         f" at most 2 per document, RRF k={RRF_K}."
     )
-    report(path, queries, runs, meta, stats)
+    done = [q for q in queries if q.id in runs]
+    if failure is not None:
+        meta += f" **Incomplete**: {len(done)} of {len(queries)} queries; stopped by: {failure}."
+    if not done:
+        sys.exit(f"Nothing to report: {failure}")
+    report(path, done, runs, meta, stats)
     names = list(next(iter(runs.values())))
     for name in names:
         hit, good = hits_and_kept(runs, name)
-        print(f"{name:24} hit {hit:2}/{len(queries)}  expected chunks {good}")
+        print(f"{name:24} hit {hit:2}/{len(done)}  expected chunks {good}")
     print(f"Report: {path}")
+    if failure is not None:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

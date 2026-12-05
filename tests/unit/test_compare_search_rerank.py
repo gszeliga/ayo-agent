@@ -285,3 +285,43 @@ def test_run_query_rerank_only(cs: ModuleType, monkeypatch: pytest.MonkeyPatch, 
     else:
         assert fts_calls == []
         assert pools.hybrid == []
+
+
+def test_a_big_pool_is_split_and_scores_keep_the_documents_order(cs: ModuleType) -> None:
+    def api(request: httpx2.Request) -> httpx2.Response:
+        documents = json.loads(request.content)["documents"]
+        # Each document's score is its own number: the split must not move it.
+        return answer({i: float(d) for i, d in enumerate(documents)}, tokens=len(documents))
+
+    seen: list[int] = []
+
+    def recording(request: httpx2.Request) -> httpx2.Response:
+        seen.append(len(json.loads(request.content)["documents"]))
+        return api(request)
+
+    reranker, _ = make(cs, recording, max_request_tokens=10)
+    documents = [str(i) * 9 for i in range(1, 8)]  # (query + doc) ~4 estimated tokens each
+
+    call = reranker.rerank("q", documents, model="rerank-2.5")
+
+    assert seen == [2, 2, 2, 1]
+    assert call.scores == [float(d) for d in documents]
+    assert call.tokens == 7
+
+
+def test_a_failed_wide_pass_leaves_the_first_pass_whole(cs: ModuleType) -> None:
+    class Failing:
+        def rerank(self, query: str, documents: list[str], *, model: str) -> object:
+            raise cs.RerankError("Rerank failed: HTTP 429")
+
+    query = cs.Query(id="q", query="5 porqués", expected=frozenset())
+    names = [f"{c.name}-vector" for c in cs.RERANKS]
+    runs = {"q": {"vector": [], **{n: [] for n in names}}}
+    stats = {n: cs.RerankStats() for n in names}
+    pools = {"q": cs.Pools(vector_wide=[hit()], hybrid=[hit()])}
+
+    with pytest.raises(cs.RerankError):
+        cs.wide_pass(Failing(), [query], runs, pools, stats, top_k=5)
+
+    assert set(runs["q"]) == {"vector", *names}
+    assert set(stats) == set(names)

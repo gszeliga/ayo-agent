@@ -166,7 +166,7 @@ uv run ayo-llm-check models --detail ID    # one model: listing details + one ro
 uv run ayo-transcript SESSION_ID          # a session's transcript -> eval/conversations/ (reads only)
 uv sync --group convert                   # docling + onnxruntime, optional (torch): plain `uv sync` removes it
 uv run docling-import-files [PATH] --tenant T [--cards DIR [--card-map FILE]] [--out DIR] [-r] [--dry-run] [--no-upload] [-v] [--office-converter PATH] [--delay S] [--timeout S] [--threads N]   # docling -> Markdown -> upload (BILLED embeddings; ask first); --cards: fichas -> cards (free)
-uv run python scripts/compare_search.py eval/retrieval/queries.json --host HOST [--rerank-only] [--wide] [--no-rerank]   # search comparison (BILLED query embeddings and reranks; ask first)
+uv run python -u scripts/compare_search.py eval/retrieval/queries.json --host HOST [--rerank-only] [--wide] [--no-rerank]   # search comparison (BILLED query embeddings and reranks; ask first)
 uv run python scripts/seed_demo_cases.py  # demo cases (no model call); --host for the dev branch, --reset [--yes], --embedder voyage (BILLED; ask first)
 uv run ayo-llm-check run --models A,B --runs 3   # tool-calling check: REAL, billed calls (cap: --max-calls)
 # UI (in ui/, pnpm; details in ui/README.md)
