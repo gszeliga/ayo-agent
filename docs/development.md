@@ -75,6 +75,8 @@ overwritten.
 
 ```sh
 uv run python scripts/compare_search.py eval/retrieval/queries.json --host HOST   # BILLED
+#   --rerank-only (no full-text/hybrid variants)  --wide (the best rerank on 50 and hybrid)
+#   --no-rerank (no rerank call: R4b-1a's run)
 ```
 
 An experiment, not a feature (R4b-1a in `plans/retrieval-progress.md`): ranks labelled
@@ -85,8 +87,13 @@ selection. The queries file names the tenant and, per query, the source keys of 
 documents it should find (the format is in the script's docstring); a query is a hit when
 a kept chunk comes from one of them. It only reads, but embeds each query with Voyage
 (billed, a few dozen tokens each; on the free tier it pauses when Voyage refuses).
-The queries file and the report (titles, headings, scores; never chunk text) live in the
-git-ignored `eval/retrieval/`; the terminal gets the counts. Remote hosts need `--host`.
+Unless `--no-rerank`, it also reranks the vector pool with Voyage's `POST /rerank` (R6a:
+`rerank-2.5` with and without an instruction, `rerank-3`; billed, a few thousand tokens a
+call, paced by `EMBEDDING_REQUESTS_PER_MINUTE` / `EMBEDDING_TOKENS_PER_MINUTE`); `--wide`
+reranks a 50-chunk vector pool and the best hybrid's pool with the best of them.
+The queries file and the report (titles, headings, scores, the reranks' latency and
+tokens; never chunk text) live in the git-ignored `eval/retrieval/`; the terminal gets the
+counts. Remote hosts need `--host`.
 
 ## Demo cases
 

@@ -19,8 +19,8 @@ working rules, update this file in that step's commit.
   0006 with 15 cards imported (2026-12-04). F1c-1 done (`has_card` on documents and as a
   list filter, `markdown` in the card, `GET /admin/cards/template`). F1c-2 done (the UI's
   Card tab, the list's card filter and icon). **Next: F2 (the card next to retrieved
-  chunks), brief first; R4c's check run (billed) when the user says.** Planned, before R4/F4's
-  re-embedding: R6a (reranking with Voyage `rerank-3`, an experiment; decision 16), then F4a
+  chunks), brief first; R4c's check run (billed) when the user says.** R6a's code is done
+  (rerank variants in `compare_search.py`; decision 16): its billed run when the user says. Then F4a
   (`voyage-context-4` vs `voyage-4`, an experiment; decision 15). Chat side
   steps done; T23 (the trace per model call: migration 0005, the engine, `get_case_turns`,
   the transcript, the Trace tab; decision 48) is done. Done: T18 (one reply per turn), T19 (the
@@ -166,7 +166,7 @@ uv run ayo-llm-check models --detail ID    # one model: listing details + one ro
 uv run ayo-transcript SESSION_ID          # a session's transcript -> eval/conversations/ (reads only)
 uv sync --group convert                   # docling + onnxruntime, optional (torch): plain `uv sync` removes it
 uv run docling-import-files [PATH] --tenant T [--cards DIR [--card-map FILE]] [--out DIR] [-r] [--dry-run] [--no-upload] [-v] [--office-converter PATH] [--delay S] [--timeout S] [--threads N]   # docling -> Markdown -> upload (BILLED embeddings; ask first); --cards: fichas -> cards (free)
-uv run python scripts/compare_search.py eval/retrieval/queries.json --host HOST   # search comparison (BILLED query embeddings; ask first)
+uv run python scripts/compare_search.py eval/retrieval/queries.json --host HOST [--rerank-only] [--wide] [--no-rerank]   # search comparison (BILLED query embeddings and reranks; ask first)
 uv run python scripts/seed_demo_cases.py  # demo cases (no model call); --host for the dev branch, --reset [--yes], --embedder voyage (BILLED; ask first)
 uv run ayo-llm-check run --models A,B --runs 3   # tool-calling check: REAL, billed calls (cap: --max-calls)
 # UI (in ui/, pnpm; details in ui/README.md)
@@ -262,7 +262,7 @@ migrations/            Alembic; 0001 = documents + chunks (vector(1024), HNSW co
                        0006 = document_cards (one card per document: the ficha and its fields)
 scripts/               dev_db.sh, db_shell.sh (psql; no tests, a personal tool), export_openapi.py,
                        seed_demo_cases.py (demo cases for the test chat; no tests; fake or Voyage embeddings),
-                       compare_search.py (vector vs full-text vs hybrid on labelled queries; reads only; billed query embeddings)
+                       compare_search.py (vector vs full-text vs hybrid vs reranked on labelled queries; reads only; billed query embeddings and reranks)
 docs/                  topic docs: knowledge-base, search, copilot, configuration, operations,
                        development (.md); openapi.json (generated, committed), decisions/
 eval/llm/              ayo-llm-check reports (git-ignored) and example-report.json (scripted)

@@ -11,9 +11,10 @@ vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are
 (decision 8), and the fichas become document cards (decisions 9-13, steps F1-F5). R1-R3,
 R4b-1a, R4c (code, `draft-13`) and F1a (cards: storage, parser, template, API) are done.
 **Next**: **F2** (the card next to retrieved chunks), brief first. R4c's check run
-(billed) when the user says. R6a (reranking, an experiment; decision 16) and F4a
-(contextualized embeddings, an experiment; decision 15) are planned before R4/F4's
-re-embedding, R6a first.
+(billed) when the user says. R6a's code is done (reranking, an experiment; decision 16):
+its billed run when the user says, then the verdict by decision 17's rule. F4a
+(contextualized embeddings, an experiment; decision 15) after it, before R4/F4's
+re-embedding.
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
@@ -120,6 +121,15 @@ chunks), read from the stored chunks without any Voyage call:
     2026-12-05); billed as query tokens times chunks plus the chunks' tokens. If it fixes
     the order, F4a matters less; a wider pool (the best hybrid's held more expected
     chunks: 46 vs 39) may reopen hybrid search (decision 8).
+17. **R6a's variants and verdict rule** (the user, 2026-12-05, R6a's brief). Variants on
+    the vector pool of 20: `rerank-2.5` plain, `rerank-2.5` with an instruction (in the
+    query: Voyage documents instructions for 2.5 only, and multilingual support too, not
+    for `rerank-3`), `rerank-3` plain; `--wide`: the best of them on a vector pool of 50
+    and on `hybrid-spanish+title`'s pool. **Go** if the best rerank variant, against
+    `vector` in the same run, loses no query, keeps at least 6 more expected chunks (of
+    75) and improves the first expected rank in more queries than it worsens; latency is
+    reported, not judged. A go: the reranker in `search()` behind a setting (off), its own
+    step, and F4a and decision 8 looked at again. A no-go closes R6a.
 
 ## Plan (one commit per step, brief first, stop after each)
 - [x] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
@@ -240,7 +250,8 @@ chunks), read from the stored chunks without any Voyage call:
   documents expected) run through `/admin/search`. **Blocked**: S3's case format is to be
   agreed with ayo (decision 10 in `plans/search-progress.md`); unpark only when the user
   says so. Needed before a similarity threshold or reranking.
-- [ ] **R6a** Reranking, an experiment (decision 16), brief first, before F4a. Rerank
+- [ ] **R6a** Reranking, an experiment (decision 16), before F4a. Code done; the run (billed)
+  waits for the user's OK. Rerank
   variants in `scripts/compare_search.py` (still reads only): each query's `vector` pool
   (and the best hybrid's, `hybrid-spanish+title`) reranked by Voyage's rerank endpoint
   (`rerank-3`; `rerank-3-lite` as a cheaper variant if worth it), with and without an
@@ -549,3 +560,30 @@ chunks), read from the stored chunks without any Voyage call:
   documents already in the pool), no re-embedding, inside the free allowance to measure.
   Decision 16, step R6a (before F4a); F4a's note on `voyage-context-4`'s free tier. No
   code, no billed call.
+- **R6a, code (2026-12-05): rerank variants in `compare_search.py`** (decision 17). A
+  `Reranker` in the script (`httpx2`, `POST /rerank`: query, documents, model; no
+  `top_k`, so every document comes back; scores mapped back by `index`, a duplicate,
+  out-of-range or missing index refused; 429/5xx/no answer: the script's 65 s pause, 3
+  tries; other statuses at once; messages without query or chunk text). Paced by a
+  `RateLimiter` from the embedding settings (estimate: query tokens times documents plus
+  the documents', `estimate_tokens`; settled with `usage.total_tokens`). `rerank_pool`
+  drops junk (`is_low_content`) before the call (the selection would drop it anyway: fewer
+  tokens, the same result), reranks the embedded text (heading path, blank line, text),
+  orders by score (ties: the pool's order), then the same `select_chunks`. Variants
+  `rerank25-vector`, `rerank25i-vector`, `rerank3-vector`; `--wide`: `best_rerank` (most
+  queries hit, then most expected chunks kept; ties `RERANKS`' order) on `vector50` and
+  `hybrid` (the `hybrid-spanish+title` pool, 20). `--rerank-only` skips the full-text
+  and hybrid variants (only `--wide`'s hybrid pool is built), `--no-rerank` is R4b-1a's
+  run. The report adds per rerank variant calls, median and max latency, tokens, and the
+  instruction's text; the terminal the rerank tokens so far. Tests
+  (`tests/unit/test_compare_search_rerank.py`, the script loaded by importlib, Voyage
+  played by `MockTransport`): the request body and header, scores in the documents'
+  order, no call without documents, a 429 then an answer, giving up after the tries, a
+  400 not retried, malformed answers (no secret in the message), the limiter's estimate
+  and settlement, the query with and without the instruction, the reranked text, junk
+  dropped and the order, `best_rerank`, `run_query`'s variants and pools with and without
+  `--wide`. Docs: `docs/development.md`, README, CLAUDE.md. No billed call; not run
+  against a database. **The run**: on the dev branch (`--host`), `--rerank-only --wide`
+  (R4b-1a's other variants are unchanged), about 75 reranks, roughly 0.3-0.7M tokens
+  (under 5 cents; `rerank-3` in the free allowance, `rerank-2.5` not), about 1-1.5 hours
+  paced on the free tier; the user's OK first.
