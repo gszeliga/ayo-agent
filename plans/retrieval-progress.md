@@ -250,8 +250,8 @@ chunks), read from the stored chunks without any Voyage call:
   documents expected) run through `/admin/search`. **Blocked**: S3's case format is to be
   agreed with ayo (decision 10 in `plans/search-progress.md`); unpark only when the user
   says so. Needed before a similarity threshold or reranking.
-- [ ] **R6a** Reranking, an experiment (decision 16), before F4a. Code done; the run (billed)
-  waits for the user's OK. Rerank
+- [ ] **R6a** Reranking, an experiment (decision 16), before F4a. Run 2026-12-05: **no-go by
+  decision 17's rule** (log); closed or relabelled at the user's call. Rerank
   variants in `scripts/compare_search.py` (still reads only): each query's `vector` pool
   (and the best hybrid's, `hybrid-spanish+title`) reranked by Voyage's rerank endpoint
   (`rerank-3`; `rerank-3-lite` as a cheaper variant if worth it), with and without an
@@ -601,4 +601,34 @@ chunks), read from the stored chunks without any Voyage call:
   what was done (marked incomplete) and exit code 1. Docs: `python -u`, since the progress
   lines were buffered in the log file. Tests: a split pool keeps the documents' order, a
   failed wide pass leaves the first pass whole.
+- **R6a, the run (2026-12-05, billed, the user's OK).** Dev branch, `--rerank-only --wide`,
+  after the fix: complete, 305,081 rerank tokens (about 1.5 cents with the first try;
+  `rerank-3`'s 46k in the free allowance), many 429s waited out, latency 0.3-0.7 s median.
+  Report `eval/retrieval/compare-20261205-173731.md`.
+
+  | Variant | Queries hit | Expected chunks kept |
+  |---|---|---|
+  | vector | 14 | 40 |
+  | rerank25-vector | 13 | 42 |
+  | rerank25i-vector (instruction) | 13 | 40 |
+  | rerank3-vector | 13 | 39 |
+  | rerank25-vector50 | 13 | 41 |
+  | **rerank25-hybrid** (best) | 14 | 44 |
+
+  First expected rank, best variant against vector: better for 3 (the stored query 3->1,
+  5 whys 5->1, action plan 5->1), worse for 3 (8D 1->2, Ishikawa 1->3, validating a cause
+  4->5). **Verdict by decision 17: no-go** (no query lost, but +4 kept against 6, and 3
+  better against 3 worse). What it shows:
+  - Where the reranker moves the top chunk, it is often the right move: the three queries
+    shaped like the copilot's own searches got an expected chunk first.
+  - **The Ishikawa "loss" is a label artifact**: the reranker put the Bosch deck's
+    "4.3 Cause-Effect Diagram (Ishikawa Diagram)" first, unlabelled since R4b-1a (noted
+    then as conservative labels). Validating a cause: the reranker prefers the Bosch
+    "Methods" and DMAIC Analyse "Error 2", plausibly relevant, also unlabelled. Relabelling
+    now would be judged after seeing the results, so the verdict stands unless the user
+    decides otherwise (a fresh, broader labelling for a later run is the clean way).
+  - The instruction did not help (40 against 42); `rerank-3` was no better than
+    `rerank-2.5`; a 50-chunk pool added nothing; the hybrid pool helped the reranker most.
+  - Free-tier pacing makes reranking slow for an experiment (many 429s); in the copilot,
+    one rerank per search would be within limits but its latency adds to the turn's.
 

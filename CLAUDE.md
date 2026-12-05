@@ -19,8 +19,9 @@ working rules, update this file in that step's commit.
   0006 with 15 cards imported (2026-12-04). F1c-1 done (`has_card` on documents and as a
   list filter, `markdown` in the card, `GET /admin/cards/template`). F1c-2 done (the UI's
   Card tab, the list's card filter and icon). **Next: F2 (the card next to retrieved
-  chunks), brief first; R4c's check run (billed) when the user says.** R6a's code is done
-  (rerank variants in `compare_search.py`; decision 16): its billed run when the user says. Then F4a
+  chunks), brief first; R4c's check run (billed) when the user says.** R6a run (2026-12-05):
+  no-go by decision 17's rule (+4 expected chunks, ranks 3 up / 3 down; label caveat in
+  the log); the user decides. Then F4a
   (`voyage-context-4` vs `voyage-4`, an experiment; decision 15). Chat side
   steps done; T23 (the trace per model call: migration 0005, the engine, `get_case_turns`,
   the transcript, the Trace tab; decision 48) is done. Done: T18 (one reply per turn), T19 (the
