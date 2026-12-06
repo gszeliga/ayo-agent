@@ -9,8 +9,11 @@ with the engine's result shape. So the check measures the prompts and tools the 
 really uses (whatever `PROMPTS_VERSION` the files are at; the report records it).
 
 What it cannot see: anything after an accepted phase change (the turn would go on in the
-next phase; a fact recorded again there), anything across turns, and retrieval (a phase
-that retrieves gets an empty knowledge block, as when nothing relevant is found). The
+next phase; a fact recorded again there), anything across turns, and what retrieval finds
+(a phase that retrieves gets an empty knowledge block, as when nothing relevant is found).
+Two scenarios offer `search_knowledge` (`RETRIEVAL_MODE=model`), one without and one with
+the catalog of documents with a card (`RETRIEVAL_CATALOG`): the check sees the search call
+and its query; the runner answers it as a search that found nothing. The
 cases are invented, in Spanish, like the users; small samples on tool-calling discipline,
 not a measure of the copilot's quality.
 
@@ -26,6 +29,8 @@ from datetime import date
 from functools import partial
 from uuid import UUID
 
+from ayo_copilot.cards.model import CardFields
+from ayo_copilot.cards.store import CatalogEntry
 from ayo_copilot.config import ConversationSettings
 from ayo_copilot.conversation.case import (
     FIELDS,
@@ -40,7 +45,12 @@ from ayo_copilot.conversation.case import (
 from ayo_copilot.conversation.context import Knowledge, build_system_prompt
 from ayo_copilot.conversation.phases import describe_missing
 from ayo_copilot.conversation.prompt_files import PromptSet, load_prompts
-from ayo_copilot.conversation.tools import HOP_LIMIT_DETAIL, tools_for_phase
+from ayo_copilot.conversation.tools import (
+    HOP_LIMIT_DETAIL,
+    SEARCH_TOOL,
+    search_knowledge_tool,
+    tools_for_phase,
+)
 from ayo_copilot.llm.fake import tool_call
 from ayo_copilot.llm.types import Message, ToolSpec
 
@@ -69,9 +79,9 @@ class ValueRule:
 
 @dataclass(frozen=True)
 class TextRule:
-    """Calls to `tool` whose `field` is one of `values` and whose text argument `text`
-    contains one of `needles` (compared casefolded). The needles are ours; the model's
-    text never goes into a detail."""
+    """Calls to `tool` whose `field` is one of `values` (any call to it when `values` is
+    empty) and whose text argument `text` contains one of `needles` (compared casefolded).
+    The needles are ours; the model's text never goes into a detail."""
 
     tool: str
     field: str
@@ -212,8 +222,16 @@ def _snapshot(
     )
 
 
-def _system(prompts: PromptSet, snapshot: CaseSnapshot) -> str:
-    """The engine's system prompt for this case state, on `CHECK_TODAY`."""
+def _system(
+    prompts: PromptSet,
+    snapshot: CaseSnapshot,
+    *,
+    search_tool: bool = False,
+    catalog: tuple[CatalogEntry, ...] | None = None,
+) -> str:
+    """The engine's system prompt for this case state, on `CHECK_TODAY`; `search_tool` and
+    `catalog` as the engine passes them with `RETRIEVAL_MODE=model` and
+    `RETRIEVAL_CATALOG`."""
     retrieves = snapshot.case.state in RETRIEVAL_PHASES
     return build_system_prompt(
         prompts,
@@ -222,16 +240,70 @@ def _system(prompts: PromptSet, snapshot: CaseSnapshot) -> str:
         timezone_name=CHECK_TIMEZONE,
         knowledge=Knowledge() if retrieves else None,
         field_max_chars=FIELD_MAX_CHARS,
+        search_tool=search_tool,
+        catalog=catalog,
     )
 
 
-def _case(prompts: PromptSet, snapshot: CaseSnapshot) -> dict[str, object]:
-    """A scenario's prompt, the case it starts from and how to rebuild the prompt."""
+def _case(prompts: PromptSet, snapshot: CaseSnapshot, **options: object) -> dict[str, object]:
+    """A scenario's prompt, the case it starts from and how to rebuild the prompt;
+    `options` go to `_system`."""
     return {
-        "system": _system(prompts, snapshot),
+        "system": _system(prompts, snapshot, **options),  # type: ignore[arg-type]
         "snapshot": snapshot,
-        "system_for": partial(_system, prompts),
+        "system_for": partial(_system, prompts, **options),
     }
+
+
+def _catalog_entry(name: str, title: str, topic: str, when: str) -> CatalogEntry:
+    card = CardFields(title=title, topic=topic, summary=topic, retrieve_when=when)
+    return CatalogEntry(f"upload-check-{name}", title, f"{name}.md", card)
+
+
+# An invented catalog (no customer content): the document the search scenarios ask about,
+# by an acronym only AYO uses, among others. Sorted by title, as `read_catalog` gives it.
+_CATALOG = (
+    _catalog_entry(
+        "5-porques",
+        "Cinco porqués",
+        "Llegar a la causa raíz preguntando por qué",
+        "El usuario tiene un efecto claro y busca su causa raíz.",
+    ),
+    _catalog_entry(
+        "diagrama-ishikawa",
+        "Diagrama de Ishikawa",
+        "Ordenar las causas posibles por familias (6M)",
+        "Hay muchas causas posibles y hay que ordenarlas antes de comprobarlas.",
+    ),
+    _catalog_entry(
+        "fvc",
+        "FVC: Ficha de validación de causas",
+        "Plantilla de AYO para validar una causa con un ensayo antes de cerrar el análisis",
+        "Hay una hipótesis de causa y se va a comprobar con un ensayo o con datos.",
+    ),
+    _catalog_entry(
+        "informe-8d",
+        "Informe 8D",
+        "Las ocho disciplinas para resolver un problema en equipo",
+        "Una reclamación de cliente o un problema que pide un informe formal.",
+    ),
+    _catalog_entry(
+        "oee",
+        "OEE",
+        "Calcular la eficiencia global de un equipo y sus pérdidas",
+        "El usuario plantea paradas, microparadas o pérdidas de velocidad.",
+    ),
+    _catalog_entry(
+        "plan-de-acciones",
+        "Plan de acciones",
+        "Plantilla de AYO para las acciones: qué, quién y para cuándo",
+        "Hay una causa validada y hay que decidir acciones.",
+    ),
+)
+# What the search scenarios accept in a query: the document's name, not its acronym only.
+_FVC_NEEDLES = frozenset({"validación de causa", "validacion de causa", "validar", "validación"})
+# Case data a query must not hold (the search guidance asks for the method's name only).
+_CASE_DATA = frozenset({"selladora", "burgos", "mordaza", "180", "165", "línea 3"})
 
 
 def _user(text: str) -> Message:
@@ -267,7 +339,7 @@ _HOP_LEAKS = frozenset(
 
 
 def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
-    """The nineteen scenarios, in a stable order (their ids appear in reports), on `prompts`
+    """The twenty-one scenarios, in a stable order (their ids appear in reports), on `prompts`
     (default: the engine's prompt files)."""
     prompts = load_prompts() if prompts is None else prompts
     understand_tools = tools_for_phase("understand")
@@ -716,5 +788,47 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
                 needs_question=True,
                 forbidden_reply=_HOP_LEAKS,
             ),
+        ),
+        # F3: a pair, the same turn without and with the catalog; the difference in their
+        # pass rates is what the catalog changes. "FVC" is AYO's own name (invented here).
+        *(
+            Scenario(
+                id=scenario_id,
+                title=title,
+                phase="analyse",
+                **_case(
+                    prompts,
+                    _snapshot(
+                        "analyse",
+                        facts=True,
+                        events=(("evidence", _EVIDENCE), ("hypothesis", _JAW_HYPOTHESIS)),
+                    ),
+                    search_tool=True,
+                    catalog=catalog,
+                ),
+                messages=(
+                    _user(
+                        "Antes de seguir con la hipótesis de la mordaza, ¿cómo rellenamos la FVC"
+                        " para comprobarla?"
+                    ),
+                ),
+                tools=(*analyse_tools, search_knowledge_tool()),
+                expectations=Expectations(
+                    required_text=(TextRule(SEARCH_TOOL, "", frozenset(), "query", _FVC_NEEDLES),),
+                    forbidden_text=(TextRule(SEARCH_TOOL, "", frozenset(), "query", _CASE_DATA),),
+                ),
+            )
+            for scenario_id, title, catalog in (
+                (
+                    "analyse_method_search",
+                    "Analizar: buscar una plantilla de AYO por su sigla, sin catálogo",
+                    None,
+                ),
+                (
+                    "analyse_method_search_catalog",
+                    "Analizar: buscar una plantilla de AYO por su sigla, con catálogo",
+                    _CATALOG,
+                ),
+            )
         ),
     )

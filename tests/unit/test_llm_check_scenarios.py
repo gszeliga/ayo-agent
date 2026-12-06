@@ -8,14 +8,17 @@ from jsonschema import Draft202012Validator
 from ayo_copilot.conversation.case import PHASES as ENGINE_PHASES
 from ayo_copilot.conversation.case import Case, CaseSnapshot, TurnChanges
 from ayo_copilot.conversation.context import (
+    CATALOG_INTRO,
+    CATALOG_SEARCH_HINT,
     KNOWLEDGE_EMPTY,
     RECORD_TAG,
+    SEARCH_GUIDANCE,
     STYLE_REMINDER,
     calendar_block,
     date_line,
 )
 from ayo_copilot.conversation.prompt_files import load_prompts
-from ayo_copilot.conversation.tools import execute_tool, tools_for_phase
+from ayo_copilot.conversation.tools import execute_tool, search_knowledge_tool, tools_for_phase
 from ayo_copilot.llm.check.scenarios import (
     CHECK_TIMEZONE,
     CHECK_TODAY,
@@ -29,11 +32,17 @@ from ayo_copilot.llm.types import SystemPrompt
 
 SCENARIOS = build_scenarios()
 BY_ID = {s.id: s for s in SCENARIOS}
+SEARCH_SCENARIOS = ("analyse_method_search", "analyse_method_search_catalog")
 
 
-def test_nineteen_scenarios_with_unique_ids() -> None:
-    assert len(SCENARIOS) == 19
-    assert len(BY_ID) == 19
+def test_twenty_one_scenarios_with_unique_ids() -> None:
+    assert len(SCENARIOS) == 21
+    assert len(BY_ID) == 21
+    # New scenarios go at the end: the earlier ones keep their place in reports.
+    assert [s.id for s in SCENARIOS[-2:]] == [
+        "analyse_method_search",
+        "analyse_method_search_catalog",
+    ]
 
 
 def test_phases_are_the_engines() -> None:
@@ -43,8 +52,11 @@ def test_phases_are_the_engines() -> None:
 
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s.id)
 def test_each_scenario_offers_the_engines_tools_for_its_phase(scenario: Scenario) -> None:
-    """The same specs the engine sends: names, descriptions, schemas and enums."""
-    assert scenario.tools == tools_for_phase(scenario.phase)
+    """The same specs the engine sends: names, descriptions, schemas and enums (and
+    `search_knowledge` last, as the engine adds it, in the search scenarios)."""
+    searches = scenario.id in SEARCH_SCENARIOS
+    extra = (search_knowledge_tool(),) if searches else ()
+    assert scenario.tools == (*tools_for_phase(scenario.phase), *extra)
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s.id)
@@ -173,3 +185,24 @@ def test_no_draft_prompts_left() -> None:
 
     assert not hasattr(scenarios, "_PHASE_PROMPTS")
     assert not hasattr(scenarios, "_BASE")
+
+
+def test_the_search_pair_differs_only_by_the_catalog() -> None:
+    plain, with_catalog = (BY_ID[i] for i in SEARCH_SCENARIOS)
+
+    assert plain.messages == with_catalog.messages
+    assert plain.expectations == with_catalog.expectations
+    assert plain.system.rest == with_catalog.system.rest  # type: ignore[attr-defined]
+    assert SEARCH_GUIDANCE in plain.system and SEARCH_GUIDANCE in with_catalog.system
+    assert CATALOG_INTRO not in plain.system and CATALOG_SEARCH_HINT not in plain.system
+    assert CATALOG_INTRO in with_catalog.system.cached  # type: ignore[attr-defined]
+    assert "FVC: Ficha de validación de causas" in with_catalog.system
+    assert "FVC" in plain.messages[0].content and "FVC" not in plain.system
+    # A later call is rebuilt with the same options.
+    assert with_catalog.system_for is not None and with_catalog.snapshot is not None
+    assert with_catalog.system_for(with_catalog.snapshot) == with_catalog.system
+    # No other scenario offers the search or the catalog.
+    for scenario in SCENARIOS:
+        if scenario.id not in SEARCH_SCENARIOS:
+            assert "search_knowledge" not in scenario.tool_names
+            assert CATALOG_INTRO not in scenario.system

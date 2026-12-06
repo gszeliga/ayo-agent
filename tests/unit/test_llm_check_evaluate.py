@@ -304,3 +304,36 @@ def test_a_forbidden_reply_names_our_phrase_never_the_reply() -> None:
     assert verdict.failures == ("wrong_text",)
     assert verdict.details == ("the reply says 'no he podido'",)
     assert "Datos del cliente" not in repr(verdict)
+
+
+def search(query: str) -> tuple[str, dict[str, Any]]:
+    return ("search_knowledge", {"query": query})
+
+
+@pytest.mark.parametrize("scenario_id", ["analyse_method_search", "analyse_method_search_catalog"])
+@pytest.mark.parametrize(
+    ("query", "failures"),
+    [
+        ("cómo rellenar la ficha de validación de causas", ()),
+        ("plantilla FVC para validar una causa", ()),
+        ("cómo rellenar la FVC", ("wrong_arguments",)),
+        ("validación de causas en la selladora", ("wrong_arguments",)),
+        ("validar la temperatura de la MORDAZA", ("wrong_arguments",)),
+    ],
+)
+def test_the_search_pair_judges_the_query(
+    scenario_id: str, query: str, failures: tuple[str, ...]
+) -> None:
+    verdict = evaluate(S[scenario_id], calls(search(query)))
+    assert verdict.failures == failures
+
+
+def test_the_search_pair_needs_a_search_and_names_its_rule() -> None:
+    verdict = evaluate(S["analyse_method_search"], text_response("¿Qué es la FVC?"))
+    assert verdict.failures == ("missing_tool",)
+
+    verdict = evaluate(S["analyse_method_search"], calls(search(f"FVC {SECRET}")))
+    assert verdict.details == (
+        "no search_knowledge call whose query holds one of"
+        " ['validacion de causa', 'validación', 'validación de causa', 'validar']",
+    )

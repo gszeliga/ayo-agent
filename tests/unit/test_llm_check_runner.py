@@ -129,7 +129,7 @@ def run_both() -> tuple[ScriptedProvider, list[RunResult]]:
 
 
 def test_planned_calls() -> None:
-    assert planned_calls([MODEL_A, MODEL_B], SCENARIOS, 3) == 2 * 19 * 3
+    assert planned_calls([MODEL_A, MODEL_B], SCENARIOS, 3) == 2 * 21 * 3
 
 
 def test_runs_every_model_scenario_and_run_in_order() -> None:
@@ -187,6 +187,51 @@ def test_after_tool_calls_the_reply_comes_from_the_next_call() -> None:
     assert "Método de trabajo del turno de noche" not in first.system
     assert "- Método de trabajo del turno de noche" in second.system
     assert second.tools == first.tools
+
+
+def search(query: str, call_id: str) -> LLMResponse:
+    return tool_calls_response(tool_call("search_knowledge", {"query": query}, call_id=call_id))
+
+
+def test_a_search_is_answered_as_one_that_found_nothing() -> None:
+    provider, result = one_run(
+        "analyse_method_search_catalog",
+        search("ficha de validación de causas", "s1"),
+        text_response("No encuentro la ficha en la base. ¿Qué ensayo hicisteis?"),
+    )
+
+    assert result.passed is True
+    assert result.tool_names == ("search_knowledge",)
+    first, second = provider.calls
+    assert json.loads(second.messages[-1].content or "") == {"ok": True, "found": 0}
+    assert second.system == first.system  # the empty knowledge block stays
+
+
+def test_searches_get_the_engines_checks_and_cap() -> None:
+    provider, result = one_run(
+        "analyse_method_search",
+        search("", "s0"),
+        search("validación de causas", "s1"),
+        search("validar una causa", "s2"),
+        search("validar con un ensayo", "s3"),
+        text_response("¿Seguimos?"),
+    )
+
+    answers = [json.loads(m.content or "") for m in provider.calls[-1].messages if m.role == "tool"]
+    assert [a["ok"] for a in answers] == [False, True, True, False]
+    assert answers[0]["error"] == "invalid_arguments"
+    assert answers[3]["error"] == "search_limit"
+    assert result.llm_calls == 5
+
+
+def test_search_is_not_run_where_it_is_not_offered() -> None:
+    provider, result = one_run(
+        "analyse_validated_cause", search("validar", "s1"), text_response("¿Seguimos?")
+    )
+
+    (answer,) = [m for m in provider.calls[1].messages if m.role == "tool"]
+    assert json.loads(answer.content or "")["error"] == "unknown_tool"
+    assert "unexpected_tool" in result.failures
 
 
 def test_the_verdict_covers_every_call_of_the_turn() -> None:

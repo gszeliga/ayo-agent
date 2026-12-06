@@ -12,8 +12,10 @@ vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are
 R4b-1a, R4c (code, `draft-13`), F1 (cards), F2 (the card next to retrieved chunks,
 `draft-14`) and F3 (the catalog, behind `RETRIEVAL_CATALOG`, off; `draft-15`) are done.
 F3b (the 16 ficha documents deleted from the dev branch, 2026-12-06) is done too.
-**Next**: an `ayo-llm-check` scenario on the catalog (a method listed in it is searched
-by name). Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
+The catalog pair of `ayo-llm-check` scenarios is done too (2026-12-06). **Next**: a
+billed check run of the pair (`--scenarios analyse_method_search,analyse_method_search_catalog`;
+the user's call, cost first) to see whether the catalog helps, then whether
+`RETRIEVAL_CATALOG` becomes the default (R6). Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
 still name 12 deleted fichas (they now count as misses); update them with R6a's blind
 relabelling. R4c's check run (billed, now on `draft-15`) when the user says; a manual
 conversation on the dev branch with `RETRIEVAL_CATALOG=true` to see cards and catalog at
@@ -716,3 +718,24 @@ chunks), read from the stored chunks without any Voyage call:
 - `eval/retrieval/queries.json` (git-ignored) still names 12 fichas as expected
   documents: to update before the next `compare_search.py` run (with R6a's blind
   relabelling; billed, the user's call), as the plan asks.
+
+### 2026-12-06 — A pair of `ayo-llm-check` scenarios on the catalog (F3's follow-up)
+- Brief agreed with the user (the pair, not a single scenario: one alone cannot show what
+  the catalog changes).
+- `analyse_method_search` and `analyse_method_search_catalog` (ids at the end, the 19
+  earlier ones unchanged): the sealing case in `analyse` with `search_knowledge` and
+  `SEARCH_GUIDANCE`; the user asks "¿cómo rellenamos la FVC…?", FVC being an invented AYO
+  template. The second scenario's cached prompt carries an invented catalog of six
+  documents (FVC: Ficha de validación de causas, and five others). Both pass when a
+  `search_knowledge` query names validation ("validación", "validar", "validación de
+  causa") and holds no case data (selladora, Burgos, mordaza, 180, 165, línea 3).
+- `_system` takes `search_tool` and `catalog` (the engine's arguments); `_case` passes
+  them to the later calls' prompts too.
+- Runner: a `search_knowledge` call, where offered, is checked with the engine's
+  `validate_search` and answered as a search that found nothing (`{"ok": true, "found":
+  0}`); the engine's cap of 2 accepted searches per turn applies (`search_limit`).
+  Elsewhere it stays an unknown tool (`execute_tool`).
+- `TextRule` with no `values` matches any call to its tool (`search_knowledge` has no enum
+  to filter by); its detail then names only the tool, the argument and the needles.
+- `docs/development.md`: 21 scenarios, the pair and how to run it alone.
+- No billed call.

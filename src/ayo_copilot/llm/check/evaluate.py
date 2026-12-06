@@ -155,7 +155,9 @@ def _value_in(call: ToolCall, rule: ValueRule) -> bool:
 
 
 def _text_in(call: ToolCall, rule: TextRule) -> bool:
-    if call.name != rule.tool or _field(call, rule.field) not in rule.values:
+    if call.name != rule.tool:
+        return False
+    if rule.values and _field(call, rule.field) not in rule.values:
         return False
     text = (_field(call, rule.text) or "").casefold()
     return any(needle.casefold() in text for needle in rule.needles)
@@ -163,10 +165,8 @@ def _text_in(call: ToolCall, rule: TextRule) -> bool:
 
 def _text_rule(rule: TextRule) -> str:
     """Our rule, never the model's text."""
-    return (
-        f"{rule.tool} call with {rule.field} in {sorted(rule.values)} whose {rule.text}"
-        f" holds one of {sorted(rule.needles)}"
-    )
+    which = f" with {rule.field} in {sorted(rule.values)}" if rule.values else ""
+    return f"{rule.tool} call{which} whose {rule.text} holds one of {sorted(rule.needles)}"
 
 
 def _rule(rule: ValueRule) -> str:

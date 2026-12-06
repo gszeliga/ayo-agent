@@ -147,7 +147,7 @@ runs `pnpm gen:api` in `ui/` ([ui/README.md](../ui/README.md)).
 The copilot moves a case between phases only through tool calls that our code
 validates, so a model must call tools reliably: valid JSON, allowed enum values, no
 invented tools, no tool call when it should ask instead. `ayo-llm-check` measures that for
-candidate models through OpenRouter. Its 19 scenarios
+candidate models through OpenRouter. Its 21 scenarios
 (`src/ayo_copilot/llm/check/scenarios.py`, in Spanish) offer **the engine's real tools**:
 in each scenario's phase, exactly the tools, schemas and enums the copilot offers there,
 and a rejected transition comes back with the engine's result. Their system prompts are
@@ -159,7 +159,15 @@ on a copy of the case (the engine's own handlers), the results go back and the m
 called again with the prompt rebuilt, until it answers without tools (at most 6 calls,
 the engine's `MAX_TOOL_ROUNDS` default). The verdict covers every tool call of the turn
 and the reply (the last text). A run stops at an accepted phase change: nothing of the
-next phase, nothing across turns, no retrieval. The cases are invented. The
+next phase, nothing across turns, nothing retrieval finds. Two scenarios offer
+`search_knowledge` (`RETRIEVAL_MODE=model`), a pair with the same turn:
+`analyse_method_search` without the catalog and `analyse_method_search_catalog` with an
+invented one (`RETRIEVAL_CATALOG`). The user names an AYO template by an acronym (FVC);
+the search's query must name what it is (validating a cause) and hold no case data. A
+search is answered as one that found nothing (the engine's checks and its cap of 2 per
+turn apply); the difference in the pair's pass rates is what the catalog changes. Run
+them alone with `--scenarios analyse_method_search,analyse_method_search_catalog`. The
+cases are invented. The
 numbers compare tool-calling discipline, not the quality of the copilot; a prompt change
 changes them, so compare runs on the same `prompts_sha256`. **Keep the scenarios
 current**: when a phase's rules change or a manual conversation finds a new model mistake,
@@ -196,7 +204,7 @@ uv run ayo-llm-check models --list --match mistral --sort in,-context
 # none is usable or the model is unknown.
 uv run ayo-llm-check models --detail mistralai/mistral-small-3.2-24b-instruct
 
-# Real, billed calls: models x 19 scenarios x runs (114 runs here), each run a turn: one
+# Real, billed calls: models x 21 scenarios x runs (126 runs here), each run a turn: one
 # call, plus a follow-up after each round of tool calls (often about twice the runs in
 # all). Stops before calling if the runs are above --max-calls (default 200) unless --yes.
 # Cents for this example.

@@ -3,10 +3,13 @@
 A run is a turn, as the engine plays it: when the model calls tools, they run on a copy of
 the scenario's case (`execute_tool`, the engine's own), their results go back and the
 model is called again with the prompt rebuilt from the updated case, until it answers
-without tools. The run stops early at an accepted phase change (the engine would go on in
-the next phase, with other tools: out of the scenario's scope) and after
-`MAX_CALLS_PER_RUN` calls (the engine's `MAX_TOOL_ROUNDS` default). The verdict covers
-every tool call of the turn and the reply the user would read (the last text).
+without tools. A `search_knowledge` call (offered by two scenarios) is answered as the
+engine answers a search that found nothing, after the engine's checks and its cap on
+searches per turn; the prompt keeps the empty knowledge block. The run stops early at an
+accepted phase change (the engine would go on in the next phase, with other tools: out of
+the scenario's scope) and after `MAX_CALLS_PER_RUN` calls (the engine's `MAX_TOOL_ROUNDS`
+default). The verdict covers every tool call of the turn and the reply the user would read
+(the last text).
 
 A run that raises `LLMError` is an error (rate limit, outage, ...), not a model failure:
 it is reported apart and left out of the pass rate. Rates come with a 95% Wilson interval,
@@ -22,15 +25,24 @@ from dataclasses import dataclass, field
 
 from ayo_copilot.config import ConversationSettings
 from ayo_copilot.conversation.case import TurnChanges
-from ayo_copilot.conversation.tools import execute_tool
+from ayo_copilot.conversation.tools import (
+    SEARCH_TOOL,
+    ToolOutcome,
+    execute_tool,
+    search_done,
+    search_refused,
+    validate_search,
+)
 from ayo_copilot.llm.check.evaluate import FAILURE_REASONS, FailureReason, evaluate_turn
 from ayo_copilot.llm.check.scenarios import Scenario
 from ayo_copilot.llm.errors import LLMError
 from ayo_copilot.llm.provider import LLMProvider
-from ayo_copilot.llm.types import LLMResponse, Message
+from ayo_copilot.llm.types import LLMResponse, Message, ToolCall
 
 # The engine's cap on model calls in one turn.
 MAX_CALLS_PER_RUN: int = ConversationSettings.model_fields["max_tool_rounds"].default
+# The engine's cap on `search_knowledge` calls in one turn.
+MAX_SEARCHES_PER_RUN: int = ConversationSettings.model_fields["retrieval_max_searches"].default
 # Two-sided 95% normal quantile.
 Z_95 = 1.959963984540054
 
@@ -112,6 +124,7 @@ def run_once(provider: LLMProvider, *, model: str, scenario: Scenario, run: int)
     system = scenario.system
     exchange: list[Message] = []
     responses: list[LLMResponse] = []
+    searches = 0
     while True:
         try:
             response = provider.complete(
@@ -139,13 +152,30 @@ def run_once(provider: LLMProvider, *, model: str, scenario: Scenario, run: int)
             Message(role="assistant", content=response.text, tool_calls=response.tool_calls)
         )
         for call in response.tool_calls:
-            outcome = execute_tool(snapshot, changes, call)
+            if call.name == SEARCH_TOOL and SEARCH_TOOL in scenario.tool_names:
+                outcome = _search(call, searches)
+                searches += outcome.ok  # as the engine: refused calls do not count
+            else:
+                outcome = execute_tool(snapshot, changes, call)
             exchange.append(Message(role="tool", content=outcome.content(), tool_call_id=call.id))
         if snapshot.case.state != start_phase:
             break  # an accepted transition: the rest of the turn is another phase's
         if scenario.system_for is not None:
             system = scenario.system_for(snapshot)
     return _result(model, scenario, run, responses)
+
+
+def _search(call: ToolCall, searches: int) -> ToolOutcome:
+    """The engine's answer to a `search_knowledge` call after `searches` accepted ones this
+    turn, as if the search found nothing (the check does not search)."""
+    query = validate_search(call)
+    if isinstance(query, ToolOutcome):
+        return query
+    if searches >= MAX_SEARCHES_PER_RUN:
+        return search_refused(
+            "search_limit", f"at most {MAX_SEARCHES_PER_RUN} searches per turn", query
+        )
+    return search_done(query, 0)
 
 
 def _result(
