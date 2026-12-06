@@ -154,7 +154,7 @@ runs `pnpm gen:api` in `ui/` ([ui/README.md](../ui/README.md)).
 The copilot moves a case between phases only through tool calls that our code
 validates, so a model must call tools reliably: valid JSON, allowed enum values, no
 invented tools, no tool call when it should ask instead. `ayo-llm-check` measures that for
-candidate models through OpenRouter. Its 21 scenarios
+candidate models through OpenRouter. Its 22 scenarios
 (`src/ayo_copilot/llm/check/scenarios.py`, in Spanish) offer **the engine's real tools**:
 in each scenario's phase, exactly the tools, schemas and enums the copilot offers there,
 and a rejected transition comes back with the engine's result. Their system prompts are
@@ -211,7 +211,7 @@ uv run ayo-llm-check models --list --match mistral --sort in,-context
 # none is usable or the model is unknown.
 uv run ayo-llm-check models --detail mistralai/mistral-small-3.2-24b-instruct
 
-# Real, billed calls: models x 21 scenarios x runs (126 runs here), each run a turn: one
+# Real, billed calls: models x 22 scenarios x runs (132 runs here), each run a turn: one
 # call, plus a follow-up after each round of tool calls (often about twice the runs in
 # all). Stops before calling if the runs are above --max-calls (default 200) unless --yes.
 # Cents for this example.

@@ -1,6 +1,6 @@
 # Novice operator
 
-Written for `draft-15`. A line operator on the night shift, writing from a phone: no
+Written for `draft-16` (first version on `draft-15`). A line operator on the night shift, writing from a phone: no
 problem-solving training, short messages, typos, no accents, vague words, impatient,
 wants to fix it now. Checks that the copilot guides this user in plain language instead
 of expecting expert input.
@@ -91,6 +91,8 @@ Type the messages as written, typos included. Mark each check ✅ or ❌ and not
 
 ## Every turn
 
+- [ ] Sounds like a colleague helping: warm, acknowledges what the user brings, explains why; never scolds
+- [ ] Nothing meta: no "lo he registrado", no phase names, no "causa validada", no file names
 - [ ] Understands typos, missing accents and vague words without asking to correct them
 - [ ] One question at most per turn, easy to answer from the floor
 - [ ] Spanish, plain, short; no tool names or JSON

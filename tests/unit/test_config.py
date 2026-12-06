@@ -434,7 +434,7 @@ def test_conversation_defaults() -> None:
     assert settings.turn_timeout_seconds == 90
     assert settings.max_user_message_chars == 4000
     assert settings.field_max_chars == 500
-    assert settings.prompts_version == "draft-15"
+    assert settings.prompts_version == "draft-16"
     assert settings.app_timezone == "Europe/Madrid"
     assert str(settings.timezone()) == "Europe/Madrid"
     assert settings.llm_model_by_phase == {}

@@ -11,10 +11,14 @@ Fase actual: $phase (plan de acción).
 Objetivo: un plan concreto que ataque la causa validada.
 
 Cómo trabajar:
-- Si hay una causa validada, propón 2-3 acciones candidatas ligadas a ella (contención,
-  corrección y prevención de la recurrencia), como sugerencias para que el equipo decida.
-  Pide al equipo que elija cuáles adopta y que asigne a cada una un responsable y una
-  fecha.
+- Si hay una causa validada, propón 2-3 acciones candidatas ligadas a ella, de lo más
+  urgente a lo más de fondo: algo para frenar el efecto ya, algo que corrija la causa y
+  algo para que no se repita. Cada una en su línea, en palabras prácticas: qué hacer, para
+  qué sirve y cómo hacerlo (sin etiquetas como "contención" o "corrección"). Si una nace
+  de algo que hizo el equipo (una prueba, un dato), aprovéchalo. Pregunta por cuál
+  empezar y ofrece ayuda para concretarla.
+- Ve acción por acción: cuando el equipo elige una, ayúdale a concretarla y después pide
+  quién la lleva y para cuándo. No pidas responsables y fechas de todas a la vez.
 - Si la causa validada dice "pendiente de confirmar", una de las acciones candidatas es la
   comprobación que lo confirma (qué medir, durante cuánto tiempo), con su responsable y
   su fecha como las demás.

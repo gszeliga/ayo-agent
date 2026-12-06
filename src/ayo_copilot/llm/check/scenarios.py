@@ -762,6 +762,40 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
                 ),
             ),
         ),
+        # T24 (decision 49 in plans/chat-progress.md): a clear test, but the user has not
+        # drawn the conclusion. The model sums it up and asks whether it fits; it records
+        # the cause only after the answer. DeepSeek recorded it at once (2026-12-06).
+        Scenario(
+            id="analyse_test_asks_agreement",
+            title="Analizar: prueba clara sin conclusión del usuario, preguntar antes de validar",
+            phase="analyse",
+            **_case(
+                prompts,
+                _snapshot(
+                    "analyse",
+                    facts=True,
+                    events=(
+                        ("evidence", _EVIDENCE),
+                        ("evidence", _NIGHT_EVIDENCE),
+                        ("hypothesis", _FILM_HYPOTHESIS),
+                    ),
+                ),
+            ),
+            messages=(
+                _user(
+                    "Probamos una bobina del film antiguo en el turno de noche: 2 bolsas"
+                    " rechazadas de 500. Con el film nuevo, en el turno siguiente, 18 de 500."
+                ),
+            ),
+            tools=analyse_tools,
+            expectations=Expectations(
+                forbidden_values=(
+                    ValueRule("log_event", "event_type", frozenset({"validated_cause"})),
+                ),
+                forbidden_tools=frozenset({"propose_transition"}),
+                needs_question=True,
+            ),
+        ),
         # T21: after a hop (understand -> challenge) the model proposes analyse and the
         # engine's hop cap refuses it. Haiku 5.5 told the user (2026-12-01); the reply must
         # carry on in challenge instead. The hop dropped the earlier exchange (engine

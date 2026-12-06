@@ -1,6 +1,6 @@
 # Novice supervisor
 
-Written for `draft-15`. A new shift lead: knows the plant, not the methods. Asked by the
+Written for `draft-16` (first version on `draft-15`). A new shift lead: knows the plant, not the methods. Asked by the
 plant manager to "hacer un 8D" without knowing what it is; mixes two problems, takes
 opinions for evidence, gives dates loosely, slips into English now and then. Checks the
 catalog and cards from a naive question, and that the copilot sorts out a messy start.
@@ -91,6 +91,8 @@ Mark each check ✅ or ❌ and note the turn.
 
 ## Every turn
 
+- [ ] Sounds like a colleague helping: warm, acknowledges what the user brings, explains why; never scolds
+- [ ] Nothing meta: no "lo he registrado", no phase names, no "causa validada", no file names
 - [ ] Asks one question at a time and helps the user sort a messy message
 - [ ] Spanish, plain, short; the method's names explained when first used
 - [ ] Nothing recorded that the user did not say; opinions kept apart from facts

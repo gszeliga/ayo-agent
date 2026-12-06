@@ -36,8 +36,8 @@ SEARCH_SCENARIOS = ("analyse_method_search", "analyse_method_search_catalog")
 
 
 def test_twenty_one_scenarios_with_unique_ids() -> None:
-    assert len(SCENARIOS) == 21
-    assert len(BY_ID) == 21
+    assert len(SCENARIOS) == 22
+    assert len(BY_ID) == 22
     # New scenarios go at the end: the earlier ones keep their place in reports.
     assert [s.id for s in SCENARIOS[-2:]] == [
         "analyse_method_search",

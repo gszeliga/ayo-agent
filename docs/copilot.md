@@ -42,7 +42,9 @@ curl -s http://127.0.0.1:8000/copilot/sessions/$SESSION -H "X-API-Key: $ADMIN_AP
   system prompt makes the knowledge base AYO's reference for methods: the model searches
   before explaining, proposing or applying a method, even a well-known one, with the
   method's name in a few words and no case data; it follows AYO's way when it differs
-  from general practice and names the document; it does not search to record facts.
+  from general practice; it does not search to record facts. It uses what it finds in
+  its own words and names a document only when the user asks where something comes from
+  or asks for material (a template, an example); the turn trace keeps what was retrieved.
   A retrieved document with a card ([knowledge-base.md](knowledge-base.md#document-cards)) shows an
   excerpt of it once in the reference block, right before its first chunk: what it is
   (`summary`), how to apply it (`apply_how`), what it does not cover (`not_covered`) and
@@ -186,7 +188,8 @@ id, tenant and turn count, never content.
    date and a calendar of the seven days before and after it for relative dates. Then the
    rest: the case record (ending with "Para avanzar": what each possible transition still
    lacks, by the rule that decides it), the line after a phase change, the knowledge
-   found and a short style reminder, last. For `anthropic/` models the first part is
+   found and a short style reminder, last (a helping colleague's tone: about 60 words for
+   a question, about 150 for a proposal, no talk of records or phases). For `anthropic/` models the first part is
    marked `cache_control: ephemeral` (they cache only with a marker; a cached read costs
    about a tenth of the input price, a write 1.25x, for 5 minutes renewed on each hit);
    other models get the same text as one string and cache a repeated prefix by
@@ -288,4 +291,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-15 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-16 files=8 sha256=...`), so an edit without a bump shows.

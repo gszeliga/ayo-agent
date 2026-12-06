@@ -39,7 +39,9 @@ all of them joined) is done and checked live. Proposed side steps, each briefed 
 summary failure when the output cap is hit (done 2026-12-03, decision 46); **T21** never tell the user about a refused transition (done
 2026-12-03). **T22** prompt caching (done 2026-12-03, decision 47). **T23** the trace per
 model call, split (decision 48): T23a (migration 0005, the engine, the API, the
-transcript) and T23b (the Trace tab) done 2026-12-03. The Neon dev branch is at 0004:
+transcript) and T23b (the Trace tab) done 2026-12-03. **T24** a helping colleague's
+voice, room to explain proposals, documents named only when asked (done 2026-12-06,
+decision 49, `draft-16`). The Neon dev branch is at 0004:
 `alembic upgrade head` there (direct endpoint) needs the user's OK; until then its
 copilot messages and case turn pages fail. Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
 Retrieval quality continues as its own milestone: `plans/retrieval-progress.md`.
@@ -271,6 +273,22 @@ What the UI steps start from:
     searches (a failed embedding's time counts as embedding). `LLMUsage` keeps its one
     shape (decision 24): reasoning and cached tokens exist per call only. Split into T23a
     (store, API, transcript) and T23b (the Trace tab).
+
+49. **A helping colleague's voice; documents named only when asked** (T24, agreed
+    2026-12-06 after the user's manual run of `eval/scripts/cards-and-catalog.md` on
+    `draft-15`: "robotic", "unfriendly", "distant", the action plan without context, the
+    source documents in every answer "weird"). The copilot talks like an experienced
+    colleague helping to solve the problem, not an auditor: it acknowledges what the user
+    brings, explains why it asks or proposes, never scolds, and does not narrate the record
+    or the phases. Length depends on the turn: about 60 words for a question, about 150 for
+    a proposal (each item on its own line with what for and how); this partly reverses T13
+    and T16's 60-word cap. Documents are used in its own words and named (by title, never
+    by file) only when the user asks where something comes from or asks for material; the
+    trace keeps what was retrieved. Actions: proposed from the most urgent to the deepest
+    without labels, then built one at a time (agree, then owner and date). The cause is
+    recorded only after the user's answer, never in the turn that asks (T19's agreement
+    was skipped on `draft-15`). The user approved the target voice (a sample of the
+    validation and action turn) before the change.
 
 ## Order of work (one commit per step, brief first, stop after each)
 - [x] **C1** `case_id` in `POST /copilot/messages` and `GET /copilot/sessions/{session_id}`;
@@ -1215,3 +1233,21 @@ state). The summary prompt has never run against a real model.
   the rows, the badge, copying the id, the time figures, an old turn, Spanish, axe.
   `pnpm check` green (714 tests). No API change, no billed call. Not checked by eye in a
   browser.
+- **T24 (2026-12-06), side step: a helping colleague's voice (decision 49, `draft-16`).**
+  Prompts: `base.md` (the style: a colleague, not an auditor; acknowledge, explain, think
+  with the user; nothing meta; documents named only when asked; length by turn),
+  `analyse.md` (the method in plain words, the material in its own words, the cause recorded
+  only after the user's answer), `action.md` (actions without labels, each with what for
+  and how, built one at a time). `context.py`: `REFERENCE_INTRO`, `CATALOG_INTRO` and
+  `SEARCH_GUIDANCE` no longer ask to say which document a passage comes from;
+  `STYLE_REMINDER` rewritten (tone, 60/150 words, nothing meta, no documents unless asked).
+  `ayo-llm-check`: a new scenario `analyse_test_asks_agreement` (a clear test, no
+  conclusion from the user: no `validated_cause`, no transition, a question), 22 scenarios;
+  the others' expectations still hold (none checks a document name or the reply's length).
+  Scripts (`eval/scripts/`): two "Every turn" checks (a helping colleague, nothing meta);
+  cards-and-catalog T6 explains without naming the document, a new T6b ("¿De dónde sale
+  eso?") names it, T9 and T11 follow the new rules. Docs: `copilot.md`, `configuration.md`,
+  `development.md` (22 scenarios). Tests: the documents rule and the reminder; the version
+  and counts. Full suite and ruff green. No billed call: to see it, rerun the script on
+  `draft-16` (the user's run on `draft-15`, session `f059f7bc`, is the baseline).
+

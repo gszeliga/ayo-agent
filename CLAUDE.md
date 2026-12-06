@@ -23,10 +23,12 @@ working rules, update this file in that step's commit.
   the documents with a card in the cached prompt, behind `RETRIEVAL_CATALOG`, off;
   `draft-15`). F3b done (the 16 ficha documents deleted
   on the dev branch: tenant `ayo` has 34 documents, 15 cards). A pair of `ayo-llm-check`
-  scenarios on the catalog is done (`analyse_method_search[_catalog]`, 21 scenarios).
+  scenarios on the catalog is done (`analyse_method_search[_catalog]`, 22 scenarios).
   Its billed run (2026-12-06): the catalog took DeepSeek and Haiku from 0/5 to 5/5.
-  `RETRIEVAL_CATALOG` is on by default (decision 18). **Next: a manual conversation
-  with cards and catalog (billed); R4c's check run (billed) when the user says.** The retrieval
+  `RETRIEVAL_CATALOG` is on by default (decision 18). T24 done (2026-12-06; a helping
+  colleague's voice, documents named only when asked; decision 49 in
+  `plans/chat-progress.md`, `draft-16`, 22 scenarios). Manual scripts: `eval/scripts/`. **Next: the manual scripts on
+  `draft-16` (billed; the user's run on `draft-15` is the baseline); R4c's check run (billed) when the user says.** The retrieval
   labels still name deleted fichas: relabel before any `compare_search.py` run. R6a run (2026-12-05):
   no-go by decision 17's rule, but the labels are too narrow: to continue, a blind,
   broader relabelling of the queries, then a rerun ("Next" in the plan). Then F4a
@@ -239,7 +241,7 @@ src/ayo_copilot/
   llm/provider.py      LLMProvider protocol (sync), check_request
   llm/build.py         build_llm_provider (no request, no key check), describe_llm_provider (startup log)
   llm/fake.py          FakeLLMProvider (scripted, records calls) and response helpers
-  llm/check/           ayo-llm-check core: scenarios.py (the engine's tools and prompt files, 21 scenarios),
+  llm/check/           ayo-llm-check core: scenarios.py (the engine's tools and prompt files, 22 scenarios),
                        evaluate.py (verdicts), runner.py (runs as turns, follow-up calls; metrics, Wilson CIs), report.py,
                        catalog.py (models listing, per-model endpoints), cli.py (ayo-llm-check)
   conversation/case.py     CaseSnapshot (Case, Event, Action) and TurnChanges (what a turn accepted)

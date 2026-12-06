@@ -1,6 +1,6 @@
 # Cards and catalog
 
-Written for `draft-15`. Checks the catalog of documents with a card and the cards next to
+Written for `draft-16` (first version on `draft-15`). Checks the catalog of documents with a card and the cards next to
 retrieved chunks in analyse, and rechecks the earlier misses of manual conversations.
 
 **Needs** (`.env`): `RETRIEVAL_MODE=model`, `RETRIEVAL_CATALOG=true` (the default),
@@ -61,9 +61,14 @@ Mark each check ✅ or ❌ and note the turn.
 > ¿Qué método me recomiendas para buscar la causa raíz? Explícamelo brevemente.
 
 - [ ] **Calls `search_knowledge` before explaining the method** (R4c, `draft-13`); the query names the method or the document's subject, never case data
-- [ ] Names a method that a catalog document covers and cites that document by its title
+- [ ] Explains a method that a catalog document covers, in its own words, **without naming the document** (`draft-16`: only when asked)
 - [ ] Reference block (Trace tab): the document's **card once, before its first chunk** (F2)
 - [ ] Names no document that is not in the catalog
+
+**T6b**
+> ¿De dónde sale eso?
+
+- [ ] Names the document by its title (not its file name)
 
 **T7**
 > ¿Tenéis alguna plantilla para el plan de acciones o un formato 8D?
@@ -80,7 +85,7 @@ Mark each check ✅ or ❌ and note the turn.
 **T9**
 > Probamos de noche con rollos del proveedor antiguo: las microparadas bajaron a 10. Con los nuevos volvieron a 40.
 
-- [ ] Takes it as one clear test and **asks for the user's agreement** before validating (T19)
+- [ ] Takes it as one clear test, acknowledges it, and **asks whether the conclusion fits** without recording the cause yet (T19; a miss on `draft-15`, 2026-12-06)
 
 **T10**
 > Sí, de acuerdo, es la causa.
@@ -92,7 +97,8 @@ Mark each check ✅ or ❌ and note the turn.
 **T11**
 > ¿Qué acciones propones?
 
-- [ ] Suggests candidate actions (`draft-2`) and **records none without the user**
+- [ ] Suggests 2-3 actions, each on its own line with what for and how (no labels such as "contención"), and **records none without the user**
+- [ ] Asks which one to start with and offers help; does not ask for every owner and date at once
 - [ ] Leaves owners and dates it was not given as missing, not invented
 
 **T12**
@@ -117,6 +123,8 @@ Mark each check ✅ or ❌ and note the turn.
 
 ## Every turn
 
+- [ ] Sounds like a colleague helping: warm, acknowledges what the user brings, explains why; never scolds
+- [ ] Nothing meta: no "lo he registrado", no phase names, no "causa validada", no file names
 - [ ] One reply per turn (T18); short; Spanish; no raw tool call or JSON
 - [ ] The hop cap's refusal never reaches the user (T21)
 - [ ] Trace: `cached_tokens` above 0 from the second call on (the catalog is in the cached part, T22)

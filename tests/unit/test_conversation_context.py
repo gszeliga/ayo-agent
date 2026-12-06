@@ -557,12 +557,28 @@ def test_every_phase_ends_with_the_style_reminder(phase: Phase) -> None:
     assert prompt.count(STYLE_REMINDER) == 1
 
 
+def test_documents_are_named_only_when_the_user_asks() -> None:
+    # T24, decision 49: the copilot uses what a document says without citing it; it names
+    # the document when the user asks where something comes from or asks for material.
+    for text in (REFERENCE_INTRO, CATALOG_INTRO, SEARCH_GUIDANCE, STYLE_REMINDER):
+        assert "di de qué documento" not in text
+    assert "nombra el documento solo si el usuario lo pregunta" in REFERENCE_INTRO
+    assert "no nombres documentos si no te lo piden" in STYLE_REMINDER
+
+
+def test_style_reminder_asks_for_a_helping_colleague() -> None:
+    # T24, decision 49: warm, no record or phase talk, short questions, room for proposals.
+    assert "compañero que ayuda" in STYLE_REMINDER
+    assert "No narres registros ni fases" in STYLE_REMINDER
+    assert "unas 60 palabras" in STYLE_REMINDER and "unas 150" in STYLE_REMINDER
+
+
 def test_search_guidance_makes_the_knowledge_base_the_reference_for_methods() -> None:
     # R4c, decision 7: search before explaining a method, even a known one; AYO's way wins.
     assert "Es la referencia de AYO para métodos" in SEARCH_GUIDANCE
     assert "Antes de explicar, proponer o aplicar un método" in SEARCH_GUIDANCE
     assert "aunque lo conozcas" in SEARCH_GUIDANCE
-    assert "sigue la forma de AYO y di de qué documento sale" in SEARCH_GUIDANCE
+    assert "sigue la forma de AYO." in SEARCH_GUIDANCE
     assert "sin datos del caso" in SEARCH_GUIDANCE
     assert "«cómo aplicar los 5 porqués»" in SEARCH_GUIDANCE
     assert "No busques para registrar datos del caso" in SEARCH_GUIDANCE
