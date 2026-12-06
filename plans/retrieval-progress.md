@@ -400,6 +400,19 @@ chunks), read from the stored chunks without any Voyage call:
   Proposed default after the runs: `model` (`engine` adds ~35% prompt cost and noise).
 
 ## Open items
+- **No golden dataset yet** (the user asked, 2026-12-06). What exists: `eval/retrieval/
+  queries.json` (15 queries, 51 expected documents; document-level, narrow, 12 labels
+  name deleted fichas; ours, not AYO's), the 22 `ayo-llm-check` scenarios (behaviour, not
+  answers), `eval/scripts/` (3 manual scripts, judged by reading). No expected answers
+  anywhere. The real set is S3-S5 in `plans/search-progress.md`, parked until the format
+  is agreed with AYO (decision 10 there); R5 waits on the same. Most new steps need it:
+  R6b, C1, C3 (rankings: better labels), C2, R7 (answers: expected answers). Proposal:
+  R6a's blind relabelling as its seed (done by AYO if possible: every document, ideally
+  every section, that answers each query); grown with AYO to 50-100 questions, each with
+  the question in an operator's words, the relevant documents and sections (`must_contain`
+  strings), 2-4 key points a right answer holds (for an LLM judge), the method or phase;
+  sources: the cards' guide questions (F2b) and the manual scripts. Next: a one-page
+  format proposal with examples for the user to take to AYO, when the user says.
 - A query embedding took 5.7 s in one turn (`embed_ms=5687`, Voyage free tier: the rate
   limiter or a slow answer); not looked into (also in `plans/chat-progress.md`).
 - **R1's junk rule misses a number grid with a few words at the end** (`DMAIC - Measure`,
@@ -973,3 +986,7 @@ the cards, content chunks are C1, the links are C2, figure descriptions are K14;
 part is searchable section summaries (and table summaries). Measured in memory after C1
 and C2, since routing to the document is already solved by the catalog. Step C3. No
 code, no billed call.
+
+### 2026-12-06 — A note on the golden dataset (the user's ask)
+The user asked whether we have a golden dataset: no; what exists and a proposal are in
+"Open items". No code, no billed call.
