@@ -277,6 +277,7 @@ docs/                  topic docs: knowledge-base, search, copilot, configuratio
 eval/llm/              ayo-llm-check reports (git-ignored) and example-report.json (scripted)
 eval/conversations/    transcripts (git-ignored: they hold conversation content)
 eval/retrieval/        compare_search.py's labelled queries and reports (git-ignored: they name documents)
+eval/scripts/          manual evaluation scripts for the copilot (tracked: invented cases, no document names)
 tests/{unit,api,integration,live}/, tests/fixtures/ (Spanish Markdown)
 ui/                    admin UI: React + Vite + TS, Tailwind v4 + shadcn/ui; layout in ui/README.md
   src/i18n/            i18next set-up and the catalogs, locales/{en,es}/<area>.ts (typed keys)

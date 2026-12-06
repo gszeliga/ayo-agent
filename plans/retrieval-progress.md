@@ -777,3 +777,11 @@ chunks), read from the stored chunks without any Voyage call:
   The pair keeps its explicit setting (`()` for none).
 - Tests: the config default and `false` from the environment; the engine with default
   settings reads and shows the catalog, with `false` neither.
+
+### 2026-12-06 — Manual evaluation scripts in the repo (outside R1-R6, the user's ask)
+- `eval/scripts/` (tracked): `README.md` (what a script is, how to run one, rules for
+  writing one: invented cases, no document titles, dated example runs) and
+  `cards-and-catalog.md`, the script for the pending manual conversation with cards and
+  catalog (12 turns and 2 probes; it also rechecks the misses of 2026-12-01).
+- Docs: a section in `docs/development.md`, a line in the README's and CLAUDE.md's layout.
+- Not run yet (billed): that is still the next step.

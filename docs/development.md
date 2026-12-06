@@ -71,6 +71,13 @@ conversation's content, so it is only written to the git-ignored `eval/conversat
 (never logged or printed: the command prints the file's path). An existing file is never
 overwritten.
 
+## Manual evaluation scripts
+
+Conversations to hold by hand with the copilot in the test chat, turn by turn with what to
+check, live in [`eval/scripts/`](../eval/scripts/README.md) (tracked; invented cases, no
+document names). Every turn makes real, billed model calls: ask first. Save the session
+with `ayo-transcript` afterwards and log the findings in the active progress file.
+
 ## Search comparison
 
 ```sh
