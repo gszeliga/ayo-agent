@@ -785,3 +785,13 @@ chunks), read from the stored chunks without any Voyage call:
   catalog (12 turns and 2 probes; it also rechecks the misses of 2026-12-01).
 - Docs: a section in `docs/development.md`, a line in the README's and CLAUDE.md's layout.
 - Not run yet (billed): that is still the next step.
+
+### 2026-12-06 — Two novice scripts (the user's ask)
+- `eval/scripts/novice-operator.md` (a night-shift operator on a phone: typos, vague
+  words, "dime que hago y ya", blame on maintenance) and `novice-supervisor.md` (a new shift
+  lead asked to "hacer un 8D": two problems at once, opinions as evidence, a loose date,
+  some English; the catalog from a naive question). Checks no prompt rule states yet are
+  marked **(new)**: plain language, a safe first step, explaining terms. A miss there is a
+  product question for the user.
+- `eval/scripts/README.md`: both in the table; personas and **(new)** under "Writing one".
+- Not run yet (billed).

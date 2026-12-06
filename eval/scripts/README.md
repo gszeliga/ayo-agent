@@ -8,6 +8,8 @@ check cannot, such as the reply's tone, the reference block and the case record.
 | Script | What it checks |
 |---|---|
 | [cards-and-catalog.md](cards-and-catalog.md) | the catalog and document cards in analyse (search before explaining a method, the card before the chunks), plus the earlier misses of manual conversations |
+| [novice-operator.md](novice-operator.md) | a night-shift operator on a phone: typos, vague words, impatience, blame; plain language, safe first steps, no hypotheses about people |
+| [novice-supervisor.md](novice-supervisor.md) | a new shift lead asked to "hacer un 8D": two problems at once, opinions as evidence, loose dates, some English; the catalog from a naive question |
 
 ## Running one
 
@@ -28,6 +30,11 @@ progress file; a new model mistake may deserve an `ayo-llm-check` scenario.
 ## Writing one
 
 - The case is invented, in Spanish, like the users; never customer content.
+- Vary the persona: expertise (an expert, a novice), tone (formal, casual, impatient),
+  the device (a phone means short messages and typos). Type a novice's messages as
+  written, typos included.
+- Mark a check that no prompt rule states yet as **(new)**: a miss there is a product
+  question, not a regression.
 - No document titles or source keys from a tenant's knowledge base (they are customer
   data): describe a document by kind ("an 8D report from the catalog") and compare with
   the catalog in the Trace tab.
