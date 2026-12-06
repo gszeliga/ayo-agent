@@ -15,7 +15,7 @@ F3b (the 16 ficha documents deleted from the dev branch, 2026-12-06) is done too
 The catalog pair of `ayo-llm-check` scenarios is done too and was run (2026-12-06): the
 catalog took both models from 0/5 to 5/5 (log). `RETRIEVAL_CATALOG` is now on by default
 (decision 18). **Next**: a manual conversation on the dev branch (billed) to see cards and
-catalog at work; R4c's check run (billed) when the user says; R6's other defaults; Q1 (a corpus quality report, free) when the user says; R6b (local reranking, free) after R6a's relabelling. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
+catalog at work; R4c's check run (billed) when the user says; R6's other defaults; Q1 (a corpus quality report, free) when the user says; R6b (local reranking, free) after R6a's relabelling; C1 (chunking strategies, billed) after the relabelling, before R4/F4. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
 still name 12 deleted fichas (they now count as misses); update them with R6a's blind
 relabelling. R4c's check run (billed, now on `draft-15`) when the user says; a manual
 conversation on the dev branch with `RETRIEVAL_CATALOG=true` to see cards and catalog at
@@ -271,6 +271,21 @@ chunks), read from the stored chunks without any Voyage call:
   least +6 expected chunks kept or more first ranks better than worse). Optionally a
   third variant: the card's prefix (F4) with `voyage-4`, to compare the two ways. No
   change to the service.
+- [ ] **C1** Chunking strategies, an experiment (the user, 2026-12-06), brief first,
+  **after R6a's blind relabelling** and before R4/F4's one re-embedding (the winner ships
+  in it). A script beside `compare_search.py` (reads only, changes nothing stored): each
+  document's stored Markdown re-chunked by each variant, embedded in memory with
+  `voyage-4`, the same queries, exact cosine, `select_chunks`. Variants: today's chunker
+  (800/80, the baseline, from the stored vectors); bigger chunks (e.g. 1,500 and 2,500
+  characters); small neighbouring sections merged under their parent heading (slide decks:
+  a heading per slide); semantic chunking (a split where consecutive sentences'
+  similarity drops; sentence vectors from `voyage-4` or a local model, settled in the
+  brief). A size-neutral metric agreed in the brief, before the run ("expected chunks
+  kept" favours small chunks): e.g. expected characters among those kept, or queries hit
+  within a fixed character budget; queries hit and first expected rank as today. The
+  go/no-go rule in the brief. Billed: one embedding pass of the knowledge base per variant
+  (cents or the free allowance; slow on the free tier's 429s; the user's OK). Can share
+  F4a's in-memory scoring code. A go: the chunker change in R4 (`CHUNKER_VERSION` bump).
 - [ ] **F4** The card's topic and tags in each chunk's embedded text (contextual
   embeddings): with R4, one `CHUNKER_VERSION` bump, one billed re-embedding; the card
   then counts in the embedding signature. Measured with `compare_search.py` before and
@@ -862,3 +877,12 @@ feasible beside R6a's variants; unlikely to beat `rerank-2.5` (itself a no-go on
 narrow labels), so measured after the blind relabelling; worth it for no cost, no 429s
 and wider pools, at the price of CPU latency and a model download. Step R6b. No code, no
 billed call.
+
+### 2026-12-06 — C1 added to the plan (the user's ask)
+The user suggested chunking that preserves semantic meaning instead of paragraph-based
+splits. Answer: today's chunker is structural already (headings first, then paragraphs,
+lines and sentences at 800 characters, breadcrumb, small pieces merged); semantic
+chunking's published gains are mixed on structured documents and the converted slide
+decks suit it poorly; bigger chunks and merging slide sections are likelier levers.
+Measured together, with a size-neutral metric, before the one re-embedding. Step C1. No
+code, no billed call.
