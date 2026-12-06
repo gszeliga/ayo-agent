@@ -15,7 +15,8 @@ fails, the exception propagates and the user can resend the message.
 - **Retrieval.** Once per phase per turn, in the phases of `RETRIEVAL_PHASES`: at the start
   and after a hop into such a phase, with the query built from the snapshot at that
   moment. A failed embedding lets the turn continue without knowledge (the prompt says
-  so); the trace records `retrieval_error`.
+  so); the trace records `retrieval_error`. The selected chunks' documents bring their
+  cards (F2), read after the search; the log counts them.
 
 Logs and traces carry ids, phases, counts, tool names, tokens and durations, never the
 messages, tool arguments, results or retrieved text.
@@ -31,6 +32,7 @@ from zoneinfo import ZoneInfo
 
 from psycopg_pool import ConnectionPool
 
+from ayo_copilot.cards.store import read_card_fields
 from ayo_copilot.config import Settings
 from ayo_copilot.conversation.case import CaseSnapshot, Phase, TurnChanges
 from ayo_copilot.conversation.context import Knowledge, build_messages, build_system_prompt
@@ -91,6 +93,8 @@ class _Retrieval:
     """Every retrieval of a turn: chunks in first-seen order, and whether one failed."""
 
     retrieved: dict[UUID, RetrievedTrace] = field(default_factory=dict)
+    # Documents whose card reached the prompt this turn (F2): the log's `cards=` count.
+    cards: set[str] = field(default_factory=set)
     error: str | None = None
     # `search_knowledge` calls run this turn (RETRIEVAL_MODE=model).
     searches: int = 0
@@ -247,7 +251,7 @@ class TurnEngine:
         logger.info(
             "turn committed problem=%s turn=%d phase=%s->%s llm_calls=%d tools=%s"
             " tokens=%s retrieved=%d retrieval_error=%s capped=%s duration_ms=%d embed_ms=%s"
-            " search_ms=%s",
+            " search_ms=%s cards=%d",
             problem_id,
             committed.turn_no,
             phase_before,
@@ -261,6 +265,7 @@ class TurnEngine:
             duration_ms,
             "-" if trace.embed_ms is None else trace.embed_ms,
             "-" if trace.search_ms is None else trace.search_ms,
+            len(retrieval.cards),
         )
         return TurnResult(
             problem_id=problem_id,
@@ -287,8 +292,9 @@ class TurnEngine:
         return self._search(snapshot, build_query(snapshot, user_text), retrieval)
 
     def _search(self, snapshot: CaseSnapshot, query: str, retrieval: _Retrieval) -> Knowledge:
-        """One search over the case's tenant and the common one, R1's selection applied;
-        `failed` when the embedder could not be reached. Database errors propagate."""
+        """One search over the case's tenant and the common one, R1's selection applied, with
+        the selected documents' cards; `failed` when the embedder could not be reached.
+        Database errors propagate."""
         settings = self._settings
         tenants = list(dict.fromkeys([snapshot.case.tenant, settings.common_tenant]))
         started = self._monotonic()
@@ -326,7 +332,9 @@ class TurnEngine:
                     doc_id=result.hit.doc_id,
                 ),
             )
-        return Knowledge(results=selected)
+        cards = read_card_fields(self._pool, list(dict.fromkeys(r.hit.doc_id for r in selected)))
+        retrieval.cards.update(cards)
+        return Knowledge(results=selected, cards=cards)
 
     def _searchable(self, phase: Phase) -> bool:
         settings = self._settings
@@ -365,12 +373,14 @@ class TurnEngine:
             detail = "the knowledge base could not be searched this time"
             return search_refused("search_failed", detail, query), knowledge or found
         earlier = knowledge.results if knowledge is not None else ()
+        earlier_cards = knowledge.cards if knowledge is not None else {}
         seen = {result.hit.chunk_id for result in earlier}
         added = [result for result in found.results if result.hit.chunk_id not in seen]
         merged = tuple(
             replace(result, rank=rank) for rank, result in enumerate([*earlier, *added], 1)
         )
-        return search_done(query, len(found.results)), Knowledge(results=merged)
+        cards = {**earlier_cards, **found.cards}
+        return search_done(query, len(found.results)), Knowledge(results=merged, cards=cards)
 
 
 def _trace(

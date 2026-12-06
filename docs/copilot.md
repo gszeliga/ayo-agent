@@ -43,6 +43,13 @@ curl -s http://127.0.0.1:8000/copilot/sessions/$SESSION -H "X-API-Key: $ADMIN_AP
   before explaining, proposing or applying a method, even a well-known one, with the
   method's name in a few words and no case data; it follows AYO's way when it differs
   from general practice and names the document; it does not search to record facts.
+  A retrieved document with a card ([knowledge-base.md](knowledge-base.md#document-cards)) shows an
+  excerpt of it once in the reference block, right before its first chunk: what it is
+  (`summary`), how to apply it (`apply_how`), what it does not cover (`not_covered`) and
+  what is only illustrative (`illustrative`), each field on one line, at most 400
+  characters; empty fields are left out. The model is told to follow a card on how to use
+  its document. A card whose stored fields no longer validate is skipped (a warning with
+  its `doc_id`); the turn's log line counts the cards shown (`cards=`).
 - A turn that closes the case ends there, with no further model call; if the model said
   nothing, the reply is a fixed closing message. A closed case takes no more messages
   (`409 case_closed`): a new problem needs a new `session_id`.
@@ -272,4 +279,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-13 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-14 files=8 sha256=...`), so an edit without a bump shows.

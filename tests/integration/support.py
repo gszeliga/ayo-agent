@@ -14,6 +14,8 @@ if TYPE_CHECKING:
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PGVECTOR_IMAGE = "pgvector/pgvector:0.8.7-pg18-trixie"
+# A filled ficha (`tests/fixtures/ficha_sellado.md`), for document cards.
+FICHA = (REPO_ROOT / "tests" / "fixtures" / "ficha_sellado.md").read_text(encoding="utf-8")
 
 
 def is_neon_url(url: str) -> bool:

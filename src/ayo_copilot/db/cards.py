@@ -1,5 +1,6 @@
 """Hand-written SQL for document cards. Functions take a connection and never commit."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -88,6 +89,26 @@ def get_card(conn: Connection, doc_id: str) -> StoredCard | None:
             " join documents d on d.id = c.document_id where d.doc_id = %s",
             (doc_id,),
         ).fetchone()
+
+
+@dataclass(frozen=True)
+class CardFieldsRow:
+    """A card's parsed fields, for the copilot's reference block (F2)."""
+
+    doc_id: str
+    fields: dict[str, Any] = field(repr=False)
+    parser_version: str
+
+
+def card_fields_for(conn: Connection, doc_ids: Sequence[str]) -> list[CardFieldsRow]:
+    """The cards of these documents (by public `doc_id`); documents without one are left
+    out."""
+    with conn.cursor(row_factory=class_row(CardFieldsRow)) as cur:
+        return cur.execute(
+            "select d.doc_id, c.fields, c.parser_version from document_cards c"
+            " join documents d on d.id = c.document_id where d.doc_id = any(%s)",
+            (list(doc_ids),),
+        ).fetchall()
 
 
 def document_exists(conn: Connection, doc_id: str) -> bool:

@@ -5,7 +5,13 @@ import pytest
 from psycopg_pool import ConnectionPool
 
 from ayo_copilot.cards.parse import CARD_PARSER_VERSION, CardParseError
-from ayo_copilot.cards.store import Missing, put_card, read_card, remove_card
+from ayo_copilot.cards.store import (
+    Missing,
+    put_card,
+    read_card,
+    read_card_fields,
+    remove_card,
+)
 from ayo_copilot.db.repository import delete_document
 from tests.integration.test_document_queries import add_document
 
@@ -114,3 +120,41 @@ def test_logs_carry_no_ficha_content(db_pool: ConnectionPool, caplog) -> None:
     assert doc_id in caplog.text
     for text in ("sellado", "Sellado", "mordaza", "Lucía", SOURCE_KEY):
         assert text not in caplog.text
+
+
+def test_read_card_fields_returns_the_cards_of_the_documents_that_have_one(
+    db_pool: ConnectionPool,
+) -> None:
+    with_card = add_document(db_pool, "pro-014.md")
+    without = add_document(db_pool, "pro-015.md")
+    put(db_pool, with_card)
+
+    cards = read_card_fields(db_pool, [with_card, without, "upload-000000000000"])
+
+    assert list(cards) == [with_card]
+    assert cards[with_card].title == "PRO-014 Control de sellado"
+    assert cards[with_card].apply_how == "Como estándar con el que comparar los datos del usuario."
+    assert read_card_fields(db_pool, []) == {}
+
+
+def test_read_card_fields_skips_a_card_that_no_longer_validates(
+    db_pool: ConnectionPool, caplog
+) -> None:
+    good = add_document(db_pool, "pro-014.md")
+    stale = add_document(db_pool, "pro-015.md")
+    put(db_pool, good)
+    put(db_pool, stale)
+    with db_pool.connection() as conn:
+        conn.execute(
+            "update document_cards set fields = fields - 'title' || '{\"campo\": 1}'::jsonb,"
+            " parser_version = 'old' where document_id = (select id from documents"
+            " where doc_id = %s)",
+            (stale,),
+        )
+    caplog.set_level(logging.DEBUG)
+
+    cards = read_card_fields(db_pool, [good, stale])
+
+    assert list(cards) == [good]
+    assert f"card skipped doc_id={stale} parser=old" in caplog.text
+    assert "sellado" not in caplog.text

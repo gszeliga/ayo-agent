@@ -1,16 +1,19 @@
-"""Card operations for the admin API, each in its own transaction; the SQL is in
-`db/cards.py`. The ficha is parsed before any transaction opens.
+"""Card operations for the admin API and the copilot, each in its own transaction; the SQL
+is in `db/cards.py`. The ficha is parsed before any transaction opens.
 
 Logs carry `doc_id`, tenant, sizes and the parser version: never the ficha's text.
 """
 
 import hashlib
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
 
 from psycopg_pool import ConnectionPool
+from pydantic import ValidationError
 
+from ayo_copilot.cards.model import CardFields
 from ayo_copilot.cards.parse import CARD_PARSER_VERSION, parse_ficha
 from ayo_copilot.db import cards as db
 from ayo_copilot.db.cards import CardRecord, StoredCard
@@ -79,3 +82,25 @@ def remove_card(pool: ConnectionPool, doc_id: str) -> Missing | None:
             logger.info("card deleted doc_id=%s", doc_id)
             return None
         return Missing.CARD if db.document_exists(conn, doc_id) else Missing.DOCUMENT
+
+
+def read_card_fields(pool: ConnectionPool, doc_ids: Sequence[str]) -> dict[str, CardFields]:
+    """The parsed fields of these documents' cards, by `doc_id` (F2: the copilot's reference
+    block). A card whose stored fields no longer validate (an older parser) is left out,
+    with a warning naming the document."""
+    if not doc_ids:
+        return {}
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("set transaction isolation level repeatable read, read only")
+        rows = db.card_fields_for(conn, doc_ids)
+    cards: dict[str, CardFields] = {}
+    for row in rows:
+        try:
+            cards[row.doc_id] = CardFields.model_validate(row.fields)
+        except ValidationError:
+            logger.warning(
+                "card skipped doc_id=%s parser=%s: its fields do not validate",
+                row.doc_id,
+                row.parser_version,
+            )
+    return cards

@@ -12,14 +12,16 @@ from uuid import UUID
 import pytest
 from psycopg_pool import ConnectionPool
 
+from ayo_copilot.cards.store import put_card
 from ayo_copilot.conversation import engine as engine_module
 from ayo_copilot.conversation.context import KNOWLEDGE_FAILED, REFERENCE_TAG, SEARCH_GUIDANCE
 from ayo_copilot.conversation.engine import RETRIEVAL_EMBEDDING_FAILED
 from ayo_copilot.conversation.retrieval import pool_size
 from ayo_copilot.conversation.tools import SEARCH_TOOL
 from ayo_copilot.ingestion.embedding import FakeEmbedder
+from ayo_copilot.ingestion.signatures import make_doc_id
 from ayo_copilot.llm.fake import FakeLLMProvider, text_response, tool_call, tool_calls_response
-from tests.integration.support import advance_case, store_chunks
+from tests.integration.support import FICHA, advance_case, store_chunks
 from tests.integration.test_conversation_engine import (
     TENANT,
     FailingEmbedder,
@@ -134,6 +136,29 @@ def test_two_searches_add_up_and_a_third_is_refused(db_pool: ConnectionPool) -> 
         (False, "search_limit", "otra más"),
     ]
     assert len(trace["retrieved"]) == 2
+
+
+def test_two_searches_bring_the_cards_of_both_documents(db_pool: ConnectionPool) -> None:
+    problem_id = new_case(db_pool)
+    advance_case(db_pool, problem_id, "analyse")
+    store_chunks(db_pool, "ayo", [METHOD])
+    store_chunks(db_pool, TENANT, [OTHER])
+    for tenant in ("ayo", TENANT):
+        doc_id = make_doc_id(tenant, f"{tenant}-guia.md")
+        ficha = FICHA.replace("Como estándar", f"Como estándar de {tenant}")
+        put_card(db_pool, doc_id, source_key="ficha.md", markdown=ficha)
+    llm = FakeLLMProvider(
+        [search("paradas cortas", "s1"), search("cinco porqués", "s2"), text_response("Listo.")]
+    )
+
+    make_engine(db_pool, llm, settings=MODEL).handle_turn(problem_id, "¿Cómo lo analizo?")
+
+    last = llm.calls[2].system
+    assert last.count("Ficha de") == 2
+    for tenant in ("ayo", TENANT):
+        assert last.count(f"Como estándar de {tenant}") == 1
+        card = last.index(f"Ficha de «Guía de {tenant}» ({tenant}-guia.md):")
+        assert card < last.index(f"] «Guía de {tenant}» ({tenant}-guia.md)")
 
 
 def test_the_searches_times_add_up_in_the_trace(

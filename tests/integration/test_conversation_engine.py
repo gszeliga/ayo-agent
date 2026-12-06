@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 import pytest
 from psycopg_pool import ConnectionPool
 
+from ayo_copilot.cards.store import put_card
 from ayo_copilot.config import Settings
 from ayo_copilot.conversation import engine as engine_module
 from ayo_copilot.conversation.context import KNOWLEDGE_FAILED, REFERENCE_TAG
@@ -34,6 +35,7 @@ from ayo_copilot.conversation.store import (
 )
 from ayo_copilot.conversation.tools import tools_for_phase
 from ayo_copilot.ingestion.embedding import EmbeddingError, FakeEmbedder
+from ayo_copilot.ingestion.signatures import make_doc_id
 from ayo_copilot.llm.errors import LLMUnavailableError
 from ayo_copilot.llm.fake import (
     FakeLLMProvider,
@@ -44,7 +46,7 @@ from ayo_copilot.llm.fake import (
 )
 from ayo_copilot.llm.types import LLMResponse, Message, ToolSpec, Usage
 from tests.integration.support import CASE_FACTS as FACTS
-from tests.integration.support import advance_case, store_chunks
+from tests.integration.support import FICHA, advance_case, store_chunks
 
 pytestmark = pytest.mark.integration
 
@@ -622,6 +624,28 @@ def test_retrieval_keeps_at_most_two_chunks_of_one_document(db_pool: ConnectionP
     assert set(retrieved) <= set(stored)
     reference = llm.calls[0].system
     assert sum(f"apartado {n}:" in reference for n in range(1, 5)) == 2
+
+
+def test_a_retrieved_documents_card_comes_before_its_chunks(
+    db_pool: ConnectionPool, caplog: pytest.LogCaptureFixture
+) -> None:
+    problem_id = new_case(db_pool)
+    advance_case(db_pool, problem_id, "analyse")
+    store_chunks(db_pool, "ayo", ["Guía de sellado: comprueba las mordazas al inicio del turno."])
+    put_card(db_pool, make_doc_id("ayo", "ayo-guia.md"), source_key="ficha.md", markdown=FICHA)
+    llm = FakeLLMProvider([text_response("Revisemos el sellado.")])
+    caplog.set_level(logging.INFO)
+
+    make_engine(db_pool, llm).handle_turn(problem_id, "¿Cómo compruebo el sellado?")
+
+    system = llm.calls[0].system
+    card = system.index("Ficha de «Guía de ayo» (ayo-guia.md):")
+    apply_how = system.index("- Cómo aplicarlo: Como estándar")
+    assert card < apply_how < system.index("[1] «Guía de ayo»")
+    assert system.count("Ficha de") == 1
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("turn committed" in m and m.endswith(" cards=1") for m in messages)
+    assert not any("Como estándar" in m for m in messages)
 
 
 def test_retrieval_in_analyse_searches_own_and_common_tenant_only(

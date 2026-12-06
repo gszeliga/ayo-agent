@@ -9,9 +9,10 @@ follows the test chat's side steps T9-T17 (`plans/chat-progress.md`).
 Plan agreed 2026-12-01, extended with R4b, then reshaped on 2026-12-04: R4b-1a showed
 vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are dropped
 (decision 8), and the fichas become document cards (decisions 9-13, steps F1-F5). R1-R3,
-R4b-1a, R4c (code, `draft-13`) and F1a (cards: storage, parser, template, API) are done.
-**Next**: **F2** (the card next to retrieved chunks), brief first. R4c's check run
-(billed) when the user says.
+R4b-1a, R4c (code, `draft-13`), F1 (cards) and F2 (the card next to retrieved chunks,
+`draft-14`) are done. **Next**: **F3** (a catalog of the cards in the cached prompt),
+brief first. R4c's check run (billed, now on `draft-14`) when the user says; a manual
+conversation on the dev branch to see a card at work (billed).
 **To continue R6a** (reranking; decisions 16-17): the 2026-12-05 run was a no-go by the
 rule, but the labels are too narrow (the Bosch deck's Ishikawa section counted as a miss;
 log). Next for it: **a fresh, broader labelling of `eval/retrieval/queries.json`, done
@@ -216,7 +217,7 @@ chunks), read from the stored chunks without any Voyage call:
     `.md`, replace, remove, the template), a card icon and a with/without filter in the
     list. The server has no docling: Word fichas go through the CLI.
   - The ficha documents leave search in F3b, after F2 and F3.
-- [ ] **F2** The card next to retrieved chunks: once per document in the reference block
+- [x] **F2** The card next to retrieved chunks: once per document in the reference block
   (what it is, how to apply it, its limits). A few hundred tokens a turn.
 - [ ] **F3** A catalog of the knowledge base in the cached prompt: one line per document
   with a card (title, topic, when to retrieve it), ~1.5-2.5k tokens. `PROMPTS_VERSION`
@@ -639,3 +640,32 @@ chunks), read from the stored chunks without any Voyage call:
   - Free-tier pacing makes reranking slow for an experiment (many 429s); in the copilot,
     one rerank per search would be within limits but its latency adds to the turn's.
 
+### 2026-12-06 — F2: the card next to retrieved chunks
+- Brief agreed with the user; placement chosen after a look at caching: each card right
+  before its document's first chunk (the user, 2026-12-06). Neither placement changes the
+  cache hit rate across turns (the reference block comes after the case record, past the
+  cache marker); within a turn in `model` mode a second search only appends, so the first
+  search's block stays an unchanged prefix for providers with automatic prefix caching.
+- `db/cards.py`: `card_fields_for(conn, doc_ids)`. `cards/store.py`:
+  `read_card_fields(pool, doc_ids)` (read-only transaction), validating each card's stored
+  fields with `CardFields`; one that no longer validates is skipped with a warning naming
+  `doc_id` and parser version.
+- `Knowledge.cards` (by `doc_id`); the engine reads the selected documents' cards after
+  R1's selection (outside `search()`, so `/admin/search` is unchanged, decision 2); two
+  searches in a turn merge them like the chunks. The turn's log line ends with `cards=N`
+  (documents whose card reached the prompt). Card reads are not timed in `search_ms`.
+- `knowledge_block`: "Ficha de «title» (source):" then one line per filled field, cut to
+  400 characters: `summary` ("Qué es"), `apply_how` ("Cómo aplicarlo"), `not_covered`
+  ("No cubre"), `illustrative` ("Solo ilustrativo, no son datos reales"). A small change
+  from the brief's sketch, told to the user: the two limits are two labelled lines, not
+  one "Límites" line, so each answer keeps its meaning. `REFERENCE_INTRO` says a ficha is
+  AYO's description of a document and is followed on how to use it, over a fragment.
+  `PROMPTS_VERSION` -> `draft-14`.
+- Sizes on the dev branch's 15 cards (read-only query): the four fields average ~890
+  characters (~230 tokens), the largest 1,738; at most 5 documents a turn.
+- `ayo-llm-check` scenarios: unchanged (they pass an empty `Knowledge()`); a scenario on
+  card use waits for a step that tests it.
+- Tests: unit (once per document, empty fields left out, long fields cut, no excerpt
+  fields, tag injection in a card), integration (`read_card_fields`: documents with and
+  without a card, a stale card skipped and logged without content; engine mode: the card
+  before its chunk and `cards=1` in the log; model mode: two searches bring both cards).
