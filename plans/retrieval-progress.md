@@ -15,7 +15,7 @@ F3b (the 16 ficha documents deleted from the dev branch, 2026-12-06) is done too
 The catalog pair of `ayo-llm-check` scenarios is done too and was run (2026-12-06): the
 catalog took both models from 0/5 to 5/5 (log). `RETRIEVAL_CATALOG` is now on by default
 (decision 18). **Next**: a manual conversation on the dev branch (billed) to see cards and
-catalog at work; R4c's check run (billed) when the user says; R6's other defaults; Q1 (a corpus quality report, free) when the user says. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
+catalog at work; R4c's check run (billed) when the user says; R6's other defaults; Q1 (a corpus quality report, free) when the user says; R6b (local reranking, free) after R6a's relabelling. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
 still name 12 deleted fichas (they now count as misses); update them with R6a's blind
 relabelling. R4c's check run (billed, now on `draft-15`) when the user says; a manual
 conversation on the dev branch with `RETRIEVAL_CATALOG=true` to see cards and catalog at
@@ -297,6 +297,18 @@ chunks), read from the stored chunks without any Voyage call:
   few hundred thousand tokens at most: inside the free allowance; the user's OK). The
   go/no-go rule agreed in the brief, before the run. If go: the reranker in `search()`
   behind a setting (off by default), as its own step.
+- [ ] **R6b** Local reranking, an experiment (the user, 2026-12-06), brief first, **after
+  R6a's blind relabelling** (judged on the new labels, beside `rerank-2.5`). Local
+  cross-encoder variants in `scripts/compare_search.py` (still reads only) behind the same
+  reranker interface (pool split, scores per chunk), on onnxruntime (no torch), in an
+  optional dependency group. Candidates, licences and sizes confirmed in the brief:
+  `BAAI/bge-reranker-v2-m3` (~568M), `Alibaba-NLP/gte-multilingual-reranker-base` (~300M),
+  `Qwen/Qwen3-Reranker-0.6B` if it runs without torch; not `jina-reranker-v2-base-multilingual`
+  (non-commercial licence). Same metrics and decision 17's rule against `vector`; latency
+  per query on this machine's CPU reported. Free (no Voyage call for the reranks; the
+  query embeddings as before). Expectation: likely weaker than `rerank-2.5` in Spanish;
+  the gains are no cost, no free-tier 429s, wider pools. A go: the reranker in `search()`
+  behind a setting (off) as its own step; the server's CPU is unknown while D1 is parked.
 - [ ] **Q1** A corpus quality report, a measurement (the user, 2026-12-06), brief first.
   `scripts/corpus_report.py` (reads only, no billed call: the stored Markdown, chunks and
   vectors), per tenant: exact duplicates (documents sharing `content_hash`, identical
@@ -843,3 +855,10 @@ duplication and noise. Answer: duplication (near-twin chunks crowd the top-k) an
 noise matter most here, PII next, injection heuristics cheap, toxicity not worth it on a
 methods corpus; measure first with a read-only, free report, then decide on filters.
 Step Q1. No code, no billed call.
+
+### 2026-12-06 — R6b added to the plan (the user's ask)
+The user asked about a simple reranker that runs locally instead of Voyage. Answer:
+feasible beside R6a's variants; unlikely to beat `rerank-2.5` (itself a no-go on today's
+narrow labels), so measured after the blind relabelling; worth it for no cost, no 429s
+and wider pools, at the price of CPU latency and a model download. Step R6b. No code, no
+billed call.
