@@ -11,9 +11,10 @@ really uses (whatever `PROMPTS_VERSION` the files are at; the report records it)
 What it cannot see: anything after an accepted phase change (the turn would go on in the
 next phase; a fact recorded again there), anything across turns, and what retrieval finds
 (a phase that retrieves gets an empty knowledge block, as when nothing relevant is found).
-Two scenarios offer `search_knowledge` (`RETRIEVAL_MODE=model`), one without and one with
-the catalog of documents with a card (`RETRIEVAL_CATALOG`): the check sees the search call
-and its query; the runner answers it as a search that found nothing. The
+Phases that retrieve get an invented catalog of documents with a card, as the engine's
+default (`RETRIEVAL_CATALOG`) shows the real one. Two scenarios offer `search_knowledge`
+(`RETRIEVAL_MODE=model`), one without and one with the catalog: the check sees the search
+call and its query; the runner answers it as a search that found nothing. The
 cases are invented, in Spanish, like the users; small samples on tool-calling discipline,
 not a measure of the copilot's quality.
 
@@ -161,9 +162,11 @@ CHECK_TODAY = date(2026, 11, 12)
 CHECK_TIMEZONE = "Europe/Madrid"
 _CASE_ID = UUID("00000000-0000-4000-8000-00000000c0de")
 _DEFAULTS = ConversationSettings.model_fields
-# The engine's defaults: facts cut to this length, retrieval only in these phases.
+# The engine's defaults: facts cut to this length, retrieval only in these phases, and
+# whether those phases show the catalog.
 FIELD_MAX_CHARS: int = _DEFAULTS["field_max_chars"].default
 RETRIEVAL_PHASES: tuple[str, ...] = tuple(_DEFAULTS["retrieval_phases"].default)
+RETRIEVAL_CATALOG: bool = _DEFAULTS["retrieval_catalog"].default
 # The prompt version the files are at (the default of PROMPTS_VERSION).
 PROMPTS_VERSION: str = _DEFAULTS["prompts_version"].default
 
@@ -231,8 +234,11 @@ def _system(
 ) -> str:
     """The engine's system prompt for this case state, on `CHECK_TODAY`; `search_tool` and
     `catalog` as the engine passes them with `RETRIEVAL_MODE=model` and
-    `RETRIEVAL_CATALOG`."""
+    `RETRIEVAL_CATALOG`. `catalog` None: the engine's default (the invented catalog in the
+    phases that retrieve); `()`: none."""
     retrieves = snapshot.case.state in RETRIEVAL_PHASES
+    if catalog is None:
+        catalog = _CATALOG if RETRIEVAL_CATALOG and retrieves else ()
     return build_system_prompt(
         prompts,
         snapshot,
@@ -822,7 +828,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
                 (
                     "analyse_method_search",
                     "Analizar: buscar una plantilla de AYO por su sigla, sin catálogo",
-                    None,
+                    (),
                 ),
                 (
                     "analyse_method_search_catalog",

@@ -201,8 +201,15 @@ def test_the_search_pair_differs_only_by_the_catalog() -> None:
     # A later call is rebuilt with the same options.
     assert with_catalog.system_for is not None and with_catalog.snapshot is not None
     assert with_catalog.system_for(with_catalog.snapshot) == with_catalog.system
-    # No other scenario offers the search or the catalog.
+    # No other scenario offers the search; the catalog follows the engine's default
+    # (RETRIEVAL_CATALOG on): every other scenario of a retrieval phase shows it.
     for scenario in SCENARIOS:
         if scenario.id not in SEARCH_SCENARIOS:
             assert "search_knowledge" not in scenario.tool_names
-            assert CATALOG_INTRO not in scenario.system
+            shown = scenario.phase in RETRIEVAL_PHASES
+            assert (CATALOG_INTRO in scenario.system) is shown, scenario.id
+            assert CATALOG_SEARCH_HINT not in scenario.system
+    assert {s.id for s in SCENARIOS if s.phase in RETRIEVAL_PHASES} >= {
+        "analyse_validated_cause",
+        "analyse_single_test",
+    }

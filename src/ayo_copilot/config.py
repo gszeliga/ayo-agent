@@ -217,9 +217,9 @@ class ConversationSettings(BaseSettings):
     # "model" mode: searches per turn, at most.
     retrieval_max_searches: int = Field(default=2, ge=1, le=5)
     # F3: a catalog of the documents with a card (title, topic, when to use it) in the
-    # cached part of the system prompt, in the phases of `retrieval_phases`. Off until a
-    # comparison shows it helps (decision 4's rule for new defaults).
-    retrieval_catalog: bool = False
+    # cached part of the system prompt, in the phases of `retrieval_phases`. On since the
+    # catalog pair's run (decision 18 in plans/retrieval-progress.md).
+    retrieval_catalog: bool = True
     # Searched with the case's own tenant: the shared knowledge (AYO's method).
     common_tenant: str = "ayo"
     # Messages of the current phase sent to the model, at most.

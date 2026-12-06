@@ -50,7 +50,7 @@ curl -s http://127.0.0.1:8000/copilot/sessions/$SESSION -H "X-API-Key: $ADMIN_AP
   characters; empty fields are left out. The model is told to follow a card on how to use
   its document. A card whose stored fields no longer validate is skipped (a warning with
   its `doc_id`); the turn's log line counts the cards shown (`cards=`).
-- With `RETRIEVAL_CATALOG=true` (default `false`), calls in `RETRIEVAL_PHASES` also get a
+- With `RETRIEVAL_CATALOG=true` (the default), calls in `RETRIEVAL_PHASES` also get a
   catalog of the knowledge base in the system prompt's cached part, after the glossary:
   one line per document of the case's tenant and `COMMON_TENANT` with a card (title, file,
   `topic` cut to 160 characters, `retrieve_when` to 300), sorted by title, at most 80 (a

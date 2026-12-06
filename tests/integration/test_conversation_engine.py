@@ -805,6 +805,22 @@ def test_the_catalog_is_read_once_and_shown_in_the_retrieval_phases(
     assert not any("sellado" in m for m in messages)
 
 
+def test_the_catalog_is_on_by_default(
+    db_pool: ConnectionPool, catalog_spy: list[list[str]]
+) -> None:
+    problem_id = new_case(db_pool)
+    advance_case(db_pool, problem_id, "analyse")
+    store_chunks(db_pool, "ayo", ["Guía de sellado: comprueba las mordazas al inicio del turno."])
+    put_card(db_pool, make_doc_id("ayo", "ayo-guia.md"), source_key="ficha.md", markdown=FICHA)
+    llm = FakeLLMProvider([text_response("Veamos.")])
+
+    make_engine(db_pool, llm).handle_turn(problem_id, "Hay fugas")
+
+    assert SETTINGS.retrieval_catalog is True
+    assert catalog_spy == [[TENANT, "ayo"]]
+    assert "- «Guía de ayo» (ayo-guia.md)" in llm.calls[0].system.cached
+
+
 def test_no_catalog_when_the_setting_is_off(
     db_pool: ConnectionPool, catalog_spy: list[list[str]], caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -814,8 +830,9 @@ def test_no_catalog_when_the_setting_is_off(
     put_card(db_pool, make_doc_id("ayo", "ayo-guia.md"), source_key="ficha.md", markdown=FICHA)
     llm = FakeLLMProvider([text_response("Veamos.")])
     caplog.set_level(logging.INFO)
+    settings = make_settings(retrieval_catalog=False)
 
-    make_engine(db_pool, llm).handle_turn(problem_id, "Hay fugas")
+    make_engine(db_pool, llm, settings=settings).handle_turn(problem_id, "Hay fugas")
 
     assert catalog_spy == []
     assert "<catalogo>" not in llm.calls[0].system

@@ -13,8 +13,9 @@ R4b-1a, R4c (code, `draft-13`), F1 (cards), F2 (the card next to retrieved chunk
 `draft-14`) and F3 (the catalog, behind `RETRIEVAL_CATALOG`, off; `draft-15`) are done.
 F3b (the 16 ficha documents deleted from the dev branch, 2026-12-06) is done too.
 The catalog pair of `ayo-llm-check` scenarios is done too and was run (2026-12-06): the
-catalog took both models from 0/5 to 5/5 (log). **Next**: whether `RETRIEVAL_CATALOG`
-becomes the default (R6; the user's call), and a manual conversation with it on (billed). Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
+catalog took both models from 0/5 to 5/5 (log). `RETRIEVAL_CATALOG` is now on by default
+(decision 18). **Next**: a manual conversation on the dev branch (billed) to see cards and
+catalog at work; R4c's check run (billed) when the user says; R6's other defaults. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
 still name 12 deleted fichas (they now count as misses); update them with R6a's blind
 relabelling. R4c's check run (billed, now on `draft-15`) when the user says; a manual
 conversation on the dev branch with `RETRIEVAL_CATALOG=true` to see cards and catalog at
@@ -143,6 +144,13 @@ chunks), read from the stored chunks without any Voyage call:
     75) and improves the first expected rank in more queries than it worsens; latency is
     reported, not judged. A go: the reranker in `search()` behind a setting (off), its own
     step, and F4a and decision 8 looked at again. A no-go closes R6a.
+18. **The catalog is on by default** (the user, 2026-12-06, option A of the brief):
+    `RETRIEVAL_CATALOG=true`, in both retrieval modes, after the catalog pair's run (0/5
+    without, 5/5 with, on DeepSeek V4.1 Flash and Haiku 5.5). Measured in `model` mode
+    only; in `engine` mode it only tells the model what exists (~1.6k cached tokens a call
+    in the retrieval phases), accepted for one setting without a rule between two, and
+    since R6 plans `model` as the default. No `PROMPTS_VERSION` bump (`draft-15` holds the
+    text); the log line's `catalog=N` tells turns apart.
 
 ## Plan (one commit per step, brief first, stop after each)
 - [x] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
@@ -280,7 +288,7 @@ chunks), read from the stored chunks without any Voyage call:
   go/no-go rule agreed in the brief, before the run. If go: the reranker in `search()`
   behind a setting (off by default), as its own step.
 - [ ] **R6** Decide: the default `RETRIEVAL_MODE`, `RETRIEVAL_PHASES` (today only
-  `analyse`), a threshold, reranking. Each a small step of its own, after R3-R5.
+  `analyse`), a threshold, reranking. Done: `RETRIEVAL_CATALOG` on (decision 18). Each a small step of its own, after R3-R5.
   Proposed default after the runs: `model` (`engine` adds ~35% prompt cost and noise).
 
 ## Open items
@@ -759,3 +767,13 @@ chunks), read from the stored chunks without any Voyage call:
   searches that can find the document. It is one invented case built for that effect;
   it says nothing yet on cost or noise in real conversations, nor on searches for
   textbook methods (where the models already did well, R4c).
+
+### 2026-12-06 — The catalog on by default (decision 18)
+- `RETRIEVAL_CATALOG` defaults to `true` (`config.py`, `.env.example`,
+  `docs/configuration.md`, `docs/copilot.md`); the user's `.env` already had it on.
+- `ayo-llm-check`: the scenarios follow the engine's default, so the other two `analyse`
+  scenarios (`analyse_validated_cause`, `analyse_single_test`) now carry the invented
+  catalog; their prompts change (compare runs on the same `prompts_sha256`), ids do not.
+  The pair keeps its explicit setting (`()` for none).
+- Tests: the config default and `false` from the environment; the engine with default
+  settings reads and shows the catalog, with `false` neither.

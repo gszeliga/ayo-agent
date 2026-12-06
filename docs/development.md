@@ -154,7 +154,7 @@ and a rejected transition comes back with the engine's result. Their system prom
 **the engine's own**, built from its prompt files (`conversation/prompts/`, at whatever
 `PROMPTS_VERSION` they are) for a case state held in memory, on a fixed date
 (2026-11-12) so the calendar is the same every run; analyse gets the empty knowledge
-block. Each run is one turn, as the engine plays it: when the model calls tools, they run
+block and, as the engine's default `RETRIEVAL_CATALOG=true`, an invented catalog. Each run is one turn, as the engine plays it: when the model calls tools, they run
 on a copy of the case (the engine's own handlers), the results go back and the model is
 called again with the prompt rebuilt, until it answers without tools (at most 6 calls,
 the engine's `MAX_TOOL_ROUNDS` default). The verdict covers every tool call of the turn
