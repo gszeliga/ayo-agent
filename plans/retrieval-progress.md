@@ -286,6 +286,14 @@ chunks), read from the stored chunks without any Voyage call:
   go/no-go rule in the brief. Billed: one embedding pass of the knowledge base per variant
   (cents or the free allowance; slow on the free tier's 429s; the user's OK). Can share
   F4a's in-memory scoring code. A go: the chunker change in R4 (`CHUNKER_VERSION` bump).
+  **Per shape** (the user, 2026-12-06): the documents grouped by Q1's shapes and the
+  variants scored per group, so the outcome can be a strategy per shape (e.g. slides as
+  units, merged up to a size, for decks; bigger chunks for prose; tables split by rows
+  with the header row repeated in each chunk). The shape is detected from the Markdown,
+  not the original extension (the server only gets Markdown, and many PDFs are exported
+  decks); a `source_format` upload field only if detection proves unreliable (an API
+  change). Shipped in R4: the shape's profile counts in the chunker descriptor, so a
+  changed profile reprocesses the document. Q1 first (shapes counted).
 - [ ] **C2** Small-to-big retrieval (hierarchical, at retrieval; the user, 2026-12-06),
   brief first. Search stays on today's chunks; each kept chunk is expanded, in the
   reference block, to its neighbours or to its section's chunks (`chunk_index` and
@@ -348,7 +356,10 @@ chunks), read from the stored chunks without any Voyage call:
   table-of-contents and table-only chunks, OCR-garbage ratios); PII counts by type
   (regexes for emails, phones, DNI/NIE, IBAN; Presidio with a Spanish model only if the
   brief agrees on the dependency, in an optional group); phrases addressed to a model
-  (prompt-injection heuristics). Console: `doc_id`, chunk index and counts only; the
+  (prompt-injection heuristics); each document's shape (deck-like, prose, table-heavy;
+  from the Markdown: average section length, the share of table lines, `<!-- image -->`
+  placeholders; the rule in the brief), to see whether per-shape chunking (C1) is worth
+  it. Console: `doc_id`, chunk index and counts only; the
   report in `eval/corpus/` (git-ignored: it names documents). No toxicity classifier (a
   methods corpus). Filters (at upload or in search) only after the numbers, each a step of
   its own.
@@ -930,3 +941,10 @@ neighbours or section from the stored `chunk_index` and `heading`, no re-embeddi
 cards (F2) are already the document level; summary trees are overkill for 34 documents.
 Its own step since it is judged on answers, not rankings. Step C2. No code, no billed
 call.
+
+### 2026-12-06 — Chunking per document shape, folded into Q1 and C1 (the user's ask)
+The user suggested different chunkers for different formats. Answer: worth it, but by
+the Markdown's shape (deck-like, prose, table-heavy), not the file extension: the
+server only gets Markdown and many PDFs are exported decks. Q1 counts the shapes; C1
+scores its variants per shape, so the result can be a strategy per shape, shipped in R4.
+No new step, no code, no billed call.
