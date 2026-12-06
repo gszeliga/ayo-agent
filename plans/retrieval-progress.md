@@ -11,9 +11,11 @@ vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are
 (decision 8), and the fichas become document cards (decisions 9-13, steps F1-F5). R1-R3,
 R4b-1a, R4c (code, `draft-13`), F1 (cards), F2 (the card next to retrieved chunks,
 `draft-14`) and F3 (the catalog, behind `RETRIEVAL_CATALOG`, off; `draft-15`) are done.
-**Next**: **F3b** (remove the ficha documents from the dev branch: a deletion, the user's
-OK) and an `ayo-llm-check` scenario on the catalog (a method listed in it is searched by
-name). R4c's check run (billed, now on `draft-15`) when the user says; a manual
+F3b (the 16 ficha documents deleted from the dev branch, 2026-12-06) is done too.
+**Next**: an `ayo-llm-check` scenario on the catalog (a method listed in it is searched
+by name). Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
+still name 12 deleted fichas (they now count as misses); update them with R6a's blind
+relabelling. R4c's check run (billed, now on `draft-15`) when the user says; a manual
 conversation on the dev branch with `RETRIEVAL_CATALOG=true` to see cards and catalog at
 work (billed).
 **To continue R6a** (reranking; decisions 16-17): the 2026-12-05 run was a no-go by the
@@ -225,7 +227,7 @@ chunks), read from the stored chunks without any Voyage call:
 - [x] **F3** A catalog of the knowledge base in the cached prompt: one line per document
   with a card (title, topic, when to retrieve it), ~1.5-2.5k tokens. `PROMPTS_VERSION`
   bump.
-- [ ] **F3b** Remove the ficha documents from the knowledge base (after F2 and F3, once
+- [x] **F3b** Remove the ficha documents from the knowledge base (after F2 and F3, once
   their content reaches the copilot through the cards). List the `Ficha…` source keys of
   tenant `ayo` on the dev branch and check each has its card (the A3 form's ficha has
   none: wrong anyway, decision 12); then a bulk delete (UI or `POST
@@ -699,3 +701,18 @@ chunks), read from the stored chunks without any Voyage call:
   (`read_catalog`: tenants, order, a stale card, no card; engine: shown in analyse after
   a hop and not in challenge, read once, the same cached part in two calls, `catalog=1`,
   no content in the log; off: no read, `catalog=0`).
+
+### 2026-12-06 — F3b: the ficha documents deleted from the dev branch
+- Listed read-only first: 16 documents of tenant `ayo` named "Ficha…" (408 chunks; none
+  in another tenant). 15 have their card on the original document (the card's
+  `source_key` is the ficha's file name); the A3 form's ficha
+  (`Ficha - OPSFRM-10-ARL Rev. 1 A3 Problem Solving Form - Master.md`) has none, being a
+  copy of the 8D Report's text (decision 12), so it went too.
+- With the user's OK: one `POST /admin/documents/delete` with the 16 `doc_id`s, through
+  the API run locally against the dev branch (schema 0006 current): 16 deleted, none
+  missing. After: tenant `ayo` has 34 documents and 3,069 chunks (was 50 and 3,477),
+  no "Ficha" document, 15 cards. No billed call.
+- Old traces keep the deleted `doc_id`s (shown as deleted documents in the inspector).
+- `eval/retrieval/queries.json` (git-ignored) still names 12 fichas as expected
+  documents: to update before the next `compare_search.py` run (with R6a's blind
+  relabelling; billed, the user's call), as the plan asks.
