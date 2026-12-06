@@ -12,10 +12,9 @@ vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are
 R4b-1a, R4c (code, `draft-13`), F1 (cards), F2 (the card next to retrieved chunks,
 `draft-14`) and F3 (the catalog, behind `RETRIEVAL_CATALOG`, off; `draft-15`) are done.
 F3b (the 16 ficha documents deleted from the dev branch, 2026-12-06) is done too.
-The catalog pair of `ayo-llm-check` scenarios is done too (2026-12-06). **Next**: a
-billed check run of the pair (`--scenarios analyse_method_search,analyse_method_search_catalog`;
-the user's call, cost first) to see whether the catalog helps, then whether
-`RETRIEVAL_CATALOG` becomes the default (R6). Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
+The catalog pair of `ayo-llm-check` scenarios is done too and was run (2026-12-06): the
+catalog took both models from 0/5 to 5/5 (log). **Next**: whether `RETRIEVAL_CATALOG`
+becomes the default (R6; the user's call), and a manual conversation with it on (billed). Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
 still name 12 deleted fichas (they now count as misses); update them with R6a's blind
 relabelling. R4c's check run (billed, now on `draft-15`) when the user says; a manual
 conversation on the dev branch with `RETRIEVAL_CATALOG=true` to see cards and catalog at
@@ -739,3 +738,24 @@ chunks), read from the stored chunks without any Voyage call:
   to filter by); its detail then names only the tool, the argument and the needles.
 - `docs/development.md`: 21 scenarios, the pair and how to run it alone.
 - No billed call.
+
+### 2026-12-06 — The catalog pair, run (billed, the user's OK)
+- `ayo-llm-check run --models deepseek/deepseek-v4.1-flash-1017,anthropic/claude-haiku-5.5
+  --scenarios analyse_method_search,analyse_method_search_catalog --runs 5`, `draft-15`:
+  20 runs, 39 calls, no errors, ~$0.011 in all (reported). Report
+  `eval/llm/20261206T130550Z.json` (git-ignored).
+
+  | Scenario | DeepSeek V4.1 Flash | Claude Haiku 5.5 |
+  |---|---|---|
+  | `analyse_method_search` (no catalog) | 0/5 | 0/5 |
+  | `analyse_method_search_catalog` | 5/5 | 5/5 |
+
+- Without the catalog both models searched (but once for Haiku), with a query that never
+  named validation: the acronym alone, as the scenario expected (a model cannot know
+  "FVC"). With it, every query named the document's subject. No query held case data,
+  with or without. 0/5 against 5/5 is outside each other's 95% intervals (0-43% vs
+  57-100%).
+- What it shows and what not: the catalog lets the model turn AYO's own names into
+  searches that can find the document. It is one invented case built for that effect;
+  it says nothing yet on cost or noise in real conversations, nor on searches for
+  textbook methods (where the models already did well, R4c).

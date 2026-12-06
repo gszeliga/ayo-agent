@@ -24,8 +24,9 @@ working rules, update this file in that step's commit.
   `draft-15`). F3b done (the 16 ficha documents deleted
   on the dev branch: tenant `ayo` has 34 documents, 15 cards). A pair of `ayo-llm-check`
   scenarios on the catalog is done (`analyse_method_search[_catalog]`, 21 scenarios).
-  **Next: a billed check run of the pair (the user's call); R4c's check run (billed) when
-  the user says.** The retrieval
+  Its billed run (2026-12-06): the catalog took DeepSeek and Haiku from 0/5 to 5/5.
+  **Next: whether `RETRIEVAL_CATALOG` becomes the default (R6, the user's call); R4c's
+  check run (billed) when the user says.** The retrieval
   labels still name deleted fichas: relabel before any `compare_search.py` run. R6a run (2026-12-05):
   no-go by decision 17's rule, but the labels are too narrow: to continue, a blind,
   broader relabelling of the queries, then a rerun ("Next" in the plan). Then F4a
