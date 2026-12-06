@@ -15,7 +15,7 @@ F3b (the 16 ficha documents deleted from the dev branch, 2026-12-06) is done too
 The catalog pair of `ayo-llm-check` scenarios is done too and was run (2026-12-06): the
 catalog took both models from 0/5 to 5/5 (log). `RETRIEVAL_CATALOG` is now on by default
 (decision 18). **Next**: a manual conversation on the dev branch (billed) to see cards and
-catalog at work; R4c's check run (billed) when the user says; R6's other defaults; Q1 (a corpus quality report, free) when the user says; R6b (local reranking, free) after R6a's relabelling; C1 (chunking strategies, billed) after the relabelling, before R4/F4; R7 (a document filter on `search_knowledge`, free to build) when the user says. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
+catalog at work; R4c's check run (billed) when the user says; R6's other defaults; Q1 (a corpus quality report, free) when the user says; R6b (local reranking, free) after R6a's relabelling; C1 (chunking strategies, billed) after the relabelling, before R4/F4; R7 (a document filter on `search_knowledge`, free to build) when the user says; C2 (small-to-big retrieval, free to build, billed to judge) when the user says. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
 still name 12 deleted fichas (they now count as misses); update them with R6a's blind
 relabelling. R4c's check run (billed, now on `draft-15`) when the user says; a manual
 conversation on the dev branch with `RETRIEVAL_CATALOG=true` to see cards and catalog at
@@ -286,6 +286,20 @@ chunks), read from the stored chunks without any Voyage call:
   go/no-go rule in the brief. Billed: one embedding pass of the knowledge base per variant
   (cents or the free allowance; slow on the free tier's 429s; the user's OK). Can share
   F4a's in-memory scoring code. A go: the chunker change in R4 (`CHUNKER_VERSION` bump).
+- [ ] **C2** Small-to-big retrieval (hierarchical, at retrieval; the user, 2026-12-06),
+  brief first. Search stays on today's chunks; each kept chunk is expanded, in the
+  reference block, to its neighbours or to its section's chunks (`chunk_index` and
+  `heading` are stored: one SQL read, no re-chunking, no re-embedding, no migration).
+  Behind a setting, off by default. To settle in the brief: neighbours (±N) or the whole
+  section (the same heading path); a character budget per expansion and per reference
+  block, with R1's cap per document; overlapping expansions of two hits merged once; the
+  card (F2) still once before a document's first chunk; how R7's filtered search uses it.
+  Measured on the copilot's answers, not on rankings (`compare_search.py` cannot see it):
+  `ayo-llm-check` scenarios (a method question whose answer spans two chunks) and the
+  manual scripts, with the setting off and on (billed, the user's OK). Prompt cost per
+  turn reported (the reference block is in the uncached part). Weighed with C1: bigger
+  chunks ship in R4's re-embedding, this without one. Not planned: summary trees
+  (RAPTOR-style), the cards cover the document level.
 - [ ] **F4** The card's topic and tags in each chunk's embedded text (contextual
   embeddings): with R4, one `CHUNKER_VERSION` bump, one billed re-embedding; the card
   then counts in the embedding signature. Measured with `compare_search.py` before and
@@ -908,3 +922,11 @@ model decides when to search and writes the query in `model` mode, the catalog r
 up to two searches a turn); a separate layer would add a model call per turn to redo
 that. The gap: the model can pick a document from the catalog but cannot search inside
 it. The user wants that narrowing: step R7. No code, no billed call.
+
+### 2026-12-06 — C2 added to the plan (the user's ask)
+The user asked whether a hierarchical chunker is worth considering. Answer: in its cheap
+form, small-to-big at retrieval: search on today's chunks, expand each hit to its
+neighbours or section from the stored `chunk_index` and `heading`, no re-embedding. The
+cards (F2) are already the document level; summary trees are overkill for 34 documents.
+Its own step since it is judged on answers, not rankings. Step C2. No code, no billed
+call.
