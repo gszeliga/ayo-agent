@@ -15,7 +15,7 @@ F3b (the 16 ficha documents deleted from the dev branch, 2026-12-06) is done too
 The catalog pair of `ayo-llm-check` scenarios is done too and was run (2026-12-06): the
 catalog took both models from 0/5 to 5/5 (log). `RETRIEVAL_CATALOG` is now on by default
 (decision 18). **Next**: a manual conversation on the dev branch (billed) to see cards and
-catalog at work; R4c's check run (billed) when the user says; R6's other defaults. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
+catalog at work; R4c's check run (billed) when the user says; R6's other defaults; Q1 (a corpus quality report, free) when the user says. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
 still name 12 deleted fichas (they now count as misses); update them with R6a's blind
 relabelling. R4c's check run (billed, now on `draft-15`) when the user says; a manual
 conversation on the dev branch with `RETRIEVAL_CATALOG=true` to see cards and catalog at
@@ -297,6 +297,20 @@ chunks), read from the stored chunks without any Voyage call:
   few hundred thousand tokens at most: inside the free allowance; the user's OK). The
   go/no-go rule agreed in the brief, before the run. If go: the reranker in `search()`
   behind a setting (off by default), as its own step.
+- [ ] **Q1** A corpus quality report, a measurement (the user, 2026-12-06), brief first.
+  `scripts/corpus_report.py` (reads only, no billed call: the stored Markdown, chunks and
+  vectors), per tenant: exact duplicates (documents sharing `content_hash`, identical
+  normalized chunk text across documents); near-duplicates (chunk pairs of different
+  documents above a cosine threshold, exact over the stored vectors; optionally shingle
+  Jaccard on the text), per document the share of chunks with a near-twin; noise (R1's
+  `is_low_content` reused, lines repeated across many chunks such as page headers,
+  table-of-contents and table-only chunks, OCR-garbage ratios); PII counts by type
+  (regexes for emails, phones, DNI/NIE, IBAN; Presidio with a Spanish model only if the
+  brief agrees on the dependency, in an optional group); phrases addressed to a model
+  (prompt-injection heuristics). Console: `doc_id`, chunk index and counts only; the
+  report in `eval/corpus/` (git-ignored: it names documents). No toxicity classifier (a
+  methods corpus). Filters (at upload or in search) only after the numbers, each a step of
+  its own.
 - [ ] **R6** Decide: the default `RETRIEVAL_MODE`, `RETRIEVAL_PHASES` (today only
   `analyse`), a threshold, reranking. Done: `RETRIEVAL_CATALOG` on (decision 18). Each a small step of its own, after R3-R5.
   Proposed default after the runs: `model` (`engine` adds ~35% prompt cost and noise).
@@ -823,3 +837,9 @@ chunks), read from the stored chunks without any Voyage call:
   item, empty items; the intro sentence; no file in the catalog. Full suite and ruff green.
   No billed call.
 
+### 2026-12-06 — Q1 added to the plan (the user's ask)
+The user asked about filtering documents (toxicity, PII, poisoning) and measuring
+duplication and noise. Answer: duplication (near-twin chunks crowd the top-k) and docling
+noise matter most here, PII next, injection heuristics cheap, toxicity not worth it on a
+methods corpus; measure first with a read-only, free report, then decide on filters.
+Step Q1. No code, no billed call.
