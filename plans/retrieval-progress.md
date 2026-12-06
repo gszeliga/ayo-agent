@@ -15,7 +15,7 @@ F3b (the 16 ficha documents deleted from the dev branch, 2026-12-06) is done too
 The catalog pair of `ayo-llm-check` scenarios is done too and was run (2026-12-06): the
 catalog took both models from 0/5 to 5/5 (log). `RETRIEVAL_CATALOG` is now on by default
 (decision 18). **Next**: a manual conversation on the dev branch (billed) to see cards and
-catalog at work; R4c's check run (billed) when the user says; R6's other defaults; Q1 (a corpus quality report, free) when the user says; R6b (local reranking, free) after R6a's relabelling; C1 (chunking strategies, billed) after the relabelling, before R4/F4. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
+catalog at work; R4c's check run (billed) when the user says; R6's other defaults; Q1 (a corpus quality report, free) when the user says; R6b (local reranking, free) after R6a's relabelling; C1 (chunking strategies, billed) after the relabelling, before R4/F4; R7 (a document filter on `search_knowledge`, free to build) when the user says. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
 still name 12 deleted fichas (they now count as misses); update them with R6a's blind
 relabelling. R4c's check run (billed, now on `draft-15`) when the user says; a manual
 conversation on the dev branch with `RETRIEVAL_CATALOG=true` to see cards and catalog at
@@ -338,6 +338,21 @@ chunks), read from the stored chunks without any Voyage call:
   report in `eval/corpus/` (git-ignored: it names documents). No toxicity classifier (a
   methods corpus). Filters (at upload or in search) only after the numbers, each a step of
   its own.
+- [ ] **R7** A document filter on `search_knowledge` (the user, 2026-12-06), brief first:
+  narrowing a search to a document of interest the model picked from the catalog. An
+  optional `document` argument next to `query`; the engine resolves it to a `doc_id` and
+  passes `doc_ids` to `search()` (already supported; exact filtered search, ADR 0002). No
+  migration, no re-embedding. To settle in the brief: how the model names the document
+  (the catalog shows titles only, decision 19 and T24: an exact catalog title resolved by
+  the engine, or a short id per catalog line, which changes the cached prompt); a name
+  that matches no catalog document (a refusal code in `argument_errors`, or a search of
+  the whole base with a note); R1's `RETRIEVAL_MAX_PER_DOCUMENT` (2) lifted inside a
+  filtered search, or the filter returns two chunks at most; only documents with a card
+  are in the catalog (15 of 34), so only they can be targeted. The filter in the turn's
+  trace and the inspector (a title, not customer text). `PROMPTS_VERSION` bump (the tool
+  description and the catalog hint); an `ayo-llm-check` scenario (a method question
+  searched within its document; new id). Checked with the scenarios' billed run when the
+  user says.
 - [ ] **R6** Decide: the default `RETRIEVAL_MODE`, `RETRIEVAL_PHASES` (today only
   `analyse`), a threshold, reranking. Done: `RETRIEVAL_CATALOG` on (decision 18). Each a small step of its own, after R3-R5.
   Proposed default after the runs: `model` (`engine` adds ~35% prompt cost and noise).
@@ -886,3 +901,10 @@ chunking's published gains are mixed on structured documents and the converted s
 decks suit it poorly; bigger chunks and merging slide sections are likelier levers.
 Measured together, with a size-neutral metric, before the one re-embedding. Step C1. No
 code, no billed call.
+
+### 2026-12-06 — R7 added to the plan (the user's ask)
+The user asked about a query understanding layer. Answer: most of it is in place (the
+model decides when to search and writes the query in `model` mode, the catalog routes,
+up to two searches a turn); a separate layer would add a model call per turn to redo
+that. The gap: the model can pick a document from the catalog but cannot search inside
+it. The user wants that narrowing: step R7. No code, no billed call.
