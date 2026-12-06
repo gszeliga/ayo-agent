@@ -27,8 +27,10 @@ working rules, update this file in that step's commit.
   Its billed run (2026-12-06): the catalog took DeepSeek and Haiku from 0/5 to 5/5.
   `RETRIEVAL_CATALOG` is on by default (decision 18). T24 done (2026-12-06; a helping
   colleague's voice, documents named only when asked; decision 49 in
-  `plans/chat-progress.md`, `draft-16`, 22 scenarios). Manual scripts: `eval/scripts/`. **Next: the manual scripts on
-  `draft-16` (billed; the user's run on `draft-15` is the baseline); R4c's check run (billed) when the user says.** The retrieval
+  `plans/chat-progress.md`, `draft-16`, 22 scenarios). Manual scripts: `eval/scripts/`.
+  F2b done (2026-12-06; key ideas, guide questions and typical errors in the card excerpt,
+  no file in the catalog; decision 19, `draft-17`). **Next: the manual scripts on
+  `draft-17` (billed; the user's run on `draft-15` is the baseline); R4c's check run (billed) when the user says.** The retrieval
   labels still name deleted fichas: relabel before any `compare_search.py` run. R6a run (2026-12-05):
   no-go by decision 17's rule, but the labels are too narrow: to continue, a blind,
   broader relabelling of the queries, then a rerun ("Next" in the plan). Then F4a

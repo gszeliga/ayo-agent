@@ -1,6 +1,6 @@
 # Novice supervisor
 
-Written for `draft-16` (first version on `draft-15`). A new shift lead: knows the plant, not the methods. Asked by the
+Written for `draft-17` (first version on `draft-15`). A new shift lead: knows the plant, not the methods. Asked by the
 plant manager to "hacer un 8D" without knowing what it is; mixes two problems, takes
 opinions for evidence, gives dates loosely, slips into English now and then. Checks the
 catalog and cards from a naive question, and that the copilot sorts out a messy start.

@@ -47,15 +47,19 @@ curl -s http://127.0.0.1:8000/copilot/sessions/$SESSION -H "X-API-Key: $ADMIN_AP
   or asks for material (a template, an example); the turn trace keeps what was retrieved.
   A retrieved document with a card ([knowledge-base.md](knowledge-base.md#document-cards)) shows an
   excerpt of it once in the reference block, right before its first chunk: what it is
-  (`summary`), how to apply it (`apply_how`), what it does not cover (`not_covered`) and
-  what is only illustrative (`illustrative`), each field on one line, at most 400
-  characters; empty fields are left out. The model is told to follow a card on how to use
-  its document. A card whose stored fields no longer validate is skipped (a warning with
+  (`summary`), its key ideas (`key_ideas`, whole items joined with " · " while they fit,
+  then " · …"), how to apply it (`apply_how`), guide questions (`guide_questions`),
+  typical errors (`typical_errors`), what it does not cover (`not_covered`) and what is
+  only illustrative (`illustrative`), each field on one line, at most 400 characters;
+  empty fields are left out. The model is told to follow a card on how to use its
+  document, and to use its guide questions and typical errors in its own words, one at a
+  time and only when they fit the case, never as a list. A card whose stored fields no longer validate is skipped (a warning with
   its `doc_id`); the turn's log line counts the cards shown (`cards=`).
 - With `RETRIEVAL_CATALOG=true` (the default), calls in `RETRIEVAL_PHASES` also get a
   catalog of the knowledge base in the system prompt's cached part, after the glossary:
-  one line per document of the case's tenant and `COMMON_TENANT` with a card (title, file,
-  `topic` cut to 160 characters, `retrieve_when` to 300), sorted by title, at most 80 (a
+  one line per document of the case's tenant and `COMMON_TENANT` with a card (title, or
+  the file only when there is no title; `topic` cut to 160 characters, `retrieve_when` to
+  300), sorted by title, at most 80 (a
   last line counts the rest), inside `<catalogo>` as data. It tells the model what the
   knowledge base holds; it is not content (the model uses the retrieved fragments), and
   with `search_knowledge` the guidance adds that a method in the catalog is searched by
@@ -291,4 +295,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-16 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-17 files=8 sha256=...`), so an edit without a bump shows.

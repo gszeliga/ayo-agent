@@ -795,7 +795,7 @@ def test_the_catalog_is_read_once_and_shown_in_the_retrieval_phases(
 
     challenge, *analyse = llm.calls
     assert "<catalogo>" not in challenge.system
-    line = "- «Guía de ayo» (ayo-guia.md) · tema: Control del sellado de bolsas en envasado"
+    line = "- «Guía de ayo» · tema: Control del sellado de bolsas en envasado"
     for call in analyse:
         assert line in call.system.cached
     assert analyse[0].system.cached == analyse[1].system.cached
@@ -818,7 +818,7 @@ def test_the_catalog_is_on_by_default(
 
     assert SETTINGS.retrieval_catalog is True
     assert catalog_spy == [[TENANT, "ayo"]]
-    assert "- «Guía de ayo» (ayo-guia.md)" in llm.calls[0].system.cached
+    assert "- «Guía de ayo» · tema:" in llm.calls[0].system.cached
 
 
 def test_no_catalog_when_the_setting_is_off(

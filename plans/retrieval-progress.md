@@ -152,6 +152,16 @@ chunks), read from the stored chunks without any Voyage call:
     since R6 plans `model` as the default. No `PROMPTS_VERSION` bump (`draft-15` holds the
     text); the log line's `catalog=N` tells turns apart.
 
+19. **F2b: three more card fields next to retrieved chunks; no file in the catalog**
+    (agreed 2026-12-06). `key_ideas`, `guide_questions` and `typical_errors` join the card
+    excerpt (all 15 cards fill them; they are long: averages of 1,271, 662 and 407
+    characters), each cut to 400 like the others; `key_ideas` keeps whole items and ends
+    with " · …" when some are left out. The reference intro says to use guide questions and
+    typical errors in its own words, one at a time, when they fit, never as a list (T24's
+    voice, decision 49 in `plans/chat-progress.md`). Cost: up to ~1,200 more characters per
+    card shown, outside the cached part. The catalog shows the title only (the file stands
+    in for a missing title), so the model sees no file names to repeat (T24). `draft-17`.
+
 ## Plan (one commit per step, brief first, stop after each)
 - [x] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
   `select_chunks(results, top_k, max_per_document)` and `is_low_content(text)` (after
@@ -795,3 +805,21 @@ chunks), read from the stored chunks without any Voyage call:
   product question for the user.
 - `eval/scripts/README.md`: both in the table; personas and **(new)** under "Writing one".
 - Not run yet (billed).
+
+### 2026-12-06 — F2b: key ideas, guide questions and typical errors in the card; no file in the catalog (decision 19)
+- `context.py`: `CARD_EXCERPT_FIELDS` adds `key_ideas` ("Ideas clave"), `guide_questions`
+  ("Preguntas guía") and `typical_errors` ("Errores típicos"), in the order of the
+  ficha's use (what it is, key ideas, how to apply, guide questions, typical errors, not
+  covered, illustrative). `_items_line` joins a list field's items with " · ", whole items
+  while they fit in 400, then " · …"; a first item too long is cut like any field.
+  `REFERENCE_INTRO`: one sentence on using guide questions and typical errors
+  conversationally. `catalog_block`: the title alone (the file only without a title);
+  `CATALOG_INTRO` no longer names the file. `PROMPTS_VERSION=draft-17`.
+- Not done (a follow-up to judge after a run): the chunk headers and the card's
+  "Ficha de «…» (file)" line in the reference block still show the file name.
+- Scenarios unchanged: their searches find nothing (no card excerpt), and their invented
+  catalog only loses the file. Docs: `copilot.md`, `configuration.md`. Tests: the new
+  lines and their order, whole items within the cap, the left-out mark, a too-long first
+  item, empty items; the intro sentence; no file in the catalog. Full suite and ruff green.
+  No billed call.
+

@@ -10,6 +10,8 @@ from ayo_copilot.cards.store import CatalogEntry
 from ayo_copilot.conversation.case import Action, Case, CaseSnapshot, Event, Phase
 from ayo_copilot.conversation.context import (
     CARD_FIELD_MAX_CHARS,
+    CARD_ITEM_SEPARATOR,
+    CARD_ITEMS_LEFT_OUT,
     CATALOG_INTRO,
     CATALOG_MAX_DOCUMENTS,
     CATALOG_SEARCH_HINT,
@@ -26,6 +28,7 @@ from ayo_copilot.conversation.context import (
     build_messages,
     build_system_prompt,
     calendar_block,
+    card_excerpt,
     case_record,
     catalog_block,
     date_line,
@@ -391,8 +394,8 @@ def test_empty_and_failed_retrieval_notices() -> None:
         Knowledge(failed=True, cards={"d" * 64: card()})
 
 
-def card(**fields: str | None) -> CardFields:
-    values: dict[str, str | None] = {
+def card(**fields: object) -> CardFields:
+    values: dict[str, object] = {
         "title": "Manual de la llenadora",
         "topic": "Llenado de botellas",
         "summary": "Manual de AYO sobre el ajuste y la limpieza de la llenadora.",
@@ -430,6 +433,48 @@ def test_a_card_comes_once_right_before_its_documents_first_chunk() -> None:
     assert "\n\n[2] «Manual de la llenadora» (5p.md)" in text  # no card: unchanged
     assert "\n\n[3] «Manual de la llenadora» (manual-llenadora.md)" in text
     assert "Ficha" in REFERENCE_INTRO
+
+
+def test_a_card_shows_key_ideas_guide_questions_and_typical_errors_in_order() -> None:
+    # F2b: three more fields, between "Qué es" and "No cubre".
+    excerpt = card_excerpt(
+        card(
+            key_ideas=["Boquillas limpias cada turno.", "Nivel según la receta."],
+            guide_questions="¿Cuándo se limpiaron las boquillas?\n¿Qué receta lleva?",
+            typical_errors="Ajustar el nivel sin limpiar antes.",
+        )
+    )
+
+    assert excerpt.splitlines() == [
+        "- Qué es: Manual de AYO sobre el ajuste y la limpieza de la llenadora.",
+        "- Ideas clave: Boquillas limpias cada turno. · Nivel según la receta.",
+        "- Cómo aplicarlo: Como estándar con el que comparar lo que cuenta el usuario.",
+        "- Preguntas guía: ¿Cuándo se limpiaron las boquillas? ¿Qué receta lleva?",
+        "- Errores típicos: Ajustar el nivel sin limpiar antes.",
+        "- No cubre: Las llenadoras de vidrio.",
+        "- Solo ilustrativo, no son datos reales: Las cifras del ejemplo de ajuste.",
+    ]
+
+
+def test_key_ideas_keep_whole_items_within_the_cap() -> None:
+    item = "x" * 150
+    line = card_excerpt(card(key_ideas=[item, "y" * 150, "z" * 150]))
+    ideas = next(row for row in line.splitlines() if row.startswith("- Ideas clave: "))
+    value = ideas.removeprefix("- Ideas clave: ")
+    assert value == f"{item}{CARD_ITEM_SEPARATOR}{'y' * 150}{CARD_ITEMS_LEFT_OUT}"
+    assert len(value) <= CARD_FIELD_MAX_CHARS
+    # Every item fits: no mark. One item too long on its own: cut like any field.
+    assert card_excerpt(card(key_ideas=["a", "b"])).count("- Ideas clave: a · b\n") == 1
+    (long,) = [r for r in card_excerpt(card(key_ideas=["w" * 900])).splitlines() if "Ideas" in r]
+    assert len(long.removeprefix("- Ideas clave: ")) == CARD_FIELD_MAX_CHARS
+    assert long.endswith("…")
+    # No items, or only empty ones: no line.
+    assert "Ideas clave" not in card_excerpt(card(key_ideas=["", "  "]))
+
+
+def test_the_reference_intro_keeps_guide_questions_conversational() -> None:
+    assert "preguntas guía y errores típicos" in REFERENCE_INTRO
+    assert "nunca como lista ni cuestionario" in REFERENCE_INTRO
 
 
 def test_a_card_shows_only_its_filled_fields_cut_to_one_line_each() -> None:
@@ -619,11 +664,17 @@ def test_the_catalog_lists_one_line_per_document() -> None:
 
     assert text == (
         f"{CATALOG_INTRO}\n<catalogo>\n"
-        "- «Guía de sellado» (guia-sellado.md) · tema: Control del sellado de bolsas"
+        "- «Guía de sellado» · tema: Control del sellado de bolsas"
         " · cuándo usarlo: El usuario habla de fugas en el sellado.\n"
         "- 5p.md · tema: Control del sellado de bolsas\n"
         "</catalogo>"
     )
+
+
+def test_the_catalog_names_no_file_when_a_title_is_there() -> None:
+    # F2b (T24: no file names): the file only stands in for a missing title.
+    assert "guia-sellado.md" not in catalog_block([entry()])
+    assert "archivo" not in CATALOG_INTRO
 
 
 def test_catalog_fields_are_cut_to_one_line() -> None:
