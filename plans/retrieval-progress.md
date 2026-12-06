@@ -15,7 +15,7 @@ F3b (the 16 ficha documents deleted from the dev branch, 2026-12-06) is done too
 The catalog pair of `ayo-llm-check` scenarios is done too and was run (2026-12-06): the
 catalog took both models from 0/5 to 5/5 (log). `RETRIEVAL_CATALOG` is now on by default
 (decision 18). **Next**: a manual conversation on the dev branch (billed) to see cards and
-catalog at work; R4c's check run (billed) when the user says; R6's other defaults; Q1 (a corpus quality report, free) when the user says; R6b (local reranking, free) after R6a's relabelling; C1 (chunking strategies, billed) after the relabelling, before R4/F4; R7 (a document filter on `search_knowledge`, free to build) when the user says; C2 (small-to-big retrieval, free to build, billed to judge) when the user says. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
+catalog at work; R4c's check run (billed) when the user says; R6's other defaults; Q1 (a corpus quality report, free) when the user says; R6b (local reranking, free) after R6a's relabelling; C1 (chunking strategies, billed) after the relabelling, before R4/F4; R7 (a document filter on `search_knowledge`, free to build) when the user says; C2 (small-to-big retrieval, free to build, billed to judge) when the user says; C3 (a multi-level index, billed) after C1 and C2. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
 still name 12 deleted fichas (they now count as misses); update them with R6a's blind
 relabelling. R4c's check run (billed, now on `draft-15`) when the user says; a manual
 conversation on the dev branch with `RETRIEVAL_CATALOG=true` to see cards and catalog at
@@ -308,6 +308,23 @@ chunks), read from the stored chunks without any Voyage call:
   turn reported (the reference block is in the uncached part). Weighed with C1: bigger
   chunks ship in R4's re-embedding, this without one. Not planned: summary trees
   (RAPTOR-style), the cards cover the document level.
+- [ ] **C3** A multi-level index, an experiment (the user, 2026-12-06), brief first,
+  **after C1 and C2** (run only if they leave in-document retrieval short). Searchable
+  section summaries beside today's chunks (the levels' mapping: the document level is the
+  card, F2/F3; bigger content chunks are C1; the links between levels are C2; figure
+  descriptions are K14). A script beside `compare_search.py` (reads only, changes nothing
+  stored): one summary per section (the same heading path), written by a cheap model,
+  embedded in memory with `voyage-4`; the same queries, a summary hit counting for its
+  section's document; scored against today's chunks alone and against chunks plus
+  summaries (the metric of C1, size-neutral). A variant: table summaries (a model-written
+  line before each Markdown table). Summaries kept in the git-ignored report folder for a
+  look at their quality (they carry document content). Billed: the generation (sections
+  counted in the brief; a cheap model, cents) and their embeddings (the free allowance);
+  the user's OK. The go/no-go rule in the brief. A go: its own steps, a migration
+  (summaries as a level of `chunks` or their own table), the summaries' model and prompt
+  in the signature (a change regenerates them), what a summary hit hands the model (the
+  summary or its section's chunks, C2), the cap per document across levels, AYO's review
+  of the summaries (as F5's drafts), and the embeddings in R4's one re-embedding.
 - [ ] **F4** The card's topic and tags in each chunk's embedded text (contextual
   embeddings): with R4, one `CHUNKER_VERSION` bump, one billed re-embedding; the card
   then counts in the embedding signature. Measured with `compare_search.py` before and
@@ -948,3 +965,11 @@ the Markdown's shape (deck-like, prose, table-heavy), not the file extension: th
 server only gets Markdown and many PDFs are exported decks. Q1 counts the shapes; C1
 scores its variants per shape, so the result can be a strategy per shape, shipped in R4.
 No new step, no code, no billed call.
+
+### 2026-12-06 — C3 added to the plan (the user's ask)
+The user pointed at a three-level hierarchical index (section summaries, content chunks,
+table and figure chunks, links between them). Mapped to the plan: the document level is
+the cards, content chunks are C1, the links are C2, figure descriptions are K14; the new
+part is searchable section summaries (and table summaries). Measured in memory after C1
+and C2, since routing to the document is already solved by the catalog. Step C3. No
+code, no billed call.

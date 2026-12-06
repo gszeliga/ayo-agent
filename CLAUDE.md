@@ -33,7 +33,8 @@ working rules, update this file in that step's commit.
   `draft-17` (billed; the user's run on `draft-15` is the baseline); R4c's check run (billed) when the user says. Planned: Q1, a corpus quality report
   (duplicates, noise, PII; reads only, free); R6b, local reranking, and C1, chunking strategies,
   after R6a's relabelling; R7, a document filter on
-  `search_knowledge`; C2, small-to-big retrieval.** The retrieval
+  `search_knowledge`; C2, small-to-big retrieval;
+  C3, a multi-level index, after C1 and C2.** The retrieval
   labels still name deleted fichas: relabel before any `compare_search.py` run. R6a run (2026-12-05):
   no-go by decision 17's rule, but the labels are too narrow: to continue, a blind,
   broader relabelling of the queries, then a rerun ("Next" in the plan). Then F4a
