@@ -216,6 +216,10 @@ class ConversationSettings(BaseSettings):
     retrieval_mode: Literal["engine", "model"] = "engine"
     # "model" mode: searches per turn, at most.
     retrieval_max_searches: int = Field(default=2, ge=1, le=5)
+    # F3: a catalog of the documents with a card (title, topic, when to use it) in the
+    # cached part of the system prompt, in the phases of `retrieval_phases`. Off until a
+    # comparison shows it helps (decision 4's rule for new defaults).
+    retrieval_catalog: bool = False
     # Searched with the case's own tenant: the shared knowledge (AYO's method).
     common_tenant: str = "ayo"
     # Messages of the current phase sent to the model, at most.
@@ -230,7 +234,7 @@ class ConversationSettings(BaseSettings):
     # Each case fact is cut to this length when shown to the model.
     field_max_chars: int = Field(default=500, ge=1)
     # Recorded in every turn trace; bump it when the prompt files change.
-    prompts_version: str = Field(default="draft-14", min_length=1, max_length=64, pattern=r"^\S+$")
+    prompts_version: str = Field(default="draft-15", min_length=1, max_length=64, pattern=r"^\S+$")
     # Today's date for the model ("el viernes") is taken in this time zone.
     app_timezone: str = "Europe/Madrid"
     # JSON, e.g. {"analyse": "<model id>"}; a phase without an entry uses LLM_MODEL.

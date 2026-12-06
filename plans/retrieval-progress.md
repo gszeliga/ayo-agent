@@ -9,10 +9,13 @@ follows the test chat's side steps T9-T17 (`plans/chat-progress.md`).
 Plan agreed 2026-12-01, extended with R4b, then reshaped on 2026-12-04: R4b-1a showed
 vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are dropped
 (decision 8), and the fichas become document cards (decisions 9-13, steps F1-F5). R1-R3,
-R4b-1a, R4c (code, `draft-13`), F1 (cards) and F2 (the card next to retrieved chunks,
-`draft-14`) are done. **Next**: **F3** (a catalog of the cards in the cached prompt),
-brief first. R4c's check run (billed, now on `draft-14`) when the user says; a manual
-conversation on the dev branch to see a card at work (billed).
+R4b-1a, R4c (code, `draft-13`), F1 (cards), F2 (the card next to retrieved chunks,
+`draft-14`) and F3 (the catalog, behind `RETRIEVAL_CATALOG`, off; `draft-15`) are done.
+**Next**: **F3b** (remove the ficha documents from the dev branch: a deletion, the user's
+OK) and an `ayo-llm-check` scenario on the catalog (a method listed in it is searched by
+name). R4c's check run (billed, now on `draft-15`) when the user says; a manual
+conversation on the dev branch with `RETRIEVAL_CATALOG=true` to see cards and catalog at
+work (billed).
 **To continue R6a** (reranking; decisions 16-17): the 2026-12-05 run was a no-go by the
 rule, but the labels are too narrow (the Bosch deck's Ishikawa section counted as a miss;
 log). Next for it: **a fresh, broader labelling of `eval/retrieval/queries.json`, done
@@ -219,7 +222,7 @@ chunks), read from the stored chunks without any Voyage call:
   - The ficha documents leave search in F3b, after F2 and F3.
 - [x] **F2** The card next to retrieved chunks: once per document in the reference block
   (what it is, how to apply it, its limits). A few hundred tokens a turn.
-- [ ] **F3** A catalog of the knowledge base in the cached prompt: one line per document
+- [x] **F3** A catalog of the knowledge base in the cached prompt: one line per document
   with a card (title, topic, when to retrieve it), ~1.5-2.5k tokens. `PROMPTS_VERSION`
   bump.
 - [ ] **F3b** Remove the ficha documents from the knowledge base (after F2 and F3, once
@@ -669,3 +672,30 @@ chunks), read from the stored chunks without any Voyage call:
   fields, tag injection in a card), integration (`read_card_fields`: documents with and
   without a card, a stale card skipped and logged without content; engine mode: the card
   before its chunk and `cards=1` in the log; model mode: two searches bring both cards).
+
+### 2026-12-06 — F3: the catalog in the cached prompt
+- Brief agreed with the user, plus a switch asked by the user: `RETRIEVAL_CATALOG`
+  (default `false`, decision 4's rule: a new default only after a comparison). Off, the
+  prompt is `draft-14`'s; on, the catalog and one sentence in the search guidance.
+  `PROMPTS_VERSION` -> `draft-15`. Not in `/admin/settings` (`RETRIEVAL_MODE` is not
+  either). Traces do not record it (a migration); the log line's `catalog=N` does.
+- `db/cards.py`: `catalog_rows(conn, tenants)`. `cards/store.py`: `read_catalog(pool,
+  tenants) -> list[CatalogEntry]`, sorted by title (else file name), then `doc_id`, so
+  the cached text is stable; a stale card skipped with a warning (shared `_validated`
+  with F2's `read_card_fields`).
+- `context.py`: `catalog_block` (one line per document: «title» (file) · tema · cuándo
+  usarlo; topic cut to 160, `retrieve_when` to 300; at most 80 documents, then a line
+  counting the rest), inside `<catalogo>` (a guarded tag) after `CATALOG_INTRO`; in the
+  cached part between the glossary and the date. `CATALOG_SEARCH_HINT` follows
+  `SEARCH_GUIDANCE` only when the catalog is shown.
+- Engine: in the phases of `RETRIEVAL_PHASES`, with the setting on, the catalog is read
+  on the first call that needs it (once per turn, also after a hop into such a phase)
+  over the case's tenant and the common one. A database error fails the turn, as the
+  search's would. Log line: `catalog=N` (documents read; 0 when not shown).
+- `ayo-llm-check` scenarios: unchanged (no catalog passed). Follow-up: a scenario with
+  a catalog listing a method, expecting a `search_knowledge` call by its name.
+- Tests: unit (the line format, cuts, the cap's last line, tag injection, the cached
+  part's order and stability, the hint only with the catalog), integration
+  (`read_catalog`: tenants, order, a stale card, no card; engine: shown in analyse after
+  a hop and not in challenge, read once, the same cached part in two calls, `catalog=1`,
+  no content in the log; off: no read, `catalog=0`).

@@ -111,6 +111,28 @@ def card_fields_for(conn: Connection, doc_ids: Sequence[str]) -> list[CardFields
         ).fetchall()
 
 
+@dataclass(frozen=True)
+class CatalogRow:
+    """A card with its document's title and file, for the copilot's catalog (F3)."""
+
+    doc_id: str
+    title: str | None
+    source_key: str
+    fields: dict[str, Any] = field(repr=False)
+    parser_version: str
+
+
+def catalog_rows(conn: Connection, tenants: Sequence[str]) -> list[CatalogRow]:
+    """Every card of these tenants' documents, in no particular order."""
+    with conn.cursor(row_factory=class_row(CatalogRow)) as cur:
+        return cur.execute(
+            "select d.doc_id, d.title, d.source_key, c.fields, c.parser_version"
+            " from document_cards c join documents d on d.id = c.document_id"
+            " where d.tenant = any(%s)",
+            (list(tenants),),
+        ).fetchall()
+
+
 def document_exists(conn: Connection, doc_id: str) -> bool:
     return (
         conn.execute("select 1 from documents where doc_id = %s", (doc_id,)).fetchone() is not None

@@ -50,6 +50,15 @@ curl -s http://127.0.0.1:8000/copilot/sessions/$SESSION -H "X-API-Key: $ADMIN_AP
   characters; empty fields are left out. The model is told to follow a card on how to use
   its document. A card whose stored fields no longer validate is skipped (a warning with
   its `doc_id`); the turn's log line counts the cards shown (`cards=`).
+- With `RETRIEVAL_CATALOG=true` (default `false`), calls in `RETRIEVAL_PHASES` also get a
+  catalog of the knowledge base in the system prompt's cached part, after the glossary:
+  one line per document of the case's tenant and `COMMON_TENANT` with a card (title, file,
+  `topic` cut to 160 characters, `retrieve_when` to 300), sorted by title, at most 80 (a
+  last line counts the rest), inside `<catalogo>` as data. It tells the model what the
+  knowledge base holds; it is not content (the model uses the retrieved fragments), and
+  with `search_knowledge` the guidance adds that a method in the catalog is searched by
+  its name. Read once per turn; the log line counts its documents (`catalog=`, 0 when not
+  shown). About 1.6k tokens for the dev branch's 15 cards.
 - A turn that closes the case ends there, with no further model call; if the model said
   nothing, the reply is a fixed closing message. A closed case takes no more messages
   (`409 case_closed`): a new problem needs a new `session_id`.
@@ -279,4 +288,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-14 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-15 files=8 sha256=...`), so an edit without a bump shows.

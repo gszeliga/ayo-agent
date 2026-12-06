@@ -19,8 +19,10 @@ working rules, update this file in that step's commit.
   0006 with 15 cards imported (2026-12-04). F1c-1 done (`has_card` on documents and as a
   list filter, `markdown` in the card, `GET /admin/cards/template`). F1c-2 done (the UI's
   Card tab, the list's card filter and icon). F2 done (a retrieved document's card,
-  once, before its first chunk in the reference block; `draft-14`). **Next: F3 (a catalog
-  of the cards in the cached prompt), brief first; R4c's check run (billed) when the user
+  once, before its first chunk in the reference block; `draft-14`). F3 done (a catalog of
+  the documents with a card in the cached prompt, behind `RETRIEVAL_CATALOG`, off;
+  `draft-15`). **Next: F3b (delete the ficha documents on the dev branch, the user's OK)
+  and a catalog scenario for `ayo-llm-check`; R4c's check run (billed) when the user
   says.** R6a run (2026-12-05):
   no-go by decision 17's rule, but the labels are too narrow: to continue, a blind,
   broader relabelling of the queries, then a rerun ("Next" in the plan). Then F4a

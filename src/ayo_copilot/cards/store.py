@@ -9,6 +9,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
+from typing import Any
 
 from psycopg_pool import ConnectionPool
 from pydantic import ValidationError
@@ -84,6 +85,41 @@ def remove_card(pool: ConnectionPool, doc_id: str) -> Missing | None:
         return Missing.CARD if db.document_exists(conn, doc_id) else Missing.DOCUMENT
 
 
+@dataclass(frozen=True)
+class CatalogEntry:
+    """A document with a card, as the copilot's catalog lists it (F3)."""
+
+    doc_id: str
+    title: str | None
+    source_key: str
+    card: CardFields
+
+
+def read_catalog(pool: ConnectionPool, tenants: Sequence[str]) -> list[CatalogEntry]:
+    """Every document of these tenants that has a card, sorted by title (the file name when
+    it has none), then `doc_id`: the same cards always give the same order, so the prompt
+    part stays cacheable. A card that no longer validates is left out, with a warning."""
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("set transaction isolation level repeatable read, read only")
+        rows = db.catalog_rows(conn, tenants)
+    entries = []
+    for row in rows:
+        card = _validated(row.doc_id, row.fields, row.parser_version)
+        if card is not None:
+            entries.append(CatalogEntry(row.doc_id, row.title, row.source_key, card))
+    return sorted(entries, key=lambda e: ((e.title or e.source_key).casefold(), e.doc_id))
+
+
+def _validated(doc_id: str, fields: dict[str, Any], parser_version: str) -> CardFields | None:
+    try:
+        return CardFields.model_validate(fields)
+    except ValidationError:
+        logger.warning(
+            "card skipped doc_id=%s parser=%s: its fields do not validate", doc_id, parser_version
+        )
+        return None
+
+
 def read_card_fields(pool: ConnectionPool, doc_ids: Sequence[str]) -> dict[str, CardFields]:
     """The parsed fields of these documents' cards, by `doc_id` (F2: the copilot's reference
     block). A card whose stored fields no longer validate (an older parser) is left out,
@@ -95,12 +131,7 @@ def read_card_fields(pool: ConnectionPool, doc_ids: Sequence[str]) -> dict[str, 
         rows = db.card_fields_for(conn, doc_ids)
     cards: dict[str, CardFields] = {}
     for row in rows:
-        try:
-            cards[row.doc_id] = CardFields.model_validate(row.fields)
-        except ValidationError:
-            logger.warning(
-                "card skipped doc_id=%s parser=%s: its fields do not validate",
-                row.doc_id,
-                row.parser_version,
-            )
+        card = _validated(row.doc_id, row.fields, row.parser_version)
+        if card is not None:
+            cards[row.doc_id] = card
     return cards

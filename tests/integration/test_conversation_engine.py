@@ -644,7 +644,7 @@ def test_a_retrieved_documents_card_comes_before_its_chunks(
     assert card < apply_how < system.index("[1] «Guía de ayo»")
     assert system.count("Ficha de") == 1
     messages = [record.getMessage() for record in caplog.records]
-    assert any("turn committed" in m and m.endswith(" cards=1") for m in messages)
+    assert any("turn committed" in m and " cards=1 " in m for m in messages)
     assert not any("Como estándar" in m for m in messages)
 
 
@@ -754,6 +754,73 @@ def test_hop_into_a_retrieving_phase_retrieves_once(
     # The query is built after the hop, so it holds the evidence the turn just logged.
     assert "Marca 3 mm de más" in call["query"]
     assert len(traces(db_pool, problem_id)[-1]["retrieved"]) == 1
+
+
+@pytest.fixture
+def catalog_spy(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    calls: list[list[str]] = []
+    real = engine_module.read_catalog
+
+    def spy(pool: Any, tenants: list[str]) -> Any:
+        calls.append(tenants)
+        return real(pool, tenants)
+
+    monkeypatch.setattr(engine_module, "read_catalog", spy)
+    return calls
+
+
+def test_the_catalog_is_read_once_and_shown_in_the_retrieval_phases(
+    db_pool: ConnectionPool, catalog_spy: list[list[str]], caplog: pytest.LogCaptureFixture
+) -> None:
+    problem_id = new_case(db_pool)
+    advance_case(db_pool, problem_id, "challenge")
+    store_chunks(db_pool, "ayo", ["Guía de sellado: comprueba las mordazas al inicio del turno."])
+    put_card(db_pool, make_doc_id("ayo", "ayo-guia.md"), source_key="ficha.md", markdown=FICHA)
+    llm = FakeLLMProvider(
+        [
+            tool_calls_response(
+                tool_call("log_event", {"event_type": "evidence", "content": "Fugas en 3 bolsas"}),
+                tool_call("propose_transition", {"target_state": "analyse", "reasoning": "dato"}),
+            ),
+            tool_calls_response(
+                tool_call("log_event", {"event_type": "hypothesis", "content": "Mordazas"})
+            ),
+            text_response("Busquemos la causa."),
+        ]
+    )
+    caplog.set_level(logging.INFO)
+    settings = make_settings(retrieval_catalog=True)
+
+    make_engine(db_pool, llm, settings=settings).handle_turn(problem_id, "Hay fugas")
+
+    challenge, *analyse = llm.calls
+    assert "<catalogo>" not in challenge.system
+    line = "- «Guía de ayo» (ayo-guia.md) · tema: Control del sellado de bolsas en envasado"
+    for call in analyse:
+        assert line in call.system.cached
+    assert analyse[0].system.cached == analyse[1].system.cached
+    assert catalog_spy == [[TENANT, "ayo"]]
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("turn committed" in m and m.endswith(" catalog=1") for m in messages)
+    assert not any("sellado" in m for m in messages)
+
+
+def test_no_catalog_when_the_setting_is_off(
+    db_pool: ConnectionPool, catalog_spy: list[list[str]], caplog: pytest.LogCaptureFixture
+) -> None:
+    problem_id = new_case(db_pool)
+    advance_case(db_pool, problem_id, "analyse")
+    store_chunks(db_pool, "ayo", ["Guía de sellado: comprueba las mordazas al inicio del turno."])
+    put_card(db_pool, make_doc_id("ayo", "ayo-guia.md"), source_key="ficha.md", markdown=FICHA)
+    llm = FakeLLMProvider([text_response("Veamos.")])
+    caplog.set_level(logging.INFO)
+
+    make_engine(db_pool, llm).handle_turn(problem_id, "Hay fugas")
+
+    assert catalog_spy == []
+    assert "<catalogo>" not in llm.calls[0].system
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("turn committed" in m and m.endswith(" catalog=0") for m in messages)
 
 
 def test_hop_out_of_a_retrieving_phase_drops_the_knowledge(

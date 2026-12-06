@@ -10,6 +10,7 @@ from ayo_copilot.cards.store import (
     put_card,
     read_card,
     read_card_fields,
+    read_catalog,
     remove_card,
 )
 from ayo_copilot.db.repository import delete_document
@@ -158,3 +159,32 @@ def test_read_card_fields_skips_a_card_that_no_longer_validates(
     assert list(cards) == [good]
     assert f"card skipped doc_id={stale} parser=old" in caplog.text
     assert "sellado" not in caplog.text
+
+
+def test_read_catalog_lists_the_tenants_cards_sorted_by_title(
+    db_pool: ConnectionPool, caplog
+) -> None:
+    zeta = add_document(db_pool, "zeta.md", tenant="acme", title="Zeta")
+    alfa = add_document(db_pool, "alfa.md", tenant="ayo", title="alfa")
+    other = add_document(db_pool, "otro.md", tenant="otro", title="Otro")
+    stale = add_document(db_pool, "viejo.md", tenant="ayo", title="Viejo")
+    add_document(db_pool, "sin-ficha.md", tenant="ayo", title="Sin ficha")
+    for doc_id in (zeta, alfa, other, stale):
+        put(db_pool, doc_id)
+    with db_pool.connection() as conn:
+        conn.execute(
+            "update document_cards set fields = fields - 'title' where document_id ="
+            " (select id from documents where doc_id = %s)",
+            (stale,),
+        )
+    caplog.set_level(logging.DEBUG)
+
+    catalog = read_catalog(db_pool, ["acme", "ayo"])
+
+    assert [(e.doc_id, e.title, e.source_key) for e in catalog] == [
+        (alfa, "alfa", "alfa.md"),
+        (zeta, "Zeta", "zeta.md"),
+    ]
+    assert catalog[0].card.topic == "Control del sellado de bolsas en envasado"
+    assert f"card skipped doc_id={stale}" in caplog.text
+    assert read_catalog(db_pool, ["nadie"]) == []

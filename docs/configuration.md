@@ -77,6 +77,7 @@ malformed JSON) stop the app at startup.
 | `RETRIEVAL_MAX_PER_DOCUMENT` | `2` | At most this many of a turn's chunks from one document (1 to 50), so one long document cannot fill every slot. Low-content chunks (tables of contents, number grids, image placeholders) are skipped too; the search asks for four times `RETRIEVAL_TOP_K` (at most 50) to have enough left. `POST /admin/search` is not filtered. |
 | `RETRIEVAL_MODE` | `engine` | Who searches the knowledge base in the phases of `RETRIEVAL_PHASES`. `engine`: the engine, once per phase per turn, with a query built from the case. `model`: the model, through the `search_knowledge` tool, with its own question; the query is stored in the turn's trace and shown in the inspector, never logged. |
 | `RETRIEVAL_MAX_SEARCHES` | `2` | With `RETRIEVAL_MODE=model`: `search_knowledge` calls per turn, at most (1 to 5); more are refused with `search_limit`. |
+| `RETRIEVAL_CATALOG` | `false` | `true`: in the phases of `RETRIEVAL_PHASES`, the system prompt's cached part lists every document of the case's tenant and `COMMON_TENANT` that has a card, one line each (title, file, topic, when to use it), so the model knows what the knowledge base holds; about 1.6k tokens for 15 cards, at most 80 documents. `false`: no catalog and no mention of it (the prompt is the same as `draft-14`'s). See [copilot.md](copilot.md). |
 | `COMMON_TENANT` | `ayo` | Tenant searched together with the case's own: the shared knowledge. Never another customer's. |
 | `CONTEXT_MAX_MESSAGES` | `12` | Messages of the current phase sent to the model, at most. |
 | `MAX_TOOL_ROUNDS` | `6` | Model calls per turn, at most. |
@@ -84,7 +85,7 @@ malformed JSON) stop the app at startup.
 | `TURN_TIMEOUT_SECONDS` | `90` | Time budget per turn, checked between model calls (a call in flight has the LLM timeouts). |
 | `MAX_USER_MESSAGE_CHARS` | `4000` | Longest user message accepted. |
 | `FIELD_MAX_CHARS` | `500` | Each case fact is cut to this length when shown to the model. |
-| `PROMPTS_VERSION` | `draft-14` | Recorded in every turn trace. Bump it whenever the prompt files change. 1 to 64 characters, no spaces. |
+| `PROMPTS_VERSION` | `draft-15` | Recorded in every turn trace. Bump it whenever the prompt files change. 1 to 64 characters, no spaces. |
 | `APP_TIMEZONE` | `Europe/Madrid` | IANA time zone of "today" for the model (so "el viernes" becomes a date). |
 | `LLM_MODEL_BY_PHASE` | *(empty)* | Optional JSON mapping a phase to a model, such as `{"analyse": "<model id>"}`; phases without an entry use `LLM_MODEL`. |
 | `SUMMARY_MODEL` | *(unset: `LLM_MODEL`)* | Model of the case summary (`POST /admin/cases/{case_id}/summary`); `GET /admin/settings` reports the one in use. |

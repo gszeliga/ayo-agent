@@ -426,6 +426,7 @@ def test_conversation_defaults() -> None:
     assert settings.retrieval_max_per_document == 2
     assert settings.retrieval_mode == "engine"
     assert settings.retrieval_max_searches == 2
+    assert settings.retrieval_catalog is False
     assert settings.common_tenant == "ayo"
     assert settings.context_max_messages == 12
     assert settings.max_tool_rounds == 6
@@ -433,7 +434,7 @@ def test_conversation_defaults() -> None:
     assert settings.turn_timeout_seconds == 90
     assert settings.max_user_message_chars == 4000
     assert settings.field_max_chars == 500
-    assert settings.prompts_version == "draft-14"
+    assert settings.prompts_version == "draft-15"
     assert settings.app_timezone == "Europe/Madrid"
     assert str(settings.timezone()) == "Europe/Madrid"
     assert settings.llm_model_by_phase == {}
@@ -445,6 +446,7 @@ def test_conversation_settings_from_the_environment(monkeypatch: pytest.MonkeyPa
     monkeypatch.setenv("LLM_MODEL_BY_PHASE", '{"analyse": " vendor/big-model "}')
     monkeypatch.setenv("APP_TIMEZONE", "America/Mexico_City")
     monkeypatch.setenv("MAX_PHASE_HOPS", "0")
+    monkeypatch.setenv("RETRIEVAL_CATALOG", "true")
 
     settings = make_settings()
 
@@ -453,6 +455,7 @@ def test_conversation_settings_from_the_environment(monkeypatch: pytest.MonkeyPa
     assert settings.llm_model_by_phase == {"analyse": "vendor/big-model"}
     assert settings.app_timezone == "America/Mexico_City"
     assert settings.max_phase_hops == 0
+    assert settings.retrieval_catalog is True
 
 
 def test_empty_retrieval_phases_mean_no_retrieval(monkeypatch: pytest.MonkeyPatch) -> None:

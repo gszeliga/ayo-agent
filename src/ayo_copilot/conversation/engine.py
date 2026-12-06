@@ -17,6 +17,8 @@ fails, the exception propagates and the user can resend the message.
   moment. A failed embedding lets the turn continue without knowledge (the prompt says
   so); the trace records `retrieval_error`. The selected chunks' documents bring their
   cards (F2), read after the search; the log counts them.
+- **Catalog.** With `RETRIEVAL_CATALOG`, calls in the retrieval phases get the catalog of
+  the documents with a card (F3), read once per turn when first needed.
 
 Logs and traces carry ids, phases, counts, tool names, tokens and durations, never the
 messages, tool arguments, results or retrieved text.
@@ -32,7 +34,7 @@ from zoneinfo import ZoneInfo
 
 from psycopg_pool import ConnectionPool
 
-from ayo_copilot.cards.store import read_card_fields
+from ayo_copilot.cards.store import CatalogEntry, read_card_fields, read_catalog
 from ayo_copilot.config import Settings
 from ayo_copilot.conversation.case import CaseSnapshot, Phase, TurnChanges
 from ayo_copilot.conversation.context import Knowledge, build_messages, build_system_prompt
@@ -175,6 +177,7 @@ class TurnEngine:
         hops = 0
         hopped_from: Phase | None = None
         capped = False
+        catalog: list[CatalogEntry] | None = None  # read on first need
 
         knowledge = self._retrieve(snapshot, user_text, retrieval)
         base_messages = build_messages(
@@ -186,6 +189,9 @@ class TurnEngine:
                 capped = True
                 break
             phase: Phase = snapshot.case.state
+            shows_catalog = settings.retrieval_catalog and phase in settings.retrieval_phases
+            if shows_catalog and catalog is None:
+                catalog = read_catalog(self._pool, self._tenants(snapshot))
             response = self._llm.complete(
                 system=build_system_prompt(
                     self._prompts,
@@ -196,6 +202,7 @@ class TurnEngine:
                     field_max_chars=settings.field_max_chars,
                     phase_changed_from=hopped_from,
                     search_tool=self._searchable(phase),
+                    catalog=catalog if shows_catalog else None,
                 ),
                 messages=[*base_messages, *exchange],
                 tools=self._tools(phase),
@@ -251,7 +258,7 @@ class TurnEngine:
         logger.info(
             "turn committed problem=%s turn=%d phase=%s->%s llm_calls=%d tools=%s"
             " tokens=%s retrieved=%d retrieval_error=%s capped=%s duration_ms=%d embed_ms=%s"
-            " search_ms=%s cards=%d",
+            " search_ms=%s cards=%d catalog=%d",
             problem_id,
             committed.turn_no,
             phase_before,
@@ -266,6 +273,7 @@ class TurnEngine:
             "-" if trace.embed_ms is None else trace.embed_ms,
             "-" if trace.search_ms is None else trace.search_ms,
             len(retrieval.cards),
+            len(catalog or ()),
         )
         return TurnResult(
             problem_id=problem_id,
@@ -296,7 +304,7 @@ class TurnEngine:
         the selected documents' cards; `failed` when the embedder could not be reached.
         Database errors propagate."""
         settings = self._settings
-        tenants = list(dict.fromkeys([snapshot.case.tenant, settings.common_tenant]))
+        tenants = self._tenants(snapshot)
         started = self._monotonic()
         try:
             outcome = search(
@@ -335,6 +343,10 @@ class TurnEngine:
         cards = read_card_fields(self._pool, list(dict.fromkeys(r.hit.doc_id for r in selected)))
         retrieval.cards.update(cards)
         return Knowledge(results=selected, cards=cards)
+
+    def _tenants(self, snapshot: CaseSnapshot) -> list[str]:
+        """The case's tenant and the common one, once each."""
+        return list(dict.fromkeys([snapshot.case.tenant, self._settings.common_tenant]))
 
     def _searchable(self, phase: Phase) -> bool:
         settings = self._settings
