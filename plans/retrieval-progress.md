@@ -990,3 +990,13 @@ code, no billed call.
 ### 2026-12-06 — A note on the golden dataset (the user's ask)
 The user asked whether we have a golden dataset: no; what exists and a proposal are in
 "Open items". No code, no billed call.
+
+### 2026-12-08 — Three new fichas stored as cards (the user's ask, outside the steps)
+AYO sent three fichas (SPC standard, MODULO DE FORMACION QK y 5 porques, CIGB-07-ES
+WIN Dojo). With the user's OK, `docling-import-files --cards` stored them on the dev
+branch: 2 by name, 1 by `knowledge-docs/card-map.json` (Drive added " (1)" to its file
+name; the entry is now in the map). `cards: 3 created`, no failures, free (no embedding).
+Checked read-only: tenant `ayo` has 34 documents and 18 cards, parser version 1. A dry
+run over the whole `knowledge-docs/Fichas` folder matches 18 and skips the A3 form's.
+The catalog grows by three lines (the ~1.6k-token figure in the docs was measured on 15
+cards). No code, no billed call.
