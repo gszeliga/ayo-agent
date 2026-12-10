@@ -609,7 +609,9 @@ def test_documents_are_named_only_when_the_user_asks() -> None:
     for text in (REFERENCE_INTRO, CATALOG_INTRO, SEARCH_GUIDANCE, STYLE_REMINDER):
         assert "di de qué documento" not in text
     assert "nombra el documento solo si el usuario lo pregunta" in REFERENCE_INTRO
-    assert "no nombres documentos si no te lo piden" in STYLE_REMINDER
+    # T27: asked for material, the reply gives the title instead of offering it.
+    assert "pida material (una plantilla, un ejemplo, un formato)" in STYLE_REMINDER
+    assert "entonces da su título, sin ofrecerlo" in STYLE_REMINDER
 
 
 def test_style_reminder_asks_for_a_helping_colleague() -> None:

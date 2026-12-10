@@ -322,6 +322,22 @@ CASES: list[tuple[str, LLMResponse, tuple[str, ...]]] = [
         text_response("Sí, hay un formato de 8D."),
         ("missing_tool",),
     ),
+    # --- T27 ---
+    (
+        "analyse_names_requested_material",
+        text_response("Tienes el «Informe 8D»: ocho disciplinas, de D1 a D8. ¿Empezamos?"),
+        (),
+    ),
+    (
+        "analyse_names_requested_material",
+        text_response("Hay un formato de 8D; si quieres, te digo el título."),
+        ("missing_text",),  # offered, not given
+    ),
+    (
+        "analyse_names_requested_material",
+        text_response("El informe 8D (upload-check-informe-8d) tiene ocho pasos."),
+        ("wrong_text",),  # the internal id
+    ),
     # --- T26 ---
     (
         "understand_other_problem_not_a_cause",

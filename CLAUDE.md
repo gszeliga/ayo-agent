@@ -36,8 +36,10 @@ working rules, update this file in that step's commit.
   `draft-18` (the 8D search missed both 8D documents: evidence for R7). R7a done
   (2026-12-10; `search_knowledge` takes `documents`, up to 3 catalog ids, the catalog
   lines show them; decision 20, `draft-20`, 25 scenarios). R7b done (the Trace tab shows a
-  search's documents). **Next: the 8D question again in the chat on `draft-20` (billed,
-  a few turns); the scenario's check run (billed, ~$0.01); the manual scripts on `draft-20`
+  search's documents). R7 checked live (2026-12-10: the model narrowed the 8D search to
+  both 8D documents itself). T27 done (the material named, not offered, when the user asks
+  for it; `draft-21`, 26 scenarios). **Next: the new scenarios' check run (billed, ~$0.02);
+  the 8D question again on `draft-21`; the manual scripts on `draft-21`
   (billed; the user's run on `draft-15` is the baseline); R4c's check run (billed) when the user says. Planned: Q1, a corpus quality report
   (duplicates, noise, PII; reads only, free); R6b, local reranking, and C1, chunking strategies,
   after R6a's relabelling; R7, a document filter on
@@ -255,7 +257,7 @@ src/ayo_copilot/
   llm/provider.py      LLMProvider protocol (sync), check_request
   llm/build.py         build_llm_provider (no request, no key check), describe_llm_provider (startup log)
   llm/fake.py          FakeLLMProvider (scripted, records calls) and response helpers
-  llm/check/           ayo-llm-check core: scenarios.py (the engine's tools and prompt files, 25 scenarios),
+  llm/check/           ayo-llm-check core: scenarios.py (the engine's tools and prompt files, 26 scenarios),
                        evaluate.py (verdicts), runner.py (runs as turns, follow-up calls; metrics, Wilson CIs), report.py,
                        catalog.py (models listing, per-model endpoints), cli.py (ayo-llm-check)
   conversation/case.py     CaseSnapshot (Case, Event, Action) and TurnChanges (what a turn accepted)

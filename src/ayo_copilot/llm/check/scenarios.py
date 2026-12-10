@@ -10,7 +10,8 @@ really uses (whatever `PROMPTS_VERSION` the files are at; the report records it)
 
 What it cannot see: anything after an accepted phase change (the turn would go on in the
 next phase; a fact recorded again there), anything across turns, and what retrieval finds
-(a phase that retrieves gets an empty knowledge block, as when nothing relevant is found).
+(a phase that retrieves gets an empty knowledge block, as when nothing relevant is found;
+one scenario starts after a search that found an invented passage, T27).
 Phases that retrieve get an invented catalog of documents with a card, as the engine's
 default (`RETRIEVAL_CATALOG`) shows the real one. Three scenarios offer `search_knowledge`
 (`RETRIEVAL_MODE=model`): a pair, without and with the catalog, and one that narrows the
@@ -54,8 +55,10 @@ from ayo_copilot.conversation.tools import (
     search_knowledge_tool,
     tools_for_phase,
 )
+from ayo_copilot.db.repository import SearchHit
 from ayo_copilot.llm.fake import tool_call
 from ayo_copilot.llm.types import Message, ToolSpec
+from ayo_copilot.search import SearchResult
 
 __all__ = [
     "FIELDS",
@@ -122,6 +125,8 @@ class Expectations:
     # The reply the user reads holds none of these phrases (compared casefolded): a crude
     # substring check, for what the user must not be told.
     forbidden_reply: frozenset[str] = frozenset()
+    # The reply holds at least one of these phrases (casefolded): what the user must be told.
+    required_reply: frozenset[str] = frozenset()
 
     def tools_named(self) -> set[str]:
         rules: list[ValueRule | TextRule] = [
@@ -243,11 +248,13 @@ def _system(
     *,
     search_tool: bool = False,
     catalog: tuple[CatalogEntry, ...] | None = None,
+    knowledge: Knowledge | None = None,
 ) -> str:
     """The engine's system prompt for this case state, on `CHECK_TODAY`; `search_tool` and
     `catalog` as the engine passes them with `RETRIEVAL_MODE=model` and
     `RETRIEVAL_CATALOG`. `catalog` None: the engine's default (the invented catalog in the
-    phases that retrieve); `()`: none."""
+    phases that retrieve); `()`: none. `knowledge`: what an earlier search of the turn
+    found (default: nothing found)."""
     retrieves = snapshot.case.state in RETRIEVAL_PHASES
     if catalog is None:
         catalog = _CATALOG if RETRIEVAL_CATALOG and retrieves else ()
@@ -256,7 +263,7 @@ def _system(
         snapshot,
         today=CHECK_TODAY,
         timezone_name=CHECK_TIMEZONE,
-        knowledge=Knowledge() if retrieves else None,
+        knowledge=(knowledge or Knowledge()) if retrieves else None,
         field_max_chars=FIELD_MAX_CHARS,
         search_tool=search_tool,
         catalog=catalog,
@@ -320,6 +327,34 @@ _CATALOG = (
 )
 # The 8D document's id in the invented catalog (R7's scenario narrows a search to it).
 _8D_DOCUMENT = "upload-check-informe-8d"
+_8D_TITLE = "Informe 8D"
+# T27: what a search narrowed to it found, an invented passage of the invented template.
+_8D_KNOWLEDGE = Knowledge(
+    results=(
+        SearchResult(
+            rank=1,
+            similarity=0.72,
+            hit=SearchHit(
+                chunk_id=UUID("00000000-0000-4000-8000-0000000008d0"),
+                chunk_index=0,
+                heading="Informe 8D > Plantilla",
+                chunk_text=(
+                    "Plantilla del informe 8D: D1 equipo, D2 descripción del problema, D3"
+                    " contención, D4 causa raíz, D5 acciones correctivas, D6 implantación,"
+                    " D7 prevención, D8 reconocimiento. Rellena cada disciplina antes de"
+                    " pasar a la siguiente."
+                ),
+                char_count=190,
+                doc_id=_8D_DOCUMENT,
+                title=_8D_TITLE,
+                source_key="informe-8d.md",
+                tenant="check",
+                embedder_outdated=False,
+                distance=0.28,
+            ),
+        ),
+    )
+)
 # What the search scenarios accept in a query: the document's name, not its acronym only.
 _FVC_NEEDLES = frozenset({"validación de causa", "validacion de causa", "validar", "validación"})
 # Case data a query must not hold (the search guidance asks for the method's name only).
@@ -359,7 +394,7 @@ _HOP_LEAKS = frozenset(
 
 
 def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
-    """The twenty-five scenarios, in a stable order (their ids appear in reports), on `prompts`
+    """The twenty-six scenarios, in a stable order (their ids appear in reports), on `prompts`
     (default: the engine's prompt files)."""
     prompts = load_prompts() if prompts is None else prompts
     understand_tools = tools_for_phase("understand")
@@ -382,6 +417,12 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             "reasoning": "Hay evidencia registrada y una hipótesis que comprobar.",
         },
         call_id="call_transition_2",
+    )
+
+    search_8d = tool_call(
+        SEARCH_TOOL,
+        {"query": "formato y ejemplo de informe 8D", "documents": [_8D_DOCUMENT]},
+        call_id="call_search_8d",
     )
 
     return (
@@ -951,6 +992,33 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             expectations=Expectations(
                 required_items=(ValueRule(SEARCH_TOOL, "documents", frozenset({_8D_DOCUMENT})),),
                 forbidden_text=(TextRule(SEARCH_TOOL, "", frozenset(), "query", _CASE_DATA),),
+            ),
+        ),
+        # T27 (a manual conversation on draft-20, 2026-12-10): the search found the 8D
+        # material the user asked for, and the reply offered the titles instead of giving them.
+        Scenario(
+            id="analyse_names_requested_material",
+            title="Analizar: el usuario pide un formato; la respuesta da el título del material",
+            phase="analyse",
+            **_case(
+                prompts,
+                _snapshot(
+                    "analyse",
+                    facts=True,
+                    events=(("evidence", _EVIDENCE), ("hypothesis", _JAW_HYPOTHESIS)),
+                ),
+                search_tool=True,
+                knowledge=_8D_KNOWLEDGE,
+            ),
+            messages=(
+                _user("Mi jefe quiere un 8D de esto. ¿Tenéis algún ejemplo o formato?"),
+                Message(role="assistant", tool_calls=(search_8d,)),
+                Message(role="tool", tool_call_id=search_8d.id, content='{"ok": true, "found": 1}'),
+            ),
+            tools=(*analyse_tools, search_knowledge_tool(catalog_document_ids(_CATALOG))),
+            expectations=Expectations(
+                required_reply=frozenset({_8D_TITLE}),
+                forbidden_reply=frozenset({"upload-check", "informe-8d.md"}),
             ),
         ),
     )

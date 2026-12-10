@@ -122,6 +122,9 @@ def evaluate_turn(scenario: Scenario, tool_calls: Sequence[ToolCall], reply: str
     if exp.needs_question and "?" not in (reply or ""):
         found.append(("missing_text", "the text asks no question"))
     said = (reply or "").casefold()
+    if exp.required_reply and not any(p.casefold() in said for p in exp.required_reply):
+        # Our phrases, never the model's text.
+        found.append(("missing_text", f"the reply says none of {sorted(exp.required_reply)}"))
     for phrase in sorted(exp.forbidden_reply):
         if phrase.casefold() in said:
             # Our phrase, never the model's text.

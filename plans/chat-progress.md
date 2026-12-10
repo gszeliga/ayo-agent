@@ -291,6 +291,10 @@ What the UI steps start from:
     recorded only after the user's answer, never in the turn that asks (T19's agreement
     was skipped on `draft-15`). The user approved the target voice (a sample of the
     validation and action turn) before the change.
+    **Sharpened by T27** (2026-12-10, `draft-21`): the closing reminder said "no nombres
+    documentos si no te lo piden" and won over `base.md`; it now says to give the title,
+    without offering it, when the user asks for material (a template, an example, a
+    format) or where something comes from. Log in `plans/retrieval-progress.md`.
 
 50. **A cause the user brings in understand is kept as a hypothesis** (T25, agreed
     2026-12-10 after the user's manual run of `eval/scripts/novice-supervisor.md` on

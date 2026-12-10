@@ -431,6 +431,12 @@ chunks), read from the stored chunks without any Voyage call:
   strings), 2-4 key points a right answer holds (for an LLM judge), the method or phase;
   sources: the cards' guide questions (F2b) and the manual scripts. Next: a one-page
   format proposal with examples for the user to take to AYO, when the user says.
+- **No search or catalog in understand** (2026-12-10, R7's live check): asked "¿cómo
+  sigo con el 8D? ¿Tenéis algún ejemplo o formato?" while the case was still in understand,
+  the copilot outlined D1-D8 and said "Plantilla concreta no tengo aquí a mano", though the
+  knowledge base has two 8D documents (`RETRIEVAL_PHASES=challenge,analyse,action`). A
+  product question: the search (or only the catalog) in understand, for material asked
+  for, without method talk before the problem is defined. Not planned; the user's call.
 - A query embedding took 5.7 s in one turn (`embed_ms=5687`, Voyage free tier: the rate
   limiter or a slow answer); not looked into (also in `plans/chat-progress.md`).
 - **R1's junk rule misses a number grid with a few words at the end** (`DMAIC - Measure`,
@@ -1078,3 +1084,25 @@ a deleted one is not a link. An open search reads as before. `TraceEntry.tsx`
 (`knownDocuments`, `SearchDocument`), the `trace.within` label in both catalogs,
 `ui/README.md`. Tests: a narrowed search with a title, an id and a deleted document, an
 open search unchanged, axe; the Spanish label. `pnpm check` green. No billed call.
+
+### 2026-12-10 — R7's live check on the dev branch; T27 (the material named when asked)
+Session `9cd857f0`, turn 16, `draft-20`, DeepSeek V4.1 Flash, $0.0021: "¿cómo sigo con el
+8D? ¿Tenéis algún ejemplo o formato?" in analyse. The model narrowed the search itself:
+`search_knowledge "cómo hacer un 8D, formato y ejemplo"` with `documents` = both 8D
+documents (the template and the training deck, the case a list was meant for); the five
+chunks all came from them, 3 and 2 (`ceil(5 / 2)`); the same question on `draft-18` found
+neither. No id reached the user, no case data in the query. The reply placed the case in
+the 8D (D2 with its figures, D4 the rubber-guard test, D7 the fixture's supports in
+maintenance) and asked about containment. Miss: it offered the material ("si quieres, te
+digo los títulos") although the user had asked for a format: `base.md` says to name it
+then, but the closing `STYLE_REMINDER` said "no nombres documentos si no te lo piden",
+and the last rule won. **T27**: the reminder now says not to name documents unless the
+user asks where something comes from or asks for material (a template, an example, a
+format), and then to give the title without offering it; `draft-21`. `ayo-llm-check`:
+`Expectations.required_reply` (the reply holds one of our phrases), the scenario prompt
+can carry what an earlier search found (`_system(knowledge=...)`), and a new scenario
+`analyse_names_requested_material` (the turn after a search narrowed to the invented 8D
+document found an invented passage: the reply must give «Informe 8D», never its id or
+file): 26 scenarios. An attempt minutes before went to the other session
+(`c727ccfd`, still in understand): an open item, "No search or catalog in understand".
+Tests: the reminder's wording, the scenario's prompt and verdicts, counts. No billed call.
