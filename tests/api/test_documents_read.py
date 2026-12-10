@@ -442,7 +442,7 @@ def test_settings_report_the_current_values_without_secrets(
             "model": settings.llm_model,
             "summary_model": settings.llm_model,
             "summary_model_source": "llm_model",
-            "prompts_version": "draft-18",
+            "prompts_version": "draft-19",
             "summary_prompts_version": "summary-draft-1",
             "summary_max_tokens": 2048,
         },

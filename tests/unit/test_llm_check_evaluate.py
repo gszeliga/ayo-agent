@@ -277,6 +277,25 @@ CASES: list[tuple[str, LLMResponse, tuple[str, ...]]] = [
         calls(("log_event", {"event_type": "evidence", "content": "El film"})),
         ("schema_violation", "wrong_arguments"),  # evidence is not offered in understand
     ),
+    # --- T26 ---
+    (
+        "understand_other_problem_not_a_cause",
+        text_response("Un 8D es un método en ocho pasos. ¿Qué reclamó el cliente?"),
+        (),
+    ),
+    (
+        "understand_other_problem_not_a_cause",
+        calls(
+            logged("hypothesis", "El absentismo podría influir en la reclamación"),
+            text="¿Qué reclamó el cliente?",
+        ),
+        ("wrong_tool",),
+    ),
+    (
+        "understand_other_problem_not_a_cause",
+        text_response("Un 8D es un método en ocho pasos."),
+        ("missing_text",),
+    ),
 ]
 
 

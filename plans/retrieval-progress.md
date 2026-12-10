@@ -1008,3 +1008,14 @@ explaining the method; the query names the method only; no document named, `draf
 two of the four documents retrieved have a card. The script's T6 (the 8D material from the
 catalog, the card before its chunks) was not reached: still to check. Its prompt-side
 misses are fixed in T25 (`plans/chat-progress.md`, decision 50, `draft-18`).
+
+### 2026-12-10 — The 8D search missed both 8D documents (evidence for R7)
+The user's run of `novice-supervisor.md` on `draft-18` (session `9cd857f0`, turn 10): the
+user asked for an 8D example or format; the model searched "formato y ejemplo de informe
+8D". Tenant `ayo` has two 8D documents, both with a card and so in the catalog; neither
+came back (the five chunks were from three other documents with a card and one without).
+The model knew the material existed from the catalog only, and named none of it. This is
+the gap R7 closes: the model picks the document from the catalog and searches inside it.
+Why the ranking missed (the query's wording, the chunks of those documents) is not
+measured: a `compare_search.py` run is billed and needs R6a's relabelling first. Logged
+in T26 (`plans/chat-progress.md`). No code, no billed call.

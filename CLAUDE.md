@@ -31,9 +31,11 @@ working rules, update this file in that step's commit.
   F2b done (2026-12-06; key ideas, guide questions and typical errors in the card excerpt,
   no file in the catalog; decision 19, `draft-17`). T25 done (2026-12-10; a cause the user
   brings in understand kept as a hypothesis, since is not the detection date; decision 50 in
-  `plans/chat-progress.md`, `draft-18`, 23 scenarios). **Next: the manual scripts on
-  `draft-18` (billed; the user's run on `draft-15` is the baseline, novice-supervisor's on
-  `draft-17` covered its T1-T5); R4c's check run (billed) when the user says. Planned: Q1, a corpus quality report
+  `plans/chat-progress.md`, `draft-18`). T26 done (2026-12-10; only a cause of this problem
+  is a hypothesis, never people; `draft-19`, 24 scenarios). novice-supervisor was run on
+  `draft-18` (the 8D search missed both 8D documents: evidence for R7). **Next: R7, the
+  document filter on `search_knowledge` (brief first); the manual scripts on `draft-19`
+  (billed; the user's run on `draft-15` is the baseline); R4c's check run (billed) when the user says. Planned: Q1, a corpus quality report
   (duplicates, noise, PII; reads only, free); R6b, local reranking, and C1, chunking strategies,
   after R6a's relabelling; R7, a document filter on
   `search_knowledge`; C2, small-to-big retrieval;
@@ -250,7 +252,7 @@ src/ayo_copilot/
   llm/provider.py      LLMProvider protocol (sync), check_request
   llm/build.py         build_llm_provider (no request, no key check), describe_llm_provider (startup log)
   llm/fake.py          FakeLLMProvider (scripted, records calls) and response helpers
-  llm/check/           ayo-llm-check core: scenarios.py (the engine's tools and prompt files, 23 scenarios),
+  llm/check/           ayo-llm-check core: scenarios.py (the engine's tools and prompt files, 24 scenarios),
                        evaluate.py (verdicts), runner.py (runs as turns, follow-up calls; metrics, Wilson CIs), report.py,
                        catalog.py (models listing, per-model endpoints), cli.py (ayo-llm-check)
   conversation/case.py     CaseSnapshot (Case, Event, Action) and TurnChanges (what a turn accepted)

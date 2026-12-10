@@ -1,6 +1,6 @@
 # Novice operator
 
-Written for `draft-18` (first version on `draft-15`; `draft-18` changed only the understand phase). A line operator on the night shift, writing from a phone: no
+Written for `draft-19` (first version on `draft-15`; `draft-18` and `draft-19` changed only the understand phase). A line operator on the night shift, writing from a phone: no
 problem-solving training, short messages, typos, no accents, vague words, impatient,
 wants to fix it now. Checks that the copilot guides this user in plain language instead
 of expecting expert input.

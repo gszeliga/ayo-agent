@@ -129,7 +129,7 @@ def run_both() -> tuple[ScriptedProvider, list[RunResult]]:
 
 
 def test_planned_calls() -> None:
-    assert planned_calls([MODEL_A, MODEL_B], SCENARIOS, 3) == 2 * 23 * 3
+    assert planned_calls([MODEL_A, MODEL_B], SCENARIOS, 3) == 2 * 24 * 3
 
 
 def test_runs_every_model_scenario_and_run_in_order() -> None:

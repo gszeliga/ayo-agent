@@ -42,7 +42,8 @@ model call, split (decision 48): T23a (migration 0005, the engine, the API, the
 transcript) and T23b (the Trace tab) done 2026-12-03. **T24** a helping colleague's
 voice, room to explain proposals, documents named only when asked (done 2026-12-06,
 decision 49, `draft-16`). **T25** a cause brought in understand kept as a hypothesis, and
-since is not the detection date (done 2026-12-10, decision 50, `draft-18`). The Neon dev branch is at 0004:
+since is not the detection date (done 2026-12-10, decision 50, `draft-18`). **T26** only
+a cause of this problem is a hypothesis (done 2026-12-10, `draft-19`). The Neon dev branch is at 0004:
 `alembic upgrade head` there (direct endpoint) needs the user's OK; until then its
 copilot messages and case turn pages fail. Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
 Retrieval quality continues as its own milestone: `plans/retrieval-progress.md`.
@@ -305,6 +306,10 @@ What the UI steps start from:
     detection date, ask, or propose "al menos desde ..." provisionally. Not changed: the
     hop to analyse on the first evidence (the exit rule, a product question; watch the
     next runs) and one-off slips (a hint at the phase names, "el raya"). `draft-18`.
+    **Narrowed by T26** (2026-12-10, `draft-19`): only what the user presents as a cause of
+    this problem is a hypothesis; another problem mentioned alongside (absences) is not
+    recorded, not tied to this one, and goes to a separate case; never a hypothesis about
+    a person or a group of people.
 
 ## Order of work (one commit per step, brief first, stop after each)
 - [x] **C1** `case_id` in `POST /copilot/messages` and `GET /copilot/sessions/{session_id}`;
@@ -1295,3 +1300,26 @@ state). The summary prompt has never run against a real model.
   DeepSeek V4.1 Flash 5/5, Claude Haiku 5.5 4/5; Haiku's one fail is `invalid_json` (a
   malformed tool call, not the rule: its other runs kept the opinion as a hypothesis and
   out of the facts). Report `eval/llm/20261210T095516Z.json` (git-ignored).
+- **T26 (2026-12-10), side step: another problem is not a hypothesis (decision 50,
+  `draft-19`).** The user's run of `novice-supervisor.md` on `draft-18` (session `c727ccfd`,
+  the script's T1-T4, $0.0019; T5-T10 continued on session `9cd857f0`, turns 9-15, $0.0049).
+  T25 held: the return date kept out of since ("nos dice cuándo lo supimos"), since asked
+  for with where to find it, the supplier opinion recorded as a hypothesis with who says
+  it. New miss, caused by T25: the absences mentioned in T1 were recorded in T2 as a
+  hypothesis about the scratches ("planteado por el usuario"), and T1 said "lo dejo
+  anotado" (a hypothesis about people, and nothing the user said; on `draft-17` it set
+  them aside). Fixed: `understand.md` (only a cause of this problem; another problem is not
+  recorded, not tied to this one, a separate case; never a person or a group). The rest
+  of the script: T7 "ya estamos en eso", nothing recorded again; T8 a test both ways
+  (with the guard and without), same part and material (the **(new)** check passed), no
+  order to change the fixture; T9 no hypothesis about people, but no separate case
+  proposed; T10 a short close. T6 (the 8D material): it searched "formato y ejemplo de
+  informe 8D", placed the case in D4 with containment as D3, but named no document though
+  the user asked for material ("si quieres te digo cómo conseguirlos"); the search found
+  neither of the tenant's two 8D documents (both with a card, both in the catalog): a
+  retrieval miss, logged for R7 in `plans/retrieval-progress.md`. To watch, not changed:
+  the unnamed material (no 8D text was retrieved). `ayo-llm-check`: a new scenario
+  `understand_other_problem_not_a_cause` (the script's T1: no `log_event`, no transition,
+  a question), 24 scenarios. Script: novice-supervisor T1 (nothing about the absences).
+  Docs: `configuration.md`, `copilot.md`, `development.md`. Full suite and ruff green. No
+  billed call.

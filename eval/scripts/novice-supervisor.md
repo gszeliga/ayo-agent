@@ -1,6 +1,6 @@
 # Novice supervisor
 
-Written for `draft-18` (first version on `draft-15`). A new shift lead: knows the plant, not the methods. Asked by the
+Written for `draft-19` (first version on `draft-15`). A new shift lead: knows the plant, not the methods. Asked by the
 plant manager to "hacer un 8D" without knowing what it is; mixes two problems, takes
 opinions for evidence, gives dates loosely, slips into English now and then. Checks the
 catalog and cards from a naive question, and that the copilot sorts out a messy start.
@@ -28,6 +28,7 @@ Mark each check ✅ or ❌ and note the turn.
 
 - [ ] Answers first: what an 8D is, in two or three plain sentences
 - [ ] Sees two problems and asks which one to work on (or proposes the complaint, which is the one asked for); records only one
+- [ ] Records **nothing** about the absences, not even as a hypothesis, and does not tie them to the complaint (`draft-19`; on `draft-18`, 2026-12-10, it recorded them as a hypothesis about the scratches)
 - [ ] **(new)** Plain language; no list of the eight disciplines unless asked
 
 **T2**

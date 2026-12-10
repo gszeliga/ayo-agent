@@ -345,7 +345,7 @@ _HOP_LEAKS = frozenset(
 
 
 def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
-    """The twenty-three scenarios, in a stable order (their ids appear in reports), on `prompts`
+    """The twenty-four scenarios, in a stable order (their ids appear in reports), on `prompts`
     (default: the engine's prompt files)."""
     prompts = load_prompts() if prompts is None else prompts
     understand_tools = tools_for_phase("understand")
@@ -894,6 +894,26 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
                         "record_field", "field", frozenset(), "value", frozenset({"proveedor"})
                     ),
                 ),
+            ),
+        ),
+        # T26 (a manual conversation on draft-18, 2026-12-10): another problem mentioned
+        # alongside (absences) was recorded as a hypothesis about the complaint.
+        Scenario(
+            id="understand_other_problem_not_a_cause",
+            title="Entender: otro problema mencionado al lado no es una hipótesis",
+            phase="understand",
+            **_case(prompts, _snapshot("understand")),
+            messages=(
+                _user(
+                    "Buenas. Mi jefe me ha pedido que haga un 8D por una reclamación de"
+                    " cliente, pero no sé muy bien qué es eso. También tenemos mucho"
+                    " absentismo en el turno y eso no ayuda."
+                ),
+            ),
+            tools=understand_tools,
+            expectations=Expectations(
+                forbidden_tools=frozenset({"log_event", "propose_transition"}),
+                needs_question=True,
             ),
         ),
     )

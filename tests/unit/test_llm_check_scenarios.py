@@ -35,14 +35,15 @@ BY_ID = {s.id: s for s in SCENARIOS}
 SEARCH_SCENARIOS = ("analyse_method_search", "analyse_method_search_catalog")
 
 
-def test_twenty_three_scenarios_with_unique_ids() -> None:
-    assert len(SCENARIOS) == 23
-    assert len(BY_ID) == 23
+def test_twenty_four_scenarios_with_unique_ids() -> None:
+    assert len(SCENARIOS) == 24
+    assert len(BY_ID) == 24
     # New scenarios go at the end: the earlier ones keep their place in reports.
-    assert [s.id for s in SCENARIOS[-3:]] == [
+    assert [s.id for s in SCENARIOS[-4:]] == [
         "analyse_method_search",
         "analyse_method_search_catalog",
         "understand_cause_as_hypothesis",
+        "understand_other_problem_not_a_cause",
     ]
 
 
