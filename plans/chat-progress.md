@@ -43,9 +43,8 @@ transcript) and T23b (the Trace tab) done 2026-12-03. **T24** a helping colleagu
 voice, room to explain proposals, documents named only when asked (done 2026-12-06,
 decision 49, `draft-16`). **T25** a cause brought in understand kept as a hypothesis, and
 since is not the detection date (done 2026-12-10, decision 50, `draft-18`). **T26** only
-a cause of this problem is a hypothesis (done 2026-12-10, `draft-19`). The Neon dev branch is at 0004:
-`alembic upgrade head` there (direct endpoint) needs the user's OK; until then its
-copilot messages and case turn pages fail. Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
+a cause of this problem is a hypothesis (done 2026-12-10, `draft-19`). T27-T30 (2026-12-10, `draft-21` to `draft-24`): see the log and decisions 51-52. The
+Neon dev branch is at 0006. What comes next is in "Next" of `plans/retrieval-progress.md`.
 Retrieval quality continues as its own milestone: `plans/retrieval-progress.md`.
 
 What the UI steps start from:

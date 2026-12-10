@@ -44,14 +44,11 @@ working rules, update this file in that step's commit.
   `plans/chat-progress.md`, `draft-22`, 29 scenarios). T29 done (a document named by its
   card's title, not its stored title, often a file name; decision 21, `draft-23`). T30 done
   (another problem set aside may come back in analyse as a process condition; no phase
-  names; decision 52 in `plans/chat-progress.md`, `draft-24`). **Next:
-  T28's scenarios' check run and a
-  second rehearsal (billed, when the user says); the manual scripts on `draft-22`
-  (billed; the user's run on `draft-15` is the baseline); R4c's check run (billed) when the user says. Planned: Q1, a corpus quality report
-  (duplicates, noise, PII; reads only, free); R6b, local reranking, and C1, chunking strategies,
-  after R6a's relabelling; R7, a document filter on
-  `search_knowledge`; C2, small-to-big retrieval;
-  C3, a multi-level index, after C1 and C2.** The retrieval
+  names; decision 52 in `plans/chat-progress.md`, `draft-24`). **Next (resume here): RL2**, the billed
+  labelling run (DeepSeek + Haiku, ~$0.10-0.15, the user's OK), then RL3 (the user's review
+  of the disputes). Then R6a's rerun, R6b, C1, F4a. Unblocked: Q1 (corpus report, free), C2
+  (small-to-big). Billed checks waiting: a demo rehearsal on `draft-24`, the T28-T30
+  scenarios' check run. Full list: "Next" in `plans/retrieval-progress.md`.** The retrieval
   labels still name deleted fichas: relabel before any `compare_search.py` run. The
   relabelling is by a model (RL, 2026-12-10): RL1 done (`scripts/label_queries.py`, section
   labels in `compare_search.py`); RL2, the billed run with DeepSeek and Haiku (~$0.10), when

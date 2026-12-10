@@ -6,29 +6,32 @@ useless to me", 2026-12-01), the diagnosis below and the decisions are the agree
 follows the test chat's side steps T9-T17 (`plans/chat-progress.md`).
 
 ## Next (resume here)
-Plan agreed 2026-12-01, extended with R4b, then reshaped on 2026-12-04: R4b-1a showed
-vector search already finds the method documents, so R4b-1b, R4b-2 and R4b-3 are dropped
-(decision 8), and the fichas become document cards (decisions 9-13, steps F1-F5). R1-R3,
-R4b-1a, R4c (code, `draft-13`), F1 (cards), F2 (the card next to retrieved chunks,
-`draft-14`) and F3 (the catalog, behind `RETRIEVAL_CATALOG`, off; `draft-15`) are done.
-F3b (the 16 ficha documents deleted from the dev branch, 2026-12-06) is done too.
-The catalog pair of `ayo-llm-check` scenarios is done too and was run (2026-12-06): the
-catalog took both models from 0/5 to 5/5 (log). `RETRIEVAL_CATALOG` is now on by default
-(decision 18). **Next**: a manual conversation on the dev branch (billed) to see cards and
-catalog at work; R4c's check run (billed) when the user says; R6's other defaults; Q1 (a corpus quality report, free) when the user says; R6b (local reranking, free) after R6a's relabelling; C1 (chunking strategies, billed) after the relabelling, before R4/F4; R7 (a document filter on `search_knowledge`, free to build) when the user says; C2 (small-to-big retrieval, free to build, billed to judge) when the user says; C3 (a multi-level index, billed) after C1 and C2. Before any `compare_search.py` run: the labels of `eval/retrieval/queries.json`
-still name 12 deleted fichas (they now count as misses); update them with R6a's blind
-relabelling. R4c's check run (billed, now on `draft-15`) when the user says; a manual
-conversation on the dev branch with `RETRIEVAL_CATALOG=true` to see cards and catalog at
-work (billed).
-**To continue R6a** (reranking; decisions 16-17): the 2026-12-05 run was a no-go by the
-rule, but the labels are too narrow (the Bosch deck's Ishikawa section counted as a miss;
-log). Next for it: **a fresh, broader labelling of `eval/retrieval/queries.json`, done
-blind** (by the user or AYO, from the documents' content, without looking at any report),
-then the same run again (`python -u … --rerank-only --wide`; billed, ~1-2 cents, ~1 hour
-on the free tier; the user's OK) and decision 17's rule. Keep the old labels' results
-for comparison (the reports name the run). The new labels then serve F4a and R4 too.
-F4a (contextualized embeddings, an experiment; decision 15) after R6a, before R4/F4's
-re-embedding.
+**State on 2026-12-10 (end of session, all pushed).** Done in this milestone: R1-R3, R4b-1a,
+R4c, F1-F3, F2b, F3b, the catalog on by default (decision 18), R7 (decision 20), T29
+(decision 21) and RL1 (decision 22). The copilot is on `draft-24` (chat-side steps T25-T30
+are in `plans/chat-progress.md`). The demo and the manual scripts are in `eval/scripts/`
+(Spanish, `draft-24`).
+
+**Resume with RL2** (billed, ~$0.10-0.15, the user's OK first): `scripts/label_queries.py
+label eval/retrieval/queries.json --model M --host HOST` for
+`deepseek/deepseek-v4.1-flash-1017` and `anthropic/claude-haiku-5.5` (dry run: 34 calls each,
+~457k input tokens), then `merge`, the agreement in the log. Then **RL3**: the user reviews
+the disputes, `merge --review`, the result becomes `queries.json` (the old one kept as
+`queries-2026-12-04.json`).
+
+After the relabelling: R6a's rerun (`compare_search.py --rerank-only --wide`; billed, ~1-2
+cents; decision 17's rule), then R6b (local reranking, free), C1 (chunking per document
+shape, after Q1), F4a (contextualized embeddings), then R4/F4's one re-embedding.
+Unblocked any time: **Q1** (corpus quality report, free; also the stored titles that are
+file names) and **C2** (small-to-big retrieval; free to build, billed to judge). C3 only
+after C1 and C2.
+
+Billed checks waiting for the user's OK: a third rehearsal of the demo on `draft-24`
+(~$0.01); `ayo-llm-check` on the scenarios changed by T28-T30 (`analyse_close_without_question`,
+`analyse_request_no_repeat_question`, `analyse_no_invented_progress`,
+`analyse_names_requested_material`, `understand_other_problem_not_a_cause`) on DeepSeek and
+Haiku (~$0.025); R4c's check run. Product questions in "Open items": search or catalog in
+understand; where to find a named document's original.
 
 ## The problem (2026-12-01)
 Seen in turns 7-9 of case `f76b0b5b…` (dev branch, tenant `ayo`, 50 documents, ~3,500
