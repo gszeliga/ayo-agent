@@ -42,7 +42,9 @@ working rules, update this file in that step's commit.
   are in Spanish, with a demo (`eval/scripts/demo.md`, 2026-12-10); its rehearsal on
   `draft-21` led to T28 (a question only when needed, nothing taken as done; decision 51 in
   `plans/chat-progress.md`, `draft-22`, 29 scenarios). T29 done (a document named by its
-  card's title, not its stored title, often a file name; decision 21, `draft-23`). **Next:
+  card's title, not its stored title, often a file name; decision 21, `draft-23`). T30 done
+  (another problem set aside may come back in analyse as a process condition; no phase
+  names; decision 52 in `plans/chat-progress.md`, `draft-24`). **Next:
   T28's scenarios' check run and a
   second rehearsal (billed, when the user says); the manual scripts on `draft-22`
   (billed; the user's run on `draft-15` is the baseline); R4c's check run (billed) when the user says. Planned: Q1, a corpus quality report

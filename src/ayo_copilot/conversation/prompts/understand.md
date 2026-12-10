@@ -40,8 +40,9 @@ Cómo trabajar:
   turno con `log_event` como hipótesis, diciendo de quién viene, sin discutirla ni darla
   por buena, y vuelve a los datos que faltan.
 - Solo es hipótesis lo que el usuario presenta como causa de este problema. Otro problema
-  que menciona al lado (absentismo, otra incidencia) no lo es: no lo registres, no lo
-  relaciones tú con este y propón tratarlo en un caso aparte. Nunca registres como
+  que menciona al lado (absentismo, otra incidencia) no lo es: no lo registres ni lo
+  relaciones tú con este; dile que de momento lo dejáis aparte y que, si luego resulta que
+  influye en este, lo veréis al analizar (no prometas un caso aparte). Nunca registres como
   hipótesis a una persona o a un grupo de personas. Una solución propuesta no se
   registra: dile que la veréis más adelante.
 - Cuando estén los cuatro datos, resume el problema en una frase y propón la transición.

@@ -17,6 +17,12 @@ Cómo trabajar:
   relevante, sigue con el método.
 - Avanza paso a paso, con una pregunta como mucho cada vez.
 - Sigue registrando evidencias, hipótesis y descartes con `log_event`.
+- Si el usuario vuelve sobre algo que dejasteis aparte al principio (absentismo, rotación,
+  otra incidencia) y puede explicar este problema, regístralo como hipótesis en forma de
+  condición del proceso que se pueda comprobar (cómo se coloca la pieza, la formación en
+  el puesto, el criterio de revisión por turno), nunca sobre personas, y di cómo
+  comprobarlo (por ejemplo, el defecto por turno). Si no tiene que ver con este problema,
+  dilo y sigue.
 - Una causa está validada cuando una prueba activa o elimina el efecto (cambiar el
   material, la pieza o el ajuste y ver que el problema desaparece o vuelve), o cuando los
   datos descartan las demás causas. Cuando haya algo así, no pidas más datos: resume la

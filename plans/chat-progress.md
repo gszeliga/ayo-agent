@@ -329,6 +329,18 @@ What the UI steps start from:
     piezas en stock apartadas)", never said. `draft-22`. The document names in the
     replies (file names as titles) are T29's, a separate step.
 
+52. **Another problem set aside may come back as a process condition; no phase names**
+    (T30, the user's choice of option b, 2026-12-10, after the second rehearsal on
+    `draft-23`, session `b462dd77`). Amends decision 50's T26 narrowing: in understand,
+    another problem is still not recorded nor tied to this one, but it is set aside "por
+    ahora" without promising a separate case (turn 1 had promised one, then turn 10
+    recorded it: inconsistent). In analyse, if the user comes back to it and it can
+    explain this problem, it is recorded as a hypothesis phrased as a testable process
+    condition (placement, training at the post, the inspection criterion per shift),
+    never about people, with how to test it; otherwise the copilot says it is unrelated.
+    Also: the copilot never names or lists its own phases (twice in turn 1: "cinco fases:
+    entender, cuestionar..."); asked about a method, it explains the method. `draft-24`.
+
 ## Order of work (one commit per step, brief first, stop after each)
 - [x] **C1** `case_id` in `POST /copilot/messages` and `GET /copilot/sessions/{session_id}`;
   this file; the spec saved untracked.
@@ -1359,3 +1371,16 @@ state). The summary prompt has never run against a real model.
   `analyse_no_invented_progress` (crude phrases claiming containment), 29 scenarios. The
   manual scripts and the demo on `draft-22` (no question at the close, containment not
   assumed, the repeated date question in the demo's recovery lines). No billed call.
+- **T30 (2026-12-10), side step: another problem as a process condition, no phase names
+  (decision 52, `draft-24`).** The second rehearsal of the demo on `draft-23` (session
+  `b462dd77`, 11 turns, $0.0095): T27-T29 held (the 8D material given by its cards'
+  titles, unoffered, one sentence each; no question at either goodbye, none repeated;
+  containment asked, not assumed; the supplier hypothesis recorded in its turn; both 8D
+  searches narrowed). Left: the phase names in turn 1 (again) and absenteeism set aside
+  "en su propio caso" in turn 1 but recorded in turn 10. The user chose option b.
+  `understand.md` (set aside for now, no separate case promised), `analyse.md` (it may
+  come back as a testable process condition), `base.md` and the style reminder (no phase
+  names). `ayo-llm-check`: `understand_other_problem_not_a_cause` also fails on a list
+  of the phases (`_PHASE_LIST`); no new scenario (29). Minor, not changed: "seguimos
+  cuando vuelvas" in turn 5 (sounds like a pause), handling "fuera de juego" in turn 6
+  (firmer than the evidence). Scripts and demo on `draft-24`. No billed call.

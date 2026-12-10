@@ -234,7 +234,7 @@ class ConversationSettings(BaseSettings):
     # Each case fact is cut to this length when shown to the model.
     field_max_chars: int = Field(default=500, ge=1)
     # Recorded in every turn trace; bump it when the prompt files change.
-    prompts_version: str = Field(default="draft-23", min_length=1, max_length=64, pattern=r"^\S+$")
+    prompts_version: str = Field(default="draft-24", min_length=1, max_length=64, pattern=r"^\S+$")
     # Today's date for the model ("el viernes") is taken in this time zone.
     app_timezone: str = "Europe/Madrid"
     # JSON, e.g. {"analyse": "<model id>"}; a phase without an entry uses LLM_MODEL.

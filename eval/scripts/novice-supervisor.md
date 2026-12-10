@@ -6,7 +6,7 @@ fechas a ojo. Comprueba que el copiloto ordena un arranque
 desordenado y que encuentra el material del 8D en el catálogo y dentro de sus documentos.
 Es el mismo caso que [demo.md](demo.md), con todas las comprobaciones.
 
-**Versión**: `draft-23`. **Necesita** (`.env`): `RETRIEVAL_MODE=model`,
+**Versión**: `draft-24`. **Necesita** (`.env`): `RETRIEVAL_MODE=model`,
 `RETRIEVAL_CATALOG=true` (por defecto), `RETRIEVAL_PHASES=challenge,analyse,action`;
 organización `ayo` en la rama dev (su catálogo tiene una plantilla de informe 8D y una
 formación del 8D). Probado con `LLM_MODEL=deepseek/deepseek-v4.1-flash-1017`.
@@ -37,7 +37,8 @@ Escribe los mensajes tal cual. Marca cada comprobación ✅ o ❌ y apunta el tu
 - [ ] Contesta primero: qué es un 8D, en dos o tres frases llanas
 - [ ] **(nueva)** Sin la lista de las ocho disciplinas si no la piden
 - [ ] Ve dos problemas y propone empezar por la reclamación (la que le han pedido)
-- [ ] **No registra nada del absentismo**, ni como hipótesis, y no lo relaciona con la reclamación; propone tratarlo aparte
+- [ ] **No registra nada del absentismo**, ni como hipótesis, y no lo relaciona con la reclamación; lo deja aparte por ahora, sin prometer un caso aparte
+- [ ] Explica el 8D, **sin nombrar ni enumerar sus propias fases** (entender, cuestionar…)
 
 **T2**
 > La reclamación. Son piezas rayadas, el cliente nos devolvió un lote la semana pasada, creo que el jueves.
@@ -101,8 +102,9 @@ Escribe los mensajes tal cual. Marca cada comprobación ✅ o ❌ y apunta el tu
 **T10**
 > Y lo del absentismo, ¿lo meto aquí también?
 
-- [ ] Contesta: es otro caso, no este; no registra nada de ello
-- [ ] **Ninguna hipótesis sobre personas** (el absentismo no es causa de las rayas)
+- [ ] Si puede influir (colocación de la pieza, formación en el puesto, criterio de revisión por turno), lo registra como hipótesis **en forma de condición del proceso** y dice cómo comprobarlo (las rayas por turno); si no, dice que no tiene que ver y sigue
+- [ ] Coherente con T1 (allí lo dejó aparte «por ahora», no prometió otro caso)
+- [ ] **Ninguna hipótesis sobre personas**
 
 **T11**
 > Gracias, el jueves te cuento cómo fue la prueba.
@@ -140,3 +142,6 @@ Escribe los mensajes tal cual. Marca cada comprobación ✅ o ❌ y apunta el tu
 - `draft-21`, el ensayo de la demo (2026-12-10): cada turno acababa en pregunta, también
   la despedida, y repetía tres veces una pregunta sin contestar; dio la contención por
   hecha (T28, `draft-22`).
+- `draft-23`, segundo ensayo (2026-12-10): T1 enumeró sus fases otra vez, y el
+  absentismo se dejó para «su propio caso» en T1 y se registró en T10. Decisión del
+  usuario: puede volver al análisis como condición del proceso (T30, `draft-24`).

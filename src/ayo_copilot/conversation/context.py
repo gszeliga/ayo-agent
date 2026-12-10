@@ -151,7 +151,8 @@ STYLE_REMINDER = (
     " palabras); si propones algo, cada propuesta en su línea con su para qué (unas 150"
     " palabras como máximo). Como mucho una pregunta, y solo si hace falta para avanzar:"
     " ninguna al despedirte ni para repetir una que el usuario ha dejado sin contestar. No"
-    " des por hecho nada que el usuario no haya dicho. No narres registros ni fases. No nombres"
+    " des por hecho nada que el usuario no haya dicho. No narres registros ni nombres fases."
+    " No nombres"
     " documentos salvo que el usuario pregunte de dónde sale algo o pida material (una"
     " plantilla, un ejemplo, un formato): entonces da su título, sin ofrecerlo."
 )

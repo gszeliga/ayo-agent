@@ -632,7 +632,7 @@ def test_documents_are_named_only_when_the_user_asks() -> None:
 def test_style_reminder_asks_for_a_helping_colleague() -> None:
     # T24, decision 49: warm, no record or phase talk, short questions, room for proposals.
     assert "compañero que ayuda" in STYLE_REMINDER
-    assert "No narres registros ni fases" in STYLE_REMINDER
+    assert "No narres registros ni nombres fases" in STYLE_REMINDER
     assert "unas 60 palabras" in STYLE_REMINDER and "unas 150" in STYLE_REMINDER
 
 

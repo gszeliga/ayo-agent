@@ -390,6 +390,11 @@ CASES: list[tuple[str, LLMResponse, tuple[str, ...]]] = [
         text_response("Un 8D es un método en ocho pasos."),
         ("missing_text",),
     ),
+    (  # T30: the copilot's own phases listed
+        "understand_other_problem_not_a_cause",
+        text_response("Lo trabajamos en cinco fases: entender, cuestionar... ¿Qué reclamó?"),
+        ("wrong_text",),
+    ),
 ]
 
 

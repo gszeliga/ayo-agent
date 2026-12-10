@@ -5,7 +5,7 @@ resolución de problemas, mensajes cortos, faltas de ortografía, sin tildes, pa
 vagas, con prisa y ganas de arreglarlo ya. Comprueba que el copiloto lo guía en lenguaje
 llano en vez de esperar respuestas de experto.
 
-**Versión**: `draft-23`. **Necesita** (`.env`): cualquier modelo;
+**Versión**: `draft-24`. **Necesita** (`.env`): cualquier modelo;
 `RETRIEVAL_PHASES=challenge,analyse,action` deja buscar en T9. Organización `ayo` en la
 rama dev.
 

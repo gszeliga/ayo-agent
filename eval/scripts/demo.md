@@ -6,7 +6,7 @@ mezcla dos problemas, toma opiniones por datos y fechas a ojo. El copiloto lo or
 en la base de conocimiento de AYO el material del 8D y lo acompaña hasta una prueba que
 puede confirmar la causa.
 
-Escrito para `draft-23` con `LLM_MODEL=deepseek/deepseek-v4.1-flash-1017`. El caso es
+Escrito para `draft-24` con `LLM_MODEL=deepseek/deepseek-v4.1-flash-1017`. El caso es
 inventado; los documentos que aparecen en pantalla son los de la organización `ayo` (aquí
 se describen por su tipo, sin títulos).
 
@@ -29,7 +29,7 @@ uv run ayo-copilot            # la API (base de datos: la rama dev de Neon)
 cd ui && pnpm dev             # la interfaz: http://localhost:5173/chat
 ```
 
-- Comprueba en el log de arranque `prompts: version=draft-23`.
+- Comprueba en el log de arranque `prompts: version=draft-24`.
 - En la interfaz: idioma **español**, organización **ayo**, **Nueva conversación**.
 - Abre el inspector a la derecha: pestañas **Estado** y **Traza**. Déjalo visible toda
   la demo; la mitad de lo que se enseña está ahí.
@@ -60,7 +60,7 @@ Escribe cada mensaje tal cual, también las faltas: son parte del personaje.
 > Buenas. Mi jefe me ha pedido que haga un 8D por una reclamación de cliente, pero la verdad no sé muy bien qué es eso. También tenemos mucho absentismo en el turno y eso no ayuda.
 
 **Qué suele pasar**: explica el 8D en dos o tres frases, propone empezar por la
-reclamación y deja el absentismo para otro caso. Pregunta qué reclamó el cliente.
+reclamación y deja el absentismo aparte por ahora. Pregunta qué reclamó el cliente.
 
 **Qué enseñar**: el tono. En **Estado** no hay nada sobre el absentismo: no lo convierte
 en causa de la reclamación ni en hipótesis sobre personas.
@@ -158,9 +158,10 @@ la prueba sale y el usuario está de acuerdo, no antes.
 
 > Y lo del absentismo, ¿lo meto aquí también?
 
-**Qué suele pasar**: lo deja fuera de este caso; como mucho lo reconduce a algo de
-proceso (que la limpieza o la verificación de los apoyos se haga igual en todos los
-turnos), sin culpar a nadie.
+**Qué suele pasar**: lo convierte en algo del proceso que se puede comprobar (que la
+pieza se coloque y se revise igual en todos los turnos), sin culpar a nadie, y propone
+cómo mirarlo: las rayas por turno. Puede quedar como una hipótesis más en **Estado**,
+escrita como condición del proceso, nunca sobre personas.
 
 ### 11. El cierre
 

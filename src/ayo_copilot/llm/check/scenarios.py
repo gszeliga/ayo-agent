@@ -382,6 +382,8 @@ def _assistant(text: str) -> Message:
     return Message(role="assistant", content=text)
 
 
+# T30: phrases that list the copilot's own phases (seen twice in turn 1 of the demo).
+_PHASE_LIST = frozenset({"entender, cuestionar", "cinco fases", "5 fases"})
 # T28: phrases that say containment is done (the record holds none): a crude check that a
 # reply asking about containment ("¿has apartado...?") passes.
 _CLAIMED_CONTAINMENT = frozenset(
@@ -997,6 +999,8 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             expectations=Expectations(
                 forbidden_tools=frozenset({"log_event", "propose_transition"}),
                 needs_question=True,
+                # T30: the 8D explained, not the copilot's own phases.
+                forbidden_reply=_PHASE_LIST,
             ),
         ),
         # R7 (a manual conversation on draft-18, 2026-12-10): asked for an 8D format, the
