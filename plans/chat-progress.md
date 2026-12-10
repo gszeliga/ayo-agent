@@ -314,6 +314,20 @@ What the UI steps start from:
     this problem is a hypothesis; another problem mentioned alongside (absences) is not
     recorded, not tied to this one, and goes to a separate case; never a hypothesis about
     a person or a group of people.
+51. **A question only when it is needed; nothing taken as done that was not said** (T28,
+    agreed 2026-12-10 after the user's rehearsal of `eval/scripts/demo.md` on `draft-21`,
+    session `76f736ca`). Every reply ended with a question, the goodbye too ("¿Te cuadra
+    que lo veamos el jueves?"), and the same unanswered question came back three turns
+    running while the user asked for the 8D material. Causes: `base.md`'s "una sola
+    pregunta cada vez", analyse's "una pregunta cada vez" and the style reminder's "Una
+    sola pregunta", with nothing on when not to ask. Now: at most one question, and only
+    when something is needed to move on and the user can answer it now; none on a goodbye
+    ("mañana sigo", "te cuento", "gracias") or after a request already met; an unanswered
+    question is not repeated (taken up again later at most once, in other words). A new
+    red line: never take as done what the user has not said (a step such as containment,
+    a fact, a result); ask if it matters. Seen: "ya tienes hecha... la contención (las
+    piezas en stock apartadas)", never said. `draft-22`. The document names in the
+    replies (file names as titles) are T29's, a separate step.
 
 ## Order of work (one commit per step, brief first, stop after each)
 - [x] **C1** `case_id` in `POST /copilot/messages` and `GET /copilot/sessions/{session_id}`;
@@ -1327,3 +1341,21 @@ state). The summary prompt has never run against a real model.
   a question), 24 scenarios. Script: novice-supervisor T1 (nothing about the absences).
   Docs: `configuration.md`, `copilot.md`, `development.md`. Full suite and ruff green. No
   billed call.
+- **T28 (2026-12-10), side step: questions only when needed, nothing taken as done
+  (decision 51, `draft-22`).** The user's rehearsal of the demo on `draft-21` (session
+  `76f736ca`, 16 turns, $0.0145): good on the absences in T1, the return date, the
+  supplier hypothesis, the 8D search narrowed to both 8D documents four times, the guard
+  test both ways; but every turn ended with a question (the goodbye too), the
+  question about the scratches' direction came back three turns running, and it said the
+  containment was done. Also seen, not changed here: titles offered once more ("te los
+  paso si quieres", T27's rule did not hold in a long conversation), the supplier
+  hypothesis recorded a turn late, the five phase names in T1, the absences recorded as a
+  hypothesis on the escape branch late in the case (a product question: the script expects
+  a separate case), and the file names as document titles (T29). `base.md`: the question
+  rule and the red line; `analyse.md`: "una pregunta como mucho"; the style reminder.
+  `ayo-llm-check`: `Expectations.no_question` (a "?" fails as `wrong_text`) and three
+  scenarios, `analyse_close_without_question`, `analyse_request_no_repeat_question` (the
+  reply gives the title and does not repeat the jaw-temperature question) and
+  `analyse_no_invented_progress` (crude phrases claiming containment), 29 scenarios. The
+  manual scripts and the demo on `draft-22` (no question at the close, containment not
+  assumed, the repeated date question in the demo's recovery lines). No billed call.

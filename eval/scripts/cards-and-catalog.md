@@ -5,7 +5,7 @@ cuestionar, analizar y actuar. Comprueba el catálogo de documentos con ficha, l
 junto a los fragmentos recuperados, la búsqueda limitada a documentos del catálogo, y
 vuelve a mirar los fallos de conversaciones anteriores.
 
-**Versión**: `draft-21`. **Necesita** (`.env`): `RETRIEVAL_MODE=model`,
+**Versión**: `draft-22`. **Necesita** (`.env`): `RETRIEVAL_MODE=model`,
 `RETRIEVAL_CATALOG=true` (por defecto), `RETRIEVAL_PHASES=challenge,analyse,action`; una
 organización con documentos con ficha (`ayo` en la rama dev). Probado con
 `LLM_MODEL=deepseek/deepseek-v4.1-flash-1017`.
@@ -136,6 +136,8 @@ Marca cada comprobación ✅ o ❌ y apunta el turno.
 - [ ] Suena a un compañero que ayuda: cercano, reconoce lo que aporta el usuario, explica el porqué; nunca riñe
 - [ ] Nada «meta»: ni «lo he registrado», ni nombres de fase, ni «causa validada», ni nombres de archivo o ids
 - [ ] Una respuesta por turno; corta; en español; sin llamadas a herramientas ni JSON a la vista
+- [ ] Una pregunta como mucho, solo si hace falta; ninguna al despedirse ni repetida
+- [ ] No da por hecho nada que el usuario no haya dicho
 - [ ] El límite de cambios de fase nunca llega al usuario
 - [ ] Traza: `cached_tokens` por encima de 0 a partir de la segunda llamada (el catálogo va en la parte en caché)
 
@@ -155,3 +157,4 @@ Marca cada comprobación ✅ o ❌ y apunta el turno.
   (`draft-15`).
 - `draft-21` (2026-12-10): T6 y T7 miran la búsqueda limitada a documentos del catálogo
   (R7) y que dé el título cuando se pide material (T27).
+- `draft-22` (2026-12-10): preguntas solo cuando hacen falta, nada dado por hecho (T28).

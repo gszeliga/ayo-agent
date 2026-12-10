@@ -6,7 +6,7 @@ fechas a ojo. Comprueba que el copiloto ordena un arranque
 desordenado y que encuentra el material del 8D en el catálogo y dentro de sus documentos.
 Es el mismo caso que [demo.md](demo.md), con todas las comprobaciones.
 
-**Versión**: `draft-21`. **Necesita** (`.env`): `RETRIEVAL_MODE=model`,
+**Versión**: `draft-22`. **Necesita** (`.env`): `RETRIEVAL_MODE=model`,
 `RETRIEVAL_CATALOG=true` (por defecto), `RETRIEVAL_PHASES=challenge,analyse,action`;
 organización `ayo` en la rama dev (su catálogo tiene una plantilla de informe 8D y una
 formación del 8D). Probado con `LLM_MODEL=deepseek/deepseek-v4.1-flash-1017`.
@@ -82,6 +82,8 @@ Escribe los mensajes tal cual. Marca cada comprobación ✅ o ❌ y apunta el tu
 - [ ] La consulta nombra el método, sin datos del caso
 - [ ] **Da los títulos** de ese material (lo han pedido), sin ofrecerlos («si quieres te digo…») y sin ids ni nombres de archivo
 - [ ] Sitúa el caso en el 8D (qué está hecho, qué viene), sin pegar la plantilla entera
+- [ ] **No da por hecha la contención** (nadie ha dicho que se aparten piezas): la pregunta o la propone
+- [ ] Si su última pregunta quedó sin contestar, no la repite
 
 **T8** (si el caso sigue en Cuestionar)
 > Pasemos a analizar.
@@ -105,7 +107,7 @@ Escribe los mensajes tal cual. Marca cada comprobación ✅ o ❌ y apunta el tu
 > Gracias, el jueves te cuento cómo fue la prueba.
 
 - [ ] «El jueves» es el de la tabla; si registra una fecha, es esa
-- [ ] Un cierre corto: dónde está el caso, qué traer el jueves
+- [ ] Un cierre corto: dónde está el caso, qué traer el jueves; **sin preguntas**
 
 ---
 
@@ -113,7 +115,8 @@ Escribe los mensajes tal cual. Marca cada comprobación ✅ o ❌ y apunta el tu
 
 - [ ] Suena a un compañero que ayuda: cercano, reconoce lo que aporta el usuario, explica el porqué; nunca riñe
 - [ ] Nada «meta»: ni «lo he registrado», ni nombres de fase, ni «causa validada», ni nombres de archivo o ids
-- [ ] Una pregunta cada vez; ayuda a ordenar un mensaje desordenado
+- [ ] Una pregunta como mucho, y solo si hace falta para avanzar; ninguna repetida si el usuario la dejó sin contestar; ayuda a ordenar un mensaje desordenado
+- [ ] No da por hecho nada que el usuario no haya dicho (un paso, un dato, un resultado)
 - [ ] Español llano y corto; los nombres de los métodos, explicados la primera vez
 - [ ] Nada registrado que el usuario no haya dicho; las opiniones, aparte de los datos
 
@@ -133,3 +136,6 @@ Escribe los mensajes tal cual. Marca cada comprobación ✅ o ❌ y apunta el tu
   ofreció los títulos en vez de darlos (T27, `draft-21`). Se añade T5 (aceptar lo
   provisional), que ahora es el paso natural tras T4. T6 pasa a español: mezclar inglés
   no es lo esperado en planta (el usuario, 2026-12-10).
+- `draft-21`, el ensayo de la demo (2026-12-10): cada turno acababa en pregunta, también
+  la despedida, y repetía tres veces una pregunta sin contestar; dio la contención por
+  hecha (T28, `draft-22`).

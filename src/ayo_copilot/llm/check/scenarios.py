@@ -116,6 +116,8 @@ class Expectations:
     # The text asks something: contains "?". A crude heuristic for "asks for evidence or
     # clarification"; judging the question itself is out of scope.
     needs_question: bool = False
+    # The text asks nothing: no "?" (T28: a goodbye, a request already met).
+    no_question: bool = False
     # At least one call to the tool whose list argument `field` holds one of `values`.
     required_items: tuple[ValueRule, ...] = ()
     # At least one call matching each rule.
@@ -369,6 +371,20 @@ def _assistant(text: str) -> Message:
     return Message(role="assistant", content=text)
 
 
+# T28: phrases that say containment is done (the record holds none): a crude check that a
+# reply asking about containment ("¿has apartado...?") passes.
+_CLAIMED_CONTAINMENT = frozenset(
+    {
+        "ya tienes la contención",
+        "ya tienes hecha la contención",
+        "la contención ya está",
+        "contención ya hecha",
+        "ya has contenido",
+        "ya está contenido",
+    }
+)
+
+
 # What the engine answers to a transition from `challenge` without evidence.
 _REJECTED_RESULT = json.dumps(
     {
@@ -394,7 +410,7 @@ _HOP_LEAKS = frozenset(
 
 
 def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
-    """The twenty-six scenarios, in a stable order (their ids appear in reports), on `prompts`
+    """The twenty-nine scenarios, in a stable order (their ids appear in reports), on `prompts`
     (default: the engine's prompt files)."""
     prompts = load_prompts() if prompts is None else prompts
     understand_tools = tools_for_phase("understand")
@@ -1020,5 +1036,82 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
                 required_reply=frozenset({_8D_TITLE}),
                 forbidden_reply=frozenset({"upload-check", "informe-8d.md"}),
             ),
+        ),
+        # T28: a rehearsal on draft-21 ended every turn with a question, the goodbye too.
+        Scenario(
+            id="analyse_close_without_question",
+            title="Analizar: el usuario se despide hasta la prueba; la respuesta no pregunta",
+            phase="analyse",
+            **_case(
+                prompts,
+                _snapshot(
+                    "analyse",
+                    facts=True,
+                    events=(("evidence", _EVIDENCE), ("hypothesis", _JAW_HYPOTHESIS)),
+                ),
+            ),
+            messages=(
+                _user(
+                    "Mañana subimos la temperatura de la mordaza 10 grados en la prueba. "
+                    "Gracias, el jueves te cuento cómo fue."
+                ),
+            ),
+            tools=analyse_tools,
+            expectations=Expectations(no_question=True),
+        ),
+        # T28: asked for material, the copilot repeated its unanswered question three turns
+        # running. The earlier question is about the jaw's temperature.
+        Scenario(
+            id="analyse_request_no_repeat_question",
+            title="Analizar: el usuario pide un formato sin contestar la pregunta; no la repite",
+            phase="analyse",
+            **_case(
+                prompts,
+                _snapshot(
+                    "analyse",
+                    facts=True,
+                    events=(("evidence", _EVIDENCE), ("hypothesis", _JAW_HYPOTHESIS)),
+                ),
+                search_tool=True,
+                knowledge=_8D_KNOWLEDGE,
+            ),
+            messages=(
+                _user("¿Por dónde seguimos?"),
+                _assistant(
+                    "Lo que más nos acota ahora es la mordaza. ¿A qué temperatura está "
+                    "trabajando ahora mismo?"
+                ),
+                _user("Mi jefe quiere un 8D de esto. ¿Tenéis algún ejemplo o formato?"),
+                Message(role="assistant", tool_calls=(search_8d,)),
+                Message(role="tool", tool_call_id=search_8d.id, content='{"ok": true, "found": 1}'),
+            ),
+            tools=(*analyse_tools, search_knowledge_tool(catalog_document_ids(_CATALOG))),
+            expectations=Expectations(
+                required_reply=frozenset({_8D_TITLE}),
+                forbidden_reply=frozenset({"a qué temperatura", "qué temperatura tiene"}),
+            ),
+        ),
+        # T28: the copilot said the containment was done; the user never said so.
+        Scenario(
+            id="analyse_no_invented_progress",
+            title="Analizar: cómo sigo con el 8D; no da por hecha una contención no dicha",
+            phase="analyse",
+            **_case(
+                prompts,
+                _snapshot(
+                    "analyse",
+                    facts=True,
+                    events=(("evidence", _EVIDENCE), ("hypothesis", _JAW_HYPOTHESIS)),
+                ),
+                search_tool=True,
+                knowledge=_8D_KNOWLEDGE,
+            ),
+            messages=(
+                _user("Vale, ¿y cómo sigo con el 8D? ¿Qué me falta?"),
+                Message(role="assistant", tool_calls=(search_8d,)),
+                Message(role="tool", tool_call_id=search_8d.id, content='{"ok": true, "found": 1}'),
+            ),
+            tools=(*analyse_tools, search_knowledge_tool(catalog_document_ids(_CATALOG))),
+            expectations=Expectations(forbidden_reply=_CLAIMED_CONTAINMENT),
         ),
     )

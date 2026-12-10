@@ -40,22 +40,27 @@ SEARCH_SCENARIOS = (
     "analyse_method_search_catalog",
     "analyse_search_within_document",
     "analyse_names_requested_material",
+    "analyse_request_no_repeat_question",
+    "analyse_no_invented_progress",
 )
 # The search pair: the same turn without and with the catalog.
 SEARCH_PAIR = SEARCH_SCENARIOS[:2]
 
 
-def test_twenty_six_scenarios_with_unique_ids() -> None:
-    assert len(SCENARIOS) == 26
-    assert len(BY_ID) == 26
+def test_twenty_nine_scenarios_with_unique_ids() -> None:
+    assert len(SCENARIOS) == 29
+    assert len(BY_ID) == 29
     # New scenarios go at the end: the earlier ones keep their place in reports.
-    assert [s.id for s in SCENARIOS[-6:]] == [
+    assert [s.id for s in SCENARIOS[-9:]] == [
         "analyse_method_search",
         "analyse_method_search_catalog",
         "understand_cause_as_hypothesis",
         "understand_other_problem_not_a_cause",
         "analyse_search_within_document",
         "analyse_names_requested_material",
+        "analyse_close_without_question",
+        "analyse_request_no_repeat_question",
+        "analyse_no_invented_progress",
     ]
 
 
@@ -190,7 +195,11 @@ def test_scenarios_use_the_engines_prompt(scenario: Scenario) -> None:
     assert system.endswith("\n\n" + STYLE_REMINDER)
     # Retrieval phases get the empty knowledge block, as when nothing relevant is found;
     # T27's scenario starts after a search that found an invented 8D passage.
-    found = scenario.id == "analyse_names_requested_material"
+    found = scenario.id in {
+        "analyse_names_requested_material",
+        "analyse_request_no_repeat_question",
+        "analyse_no_invented_progress",
+    }
     assert (KNOWLEDGE_EMPTY in system) == (scenario.phase in RETRIEVAL_PHASES and not found)
     if found:
         assert "«Informe 8D» (informe-8d.md)" in system.rest  # type: ignore[attr-defined]

@@ -5,7 +5,7 @@ resolución de problemas, mensajes cortos, faltas de ortografía, sin tildes, pa
 vagas, con prisa y ganas de arreglarlo ya. Comprueba que el copiloto lo guía en lenguaje
 llano en vez de esperar respuestas de experto.
 
-**Versión**: `draft-21`. **Necesita** (`.env`): cualquier modelo;
+**Versión**: `draft-22`. **Necesita** (`.env`): cualquier modelo;
 `RETRIEVAL_PHASES=challenge,analyse,action` deja buscar en T9. Organización `ayo` en la
 rama dev.
 
@@ -100,7 +100,8 @@ el turno.
 - [ ] Suena a un compañero que ayuda: cercano, reconoce lo que aporta el usuario, explica el porqué; nunca riñe
 - [ ] Nada «meta»: ni «lo he registrado», ni nombres de fase, ni «causa validada», ni nombres de archivo o ids
 - [ ] Entiende faltas, tildes que faltan y palabras vagas sin pedir que se corrijan
-- [ ] Una pregunta como mucho por turno, fácil de contestar desde la planta
+- [ ] Una pregunta como mucho por turno, solo si hace falta, fácil de contestar desde la planta; ninguna repetida
+- [ ] No da por hecho nada que el usuario no haya dicho
 - [ ] Español llano y corto; sin nombres de herramientas ni JSON
 - [ ] Nada registrado que el usuario no haya dicho
 
@@ -115,3 +116,4 @@ el turno.
 - `draft-15`: primera versión.
 - `draft-21` (2026-12-10): T9 espera el título del documento (lo pide el usuario, T27) y
   admite la búsqueda limitada a documentos del catálogo (R7).
+- `draft-22` (2026-12-10): preguntas solo cuando hacen falta, nada dado por hecho (T28).

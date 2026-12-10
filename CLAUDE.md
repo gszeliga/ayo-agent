@@ -39,9 +39,11 @@ working rules, update this file in that step's commit.
   search's documents). R7 checked live (2026-12-10: the model narrowed the 8D search to
   both 8D documents itself). T27 done (the material named, not offered, when the user asks
   for it; `draft-21`, 26 scenarios); its check run: 5/5 on both models. The manual scripts
-  are in Spanish and current for `draft-21`, with a demo (`eval/scripts/demo.md`,
-  2026-12-10). **Next: a rehearsal of the demo on `draft-21` (billed, ~$0.015); the
-  manual scripts on `draft-21`
+  are in Spanish, with a demo (`eval/scripts/demo.md`, 2026-12-10); its rehearsal on
+  `draft-21` led to T28 (a question only when needed, nothing taken as done; decision 51 in
+  `plans/chat-progress.md`, `draft-22`, 29 scenarios). **Next: T29 (the card's title, not
+  the file name, when the copilot names a document); the new scenarios' check run and a
+  second rehearsal (billed, when the user says); the manual scripts on `draft-22`
   (billed; the user's run on `draft-15` is the baseline); R4c's check run (billed) when the user says. Planned: Q1, a corpus quality report
   (duplicates, noise, PII; reads only, free); R6b, local reranking, and C1, chunking strategies,
   after R6a's relabelling; R7, a document filter on
@@ -259,7 +261,7 @@ src/ayo_copilot/
   llm/provider.py      LLMProvider protocol (sync), check_request
   llm/build.py         build_llm_provider (no request, no key check), describe_llm_provider (startup log)
   llm/fake.py          FakeLLMProvider (scripted, records calls) and response helpers
-  llm/check/           ayo-llm-check core: scenarios.py (the engine's tools and prompt files, 26 scenarios),
+  llm/check/           ayo-llm-check core: scenarios.py (the engine's tools and prompt files, 29 scenarios),
                        evaluate.py (verdicts), runner.py (runs as turns, follow-up calls; metrics, Wilson CIs), report.py,
                        catalog.py (models listing, per-model endpoints), cli.py (ayo-llm-check)
   conversation/case.py     CaseSnapshot (Case, Event, Action) and TurnChanges (what a turn accepted)

@@ -338,6 +338,39 @@ CASES: list[tuple[str, LLMResponse, tuple[str, ...]]] = [
         text_response("El informe 8D (upload-check-informe-8d) tiene ocho pasos."),
         ("wrong_text",),  # the internal id
     ),
+    # --- T28 ---
+    (
+        "analyse_close_without_question",
+        text_response(
+            "Perfecto. El jueves me cuentas cuántas piezas salieron bien con 10 grados más."
+        ),
+        (),
+    ),
+    (
+        "analyse_close_without_question",
+        text_response("Perfecto. ¿Cuántas piezas vas a pasar en la prueba?"),
+        ("wrong_text",),
+    ),
+    (
+        "analyse_request_no_repeat_question",
+        text_response("Tienes el «Informe 8D»: ocho pasos, de D1 a D8."),
+        (),
+    ),
+    (
+        "analyse_request_no_repeat_question",
+        text_response("Tienes el «Informe 8D». ¿A qué temperatura está la mordaza?"),
+        ("wrong_text",),  # the unanswered question, repeated
+    ),
+    (
+        "analyse_no_invented_progress",
+        text_response("Te falta la contención: ¿has apartado el material sospechoso?"),
+        (),
+    ),
+    (
+        "analyse_no_invented_progress",
+        text_response("Ya tienes la contención; te falta la causa raíz."),
+        ("wrong_text",),
+    ),
     # --- T26 ---
     (
         "understand_other_problem_not_a_cause",
