@@ -1289,3 +1289,9 @@ state). The summary prompt has never run against a real model.
   engine carries it into challenge's case record, the scenario's verdicts. Full suite and
   ruff green. No billed call: to see it, rerun `novice-supervisor.md` on `draft-18`, and
   optionally `ayo-llm-check run --scenarios understand_cause_as_hypothesis` (billed).
+- **T25's check run (2026-12-10, billed, the user's OK).** `ayo-llm-check run --models
+  deepseek/deepseek-v4.1-flash-1017,anthropic/claude-haiku-5.5 --scenarios
+  understand_cause_as_hypothesis --runs 5`, `draft-18`: 10 runs, 21 calls, ~$0.01.
+  DeepSeek V4.1 Flash 5/5, Claude Haiku 5.5 4/5; Haiku's one fail is `invalid_json` (a
+  malformed tool call, not the rule: its other runs kept the opinion as a hypothesis and
+  out of the facts). Report `eval/llm/20261210T095516Z.json` (git-ignored).
