@@ -1106,3 +1106,11 @@ document found an invented passage: the reply must give «Informe 8D», never it
 file): 26 scenarios. An attempt minutes before went to the other session
 (`c727ccfd`, still in understand): an open item, "No search or catalog in understand".
 Tests: the reminder's wording, the scenario's prompt and verdicts, counts. No billed call.
+
+### 2026-12-10 — The new scenarios' check run (billed, the user's OK)
+`ayo-llm-check run --models deepseek/deepseek-v4.1-flash-1017,anthropic/claude-haiku-5.5
+--scenarios understand_other_problem_not_a_cause,analyse_search_within_document,analyse_names_requested_material
+--runs 5`, `draft-21`: 30 runs, 40 calls, no errors, ~$0.017 in all (reported). All 5/5
+for both models: the absences not recorded (T26), the 8D search narrowed to the catalog's
+8D document (R7), the title given when material is asked for (T27). Report
+`eval/llm/20261210T111236Z.json` (git-ignored).
