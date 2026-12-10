@@ -33,9 +33,12 @@ The queries file (git-ignored: it names the knowledge base's documents):
       "expected": ["8D_Training_1613337276.md"]}]}
 
 `expected` lists source keys, fixed before any run. A query is a hit for a variant when a
-kept chunk comes from an expected document. The report (titles, headings, scores, the
-reranks' latency and tokens; never chunk text) goes to `eval/retrieval/` (git-ignored);
-the terminal gets the counts only.
+kept chunk comes from an expected document. A file from `scripts/label_queries.py` also
+has `sections` (`source_key`, `heading`, `grade`): then an expected chunk is one from a
+grade-2 section (the same document and heading), not any chunk of an expected document;
+without `sections`, every chunk of an expected document counts, as before. The report
+(titles, headings, scores, the reranks' latency and tokens; never chunk text) goes to
+`eval/retrieval/` (git-ignored); the terminal gets the counts only.
 
 Uses DATABASE_URL (`.env` or the shell). Local hosts are allowed; any other host only when
 passed as `--host`, exactly. Only the host is printed.
@@ -155,6 +158,14 @@ class Query:
     id: str
     query: str
     expected: frozenset[str]
+    # (source_key, heading or "") of the grade-2 sections; None: labels per document only
+    sections: frozenset[tuple[str, str]] | None = None
+
+    def counts(self, source_key: str, heading: str | None) -> bool:
+        """Whether a kept chunk counts as an expected chunk."""
+        if self.sections is None:
+            return source_key in self.expected
+        return (source_key, heading or "") in self.sections
 
 
 @dataclass(frozen=True)
@@ -168,7 +179,8 @@ class Kept:
     heading: str | None
     score: float
     similarity: float
-    expected: bool
+    expected: bool  # from an expected document (a query hit)
+    relevant: bool  # an expected chunk: from a grade-2 section, or an expected document
 
 
 class RerankError(RuntimeError):
@@ -339,7 +351,18 @@ def check_host(url: str, allowed: str | None) -> str:
 def load_queries(path: Path) -> tuple[str, list[Query]]:
     data = json.loads(path.read_text(encoding="utf-8"))
     queries = [
-        Query(id=q["id"], query=q["query"], expected=frozenset(q["expected"]))
+        Query(
+            id=q["id"],
+            query=q["query"],
+            expected=frozenset(q["expected"]),
+            sections=(
+                frozenset(
+                    (s["source_key"], s["heading"] or "") for s in q["sections"] if s["grade"] == 2
+                )
+                if "sections" in q
+                else None
+            ),
+        )
         for q in data["queries"]
     ]
     return data["tenant"], queries
@@ -400,6 +423,7 @@ def kept(results: Sequence[SearchResult], query: Query, *, top_k: int) -> list[K
             score=r.similarity,
             similarity=1 - r.hit.distance,
             expected=r.hit.source_key in query.expected,
+            relevant=query.counts(r.hit.source_key, r.hit.heading),
         )
         for r in selected
     ]
@@ -504,7 +528,7 @@ def wide_pass(
 def hits_and_kept(runs: dict[str, dict[str, list[Kept]]], name: str) -> tuple[int, int]:
     """Queries hit and expected chunks kept by one variant."""
     hit = sum(any(k.expected for k in variants[name]) for variants in runs.values())
-    good = sum(k.expected for variants in runs.values() for k in variants[name])
+    good = sum(k.relevant for variants in runs.values() for k in variants[name])
     return hit, good
 
 
@@ -545,10 +569,11 @@ def report(
     for q in queries:
         cells = []
         for name in names:
-            first = next((k.rank for k in runs[q.id][name] if k.expected), None)
+            first = next((k.rank for k in runs[q.id][name] if k.relevant), None)
             cells.append(f"{first}" if first else "-")
         lines.append(f"| {q.id} | " + " | ".join(cells) + " |")
-    lines += ["", "(rank of the first expected chunk, `-`: none in the kept chunks)", ""]
+    lines += ["", "(rank of the first expected chunk, `-`: none in the kept chunks;"]
+    lines += ["✔ an expected chunk, · another chunk of an expected document)", ""]
     for q in queries:
         lines += [f"## {q.id}: “{q.query}”", "", "Expected: " + ", ".join(sorted(q.expected))]
         for name in names:
@@ -556,7 +581,7 @@ def report(
             if not runs[q.id][name]:
                 lines.append("(nothing)")
             for k in runs[q.id][name]:
-                mark = "✔" if k.expected else " "
+                mark = "✔" if k.relevant else "·" if k.expected else " "
                 lines.append(
                     f"{k.rank}. {mark} {k.source_key} > {k.heading or '(no heading)'}"
                     f" — score {k.score:.4f}, similarity {k.similarity:.3f}"
@@ -622,7 +647,10 @@ def main() -> None:
                     "select source_key from documents where tenant = %s", [tenant]
                 )
             }
-            unknown = sorted(k for q in queries for k in q.expected if k not in keys)
+            named = {k for q in queries for k in q.expected} | {
+                key for q in queries for key, _ in (q.sections or ())
+            }
+            unknown = sorted(k for k in named if k not in keys)
             if unknown:
                 sys.exit(f"Expected documents not in tenant {tenant}: {unknown}")
             print(f"Embedding {len(queries)} queries with {settings.embedding_model} (billed).")

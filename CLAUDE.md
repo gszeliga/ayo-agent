@@ -52,7 +52,10 @@ working rules, update this file in that step's commit.
   after R6a's relabelling; R7, a document filter on
   `search_knowledge`; C2, small-to-big retrieval;
   C3, a multi-level index, after C1 and C2.** The retrieval
-  labels still name deleted fichas: relabel before any `compare_search.py` run. R6a run (2026-12-05):
+  labels still name deleted fichas: relabel before any `compare_search.py` run. The
+  relabelling is by a model (RL, 2026-12-10): RL1 done (`scripts/label_queries.py`, section
+  labels in `compare_search.py`); RL2, the billed run with DeepSeek and Haiku (~$0.10), when
+  the user says; RL3, the user's review of the disputes. R6a run (2026-12-05):
   no-go by decision 17's rule, but the labels are too narrow: to continue, a blind,
   broader relabelling of the queries, then a rerun ("Next" in the plan). Then F4a
   (`voyage-context-4` vs `voyage-4`, an experiment; decision 15). Chat side
@@ -201,6 +204,8 @@ uv run ayo-transcript SESSION_ID          # a session's transcript -> eval/conve
 uv sync --group convert                   # docling + onnxruntime, optional (torch): plain `uv sync` removes it
 uv run docling-import-files [PATH] --tenant T [--cards DIR [--card-map FILE]] [--out DIR] [-r] [--dry-run] [--no-upload] [-v] [--office-converter PATH] [--delay S] [--timeout S] [--threads N]   # docling -> Markdown -> upload (BILLED embeddings; ask first); --cards: fichas -> cards (free)
 uv run python -u scripts/compare_search.py eval/retrieval/queries.json --host HOST [--rerank-only] [--wide] [--no-rerank]   # search comparison (BILLED query embeddings and reranks; ask first)
+uv run python scripts/label_queries.py label eval/retrieval/queries.json --model ID --host HOST [--dry-run]   # the queries labelled per section by a model (BILLED unless --dry-run; ask first)
+uv run python scripts/label_queries.py merge eval/retrieval/queries.json A.json B.json [--review FILE]   # two models' labels -> a new queries file + a review sheet (free)
 uv run python scripts/seed_demo_cases.py  # demo cases (no model call); --host for the dev branch, --reset [--yes], --embedder voyage (BILLED; ask first)
 uv run ayo-llm-check run --models A,B --runs 3   # tool-calling check: REAL, billed calls (cap: --max-calls)
 # UI (in ui/, pnpm; details in ui/README.md)
@@ -296,7 +301,8 @@ migrations/            Alembic; 0001 = documents + chunks (vector(1024), HNSW co
                        0006 = document_cards (one card per document: the ficha and its fields)
 scripts/               dev_db.sh, db_shell.sh (psql; no tests, a personal tool), export_openapi.py,
                        seed_demo_cases.py (demo cases for the test chat; no tests; fake or Voyage embeddings),
-                       compare_search.py (vector vs full-text vs hybrid vs reranked on labelled queries; reads only; billed query embeddings and reranks)
+                       compare_search.py (vector vs full-text vs hybrid vs reranked on labelled queries; reads only; billed query embeddings and reranks),
+                       label_queries.py (the queries labelled per section by two models, merged, disputes to a review; reads only; billed model calls)
 docs/                  topic docs: knowledge-base, search, copilot, configuration, operations,
                        development (.md); openapi.json (generated, committed), decisions/
 eval/llm/              ayo-llm-check reports (git-ignored) and example-report.json (scripted)

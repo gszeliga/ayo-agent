@@ -104,7 +104,28 @@ if a request still fails, the report covers what was done and the run exits with
 `-u` keeps the progress lines unbuffered when the output goes to a file.
 The queries file and the report (titles, headings, scores, the reranks' latency and
 tokens; never chunk text) live in the git-ignored `eval/retrieval/`; the terminal gets the
-counts. Remote hosts need `--host`.
+counts. Remote hosts need `--host`. A queries file with `sections` (from the labelling
+below) counts an expected chunk only when it comes from a grade-2 section.
+
+## Labelling the queries with a model
+
+```sh
+uv run python scripts/label_queries.py label eval/retrieval/queries.json --model ID --host HOST --dry-run
+uv run python scripts/label_queries.py label eval/retrieval/queries.json --model ID --host HOST   # BILLED
+uv run python scripts/label_queries.py merge eval/retrieval/queries.json A.json B.json [--review FILE]
+```
+
+The relabelling of `compare_search.py`'s queries (RL in `plans/retrieval-progress.md`).
+`label` cuts each document of the tenant into sections (consecutive chunks under one
+heading) and asks one model, one call per document, to grade each section per query (2
+answers it, 1 partial), blind: no search result, report or old label is shown. One run
+per model; `--dry-run` only counts and estimates the cost from OpenRouter's listing;
+`--max-cost` (default 1 USD) stops a run. `merge` takes two models' runs: sections both
+graded are kept at the lower grade, the rest go to a review sheet (`review-*.md` to read,
+`review-*.json` to fill with decisions and pass back with `--review`). It writes a new
+`queries-*.json`, never over the old file. Everything stays in the git-ignored
+`eval/retrieval/` (the reasons quote the documents); the terminal gets counts, `doc_id`s
+and costs.
 
 ## Demo cases
 

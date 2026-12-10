@@ -192,6 +192,21 @@ chunks), read from the stored chunks without any Voyage call:
     (the admin's view keeps the stored title), documents without a card (their stored
     title). `draft-23`.
 
+22. **The queries are relabelled by two models, per section** (the user, 2026-12-10). The
+    blind relabelling R6a needs, by a model instead of a person (none of the user, AYO or
+    Claude is blind to the reports, Claude least). Each document of the tenant (34, ~460k
+    tokens) is cut into sections (consecutive stored chunks under one heading) and graded per
+    query in one call per document: 2 answers it, 1 partial, nothing otherwise, with a
+    reason; the model sees no search result, report or old label. Two cheap models label
+    independently (DeepSeek V4.1 Flash, Haiku 5.5; ~$0.10 together); a section both grade is
+    kept at the lower grade, one graded by a single model goes to the user's review
+    (decisions 0/1/2) and is left out until decided. Labels per section, not only per
+    document: in `compare_search.py` an expected chunk is one from a grade-2 section (a
+    file without `sections` works as before), which C1 and F4a need. `expected` lists the
+    documents with a grade-2 section. The 15 queries stay; new ones are the golden
+    dataset's work. The whole corpus goes to OpenRouter's providers (`LLM_ZDR` off, the
+    user's choice), as chunks already do in turns.
+
 ## Plan (one commit per step, brief first, stop after each)
 - [x] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
   `select_chunks(results, top_k, max_per_document)` and `is_low_content(text)` (after
@@ -365,6 +380,13 @@ chunks), read from the stored chunks without any Voyage call:
   documents expected) run through `/admin/search`. **Blocked**: S3's case format is to be
   agreed with ayo (decision 10 in `plans/search-progress.md`); unpark only when the user
   says so. Needed before a similarity threshold or reranking.
+- [ ] **RL** The relabelling by a model (the user, 2026-12-10; decision 22). Before R6a's
+  rerun, R6b, C1 and F4a. **RL1** done 2026-12-10 (`scripts/label_queries.py`, section
+  labels in `compare_search.py`). **RL2** (billed, ~$0.10, the user's OK): `label` with
+  `deepseek/deepseek-v4.1-flash-1017` and `anthropic/claude-haiku-5.5`, then `merge`, an
+  agreement summary in the log. **RL3**: the user reviews the disputes (`review-*.json`),
+  `merge --review`, the new file becomes `queries.json` (the old one kept as
+  `queries-2026-12-04.json`).
 - [ ] **R6a** Reranking, an experiment (decision 16), before F4a. Run 2026-12-05: **no-go by
   decision 17's rule** (log). Open: a blind, broader relabelling, then a rerun (the user,
   2026-12-05; "Next" above). Rerank
@@ -1168,3 +1190,19 @@ the reference block by the card's title, the fallbacks), integration (two tenant
 cards named by their titles, the catalog sorted by the card's title). Open items: where
 to find a named document (no link stored), the stored titles themselves (for Q1). Scripts
 and demo on `draft-23`. No billed call.
+
+### 2026-12-10 — RL1: the labelling script (decision 22)
+`scripts/label_queries.py`: `label` (one model; sections = consecutive chunks under one
+heading; one call per document, in parts past 300k characters; a forced tool
+`registrar_etiquetas` with query id, section number, grade 1-2 and a reason; invalid items
+dropped and counted; `--dry-run` estimates from OpenRouter's listing; `--max-cost`, 1 USD by
+default; a document's failed call is recorded and the run exits 1) and `merge` (two runs
+of the same sections, checked by a fingerprint; agreed at the lower grade; disputes to
+`review-*.md`/`.json`; `--review` applies decisions; a new `queries-*.json`, never over the
+old one). `compare_search.py`: `Query.sections` (the grade-2 sections) and `Kept.relevant`;
+"expected chunks kept" and the first rank count relevant chunks; the hit stays per
+document; the report marks ✔ an expected chunk, · another chunk of an expected document.
+Tests: `tests/unit/test_label_queries.py` (fake provider, no network). Dry run on the dev
+branch (free): 34 documents, 1,481 sections, 34 calls, ~457k input tokens; ~$0.033 with
+DeepSeek, ~$0.071 with Haiku. Next: RL2 (billed) when the user says.
+

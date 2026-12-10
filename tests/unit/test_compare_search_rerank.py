@@ -208,7 +208,7 @@ def test_rerank_pool_drops_junk_and_orders_by_score(cs: ModuleType) -> None:
 
 def test_best_rerank_by_hits_then_kept_chunks(cs: ModuleType) -> None:
     def kept(expected: int) -> list[object]:
-        return [cs.Kept(1, "x.md", None, None, 0.5, 0.5, True)] * expected
+        return [cs.Kept(1, "x.md", None, None, 0.5, 0.5, True, True)] * expected
 
     names = [f"{c.name}-vector" for c in cs.RERANKS]
     runs = {

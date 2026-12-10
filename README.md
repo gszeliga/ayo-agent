@@ -103,6 +103,7 @@ uv run docling-import-files PATH --tenant T   # documents -> Markdown (docling) 
 uv run docling-import-files [PATH] --tenant T --cards DIR [--card-map F]   # + fichas -> their documents' cards (free)
 uv run python scripts/seed_demo_cases.py  # demo cases for the test chat (no model call); --reset; --embedder voyage (billed)
 uv run python scripts/compare_search.py QUERIES --host HOST  # vector vs full-text vs hybrid vs reranked search (billed: query embeddings, reranks; --no-rerank, --rerank-only, --wide)
+uv run python scripts/label_queries.py label QUERIES --model ID --host HOST [--dry-run]  # label the queries per section with a model (billed; merge: two runs -> a new queries file)
 ```
 
 ## Admin UI
@@ -130,7 +131,8 @@ src/ayo_copilot/   the app: API (app.py, routers/, schemas.py, errors.py), setti
                    model access (llm/), conversation engine and prompts (conversation/),
                    document cards and the ficha template (cards/)
 migrations/        Alembic migrations
-scripts/           dev_db.sh, db_shell.sh, export_openapi.py, seed_demo_cases.py, compare_search.py
+scripts/           dev_db.sh, db_shell.sh, export_openapi.py, seed_demo_cases.py, compare_search.py,
+                   label_queries.py
 docs/              the topic docs above, openapi.json, decisions/ (architecture decision records)
 eval/scripts/      manual evaluation scripts and a demo, in Spanish (other eval/ folders are git-ignored)
 tests/             unit/, api/, integration/, live/, fixtures/ (Spanish Markdown)
