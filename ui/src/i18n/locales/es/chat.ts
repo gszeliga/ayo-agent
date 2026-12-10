@@ -200,6 +200,7 @@ export const chat: Catalog['chat'] = {
     missing: 'faltan:',
     argumentErrors: 'argumentos:',
     query: 'consulta:',
+    within: 'en:',
     retrieved: 'Recuperado',
     searchFailed: 'La búsqueda de conocimiento ha fallado: <error/>',
     nothing: 'Nada',

@@ -394,7 +394,9 @@ collapsible entry per loaded turn, newest first and the newest open. It uses the
 conversation's own pages (no request of its own) and shares "Load earlier turns" with the
 chat (`EarlierTurns`). An entry: turn, phase or "From → To", calls, cost, duration, badges
 for a capped turn, a failed retrieval and refused calls; open, the tool calls (accepted, or
-refused with the API's code; `propose_transition` with its target and missing codes), the
+refused with the API's code; `propose_transition` with its target and missing codes;
+`search_knowledge` with its query and, when narrowed (R7), its documents, linked, by the
+title the turn's retrieved chunks give or else the id, unlinked when deleted), the
 retrieved documents with their similarity, model, prompts version, calls, tokens, cost,
 duration, time. A retrieved chunk links to its document's Chunks tab at its page, outlined
 "From the chat", with **Chat** as the back link (location state `FromChat`, the case path

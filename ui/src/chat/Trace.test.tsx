@@ -336,6 +336,68 @@ test('retrieved chunks: a link to the chunk, changed since, deleted and untitled
   expect(await a11yViolations(inspector)).toEqual([])
 })
 
+/** An accepted search_knowledge call narrowed to `documents` (none: the whole base). */
+const search = (documents: string[]) => ({
+  name: 'search_knowledge',
+  ok: true,
+  error_code: null,
+  target: null,
+  missing: [],
+  argument_errors: [],
+  query: 'formato del informe 8D',
+  documents,
+})
+
+test('a narrowed search names its documents: the title when retrieved, the id otherwise', async () => {
+  screenWidth(true)
+  const turn = withTrace(makeTurn(1), {
+    tool_calls: [
+      search([DOC, 'upload-dddddddddddd', 'upload-bbbbbbbbbbbb']),
+      { ...search([]), query: 'cinco porqués' },
+    ],
+    retrieved: [
+      {
+        chunk_id: 'c1',
+        chunk_index: 3,
+        doc_id: DOC,
+        document_deleted: false,
+        document_title: 'Informe 8D',
+        similarity: 0.71,
+      },
+      {
+        chunk_id: 'c2',
+        chunk_index: null,
+        doc_id: 'upload-bbbbbbbbbbbb',
+        document_deleted: true,
+        document_title: null,
+        similarity: 0.6,
+      },
+    ],
+  })
+  const { inspector } = await openTrace(cases([turn]))
+  const [narrowed, open] = within(
+    within(inspector).getByRole('group', { name: 'Tool calls' }),
+  ).getAllByRole('listitem') as [HTMLElement, HTMLElement]
+
+  expect(narrowed).toHaveTextContent(
+    'search_knowledge · query: “formato del informe 8D” · in: Informe 8D, upload-dddddddddddd,' +
+      ' upload-bbbbbbbbbbbb accepted',
+  )
+  expect(within(narrowed).getByRole('link', { name: 'Informe 8D' })).toHaveAttribute(
+    'href',
+    `/documents/${DOC}`,
+  )
+  // Not retrieved this turn: the id, in monospace, still a link.
+  const byId = within(narrowed).getByRole('link', { name: 'upload-dddddddddddd' })
+  expect(byId).toHaveAttribute('href', '/documents/upload-dddddddddddd')
+  expect(within(byId).getByText('upload-dddddddddddd').tagName).toBe('CODE')
+  // Deleted: no link.
+  expect(within(narrowed).getAllByRole('link')).toHaveLength(2)
+  // A search of the whole base reads as before.
+  expect(open).toHaveTextContent('search_knowledge · query: “cinco porqués” accepted')
+  expect(await a11yViolations(inspector)).toEqual([])
+})
+
 test('a chunk opens outlined "From the chat", and the back link returns to the case', async () => {
   screenWidth(true)
   const turn = withTrace(makeTurn(1), {
@@ -536,6 +598,19 @@ describe('in Spanish', () => {
     expect(details).toHaveTextContent('9,7k tokens (9000 de entrada, 700 de salida)')
     expect(details).toHaveTextContent('0,0084 $')
     expect(within(inspector).getByText(/^Nunca se muestran el texto de los chunks/)).toBeVisible()
+  })
+
+  test('a narrowed search reads "en:" in Spanish', async () => {
+    screenWidth(true)
+    const turn = withTrace(makeTurn(1), { tool_calls: [search(['upload-dddddddddddd'])] })
+    const { inspector } = await openTraceEs(cases([turn]))
+
+    const calls = within(
+      within(inspector).getByRole('group', { name: 'Llamadas a herramientas' }),
+    ).getAllByRole('listitem')
+    expect(calls.map((li) => li.textContent)).toEqual([
+      'search_knowledge · consulta: “formato del informe 8D” · en: upload-dddddddddddd aceptada',
+    ])
   })
 
   test('model calls and the time split are Spanish', async () => {

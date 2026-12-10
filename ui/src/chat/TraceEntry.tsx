@@ -101,7 +101,13 @@ export function TraceEntry({ caseId, turn, open, onOpenChange, focused, focusNon
             ) : (
               <ul className="space-y-1">
                 {trace.tool_calls.map((call, i) => (
-                  <ToolCallRow key={i} call={call} t={t} />
+                  <ToolCallRow
+                    key={i}
+                    call={call}
+                    caseId={caseId}
+                    known={knownDocuments(trace.retrieved)}
+                    t={t}
+                  />
                 ))}
               </ul>
             )}
@@ -316,7 +322,30 @@ function TimeBar({
   )
 }
 
-function ToolCallRow({ call, t }: { call: CaseToolCall; t: ChatT }) {
+/** What the turn's retrieved chunks say about each document: its current title (null when
+ * it has none) and whether it was deleted. A search's `documents` are ids only (R7). */
+type KnownDocument = { title: string | null; deleted: boolean }
+
+function knownDocuments(retrieved: CaseRetrievedChunk[]): Map<string, KnownDocument> {
+  return new Map(
+    retrieved.map((chunk) => [
+      chunk.doc_id,
+      { title: chunk.document_title, deleted: chunk.document_deleted },
+    ]),
+  )
+}
+
+function ToolCallRow({
+  call,
+  caseId,
+  known,
+  t,
+}: {
+  call: CaseToolCall
+  caseId: string
+  known: Map<string, KnownDocument>
+  t: ChatT
+}) {
   return (
     <li className="text-xs">
       <code className="font-mono">{call.name}</code>
@@ -325,6 +354,18 @@ function ToolCallRow({ call, t }: { call: CaseToolCall; t: ChatT }) {
         <span className="text-muted-foreground">
           {' '}
           · {t('trace.query')} “{call.query}”
+        </span>
+      )}
+      {call.documents.length > 0 && (
+        <span className="text-muted-foreground">
+          {' '}
+          · {t('trace.within')}{' '}
+          {call.documents.map((docId, i) => (
+            <span key={docId}>
+              {i > 0 && ', '}
+              <SearchDocument docId={docId} caseId={caseId} known={known.get(docId)} />
+            </span>
+          ))}
         </span>
       )}{' '}
       {call.ok ? (
@@ -365,6 +406,27 @@ function ToolCallRow({ call, t }: { call: CaseToolCall; t: ChatT }) {
         </span>
       )}
     </li>
+  )
+}
+
+/** A document a search was narrowed to: its title when the turn retrieved it (the id
+ * otherwise), linked to its page unless it was deleted. */
+function SearchDocument({
+  docId,
+  caseId,
+  known,
+}: {
+  docId: string
+  caseId: string
+  known: KnownDocument | undefined
+}) {
+  const label = known?.title != null ? known.title : <code className="font-mono">{docId}</code>
+  if (known?.deleted) return label
+  const state: FromChat = { chatFrom: chatCasePath(caseId) }
+  return (
+    <Link to={`/documents/${docId}`} state={state} className="text-foreground hover:underline">
+      {label}
+    </Link>
   )
 }
 

@@ -35,8 +35,9 @@ working rules, update this file in that step's commit.
   is a hypothesis, never people; `draft-19`, 24 scenarios). novice-supervisor was run on
   `draft-18` (the 8D search missed both 8D documents: evidence for R7). R7a done
   (2026-12-10; `search_knowledge` takes `documents`, up to 3 catalog ids, the catalog
-  lines show them; decision 20, `draft-20`, 25 scenarios). **Next: R7b (the Trace tab
-  shows a search's documents; brief first); the manual scripts on `draft-20`
+  lines show them; decision 20, `draft-20`, 25 scenarios). R7b done (the Trace tab shows a
+  search's documents). **Next: the 8D question again in the chat on `draft-20` (billed,
+  a few turns); the scenario's check run (billed, ~$0.01); the manual scripts on `draft-20`
   (billed; the user's run on `draft-15` is the baseline); R4c's check run (billed) when the user says. Planned: Q1, a corpus quality report
   (duplicates, noise, PII; reads only, free); R6b, local reranking, and C1, chunking strategies,
   after R6a's relabelling; R7, a document filter on

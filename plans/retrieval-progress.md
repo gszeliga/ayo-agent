@@ -396,8 +396,8 @@ chunks), read from the stored chunks without any Voyage call:
   report in `eval/corpus/` (git-ignored: it names documents). No toxicity classifier (a
   methods corpus). Filters (at upload or in search) only after the numbers, each a step of
   its own.
-- [x] **R7a** done 2026-12-10 (decision 20, `draft-20`); **R7b** (the Trace tab shows a
-  search's documents) next. The original entry:
+- [x] **R7a** done 2026-12-10 (decision 20, `draft-20`); **R7b** done 2026-12-10 (the
+  Trace tab shows a search's documents). The original entry:
 - [ ] **R7** A document filter on `search_knowledge` (the user, 2026-12-06), brief first:
   narrowing a search to a document of interest the model picked from the catalog. An
   optional `document` argument next to `query`; the engine resolves it to a `doc_id` and
@@ -1068,3 +1068,13 @@ in T26 (`plans/chat-progress.md`). No code, no billed call.
   catalog refused without a search and not counted. Docs: `copilot.md` (the catalog, the
   tools table, the trace), `development.md` (25 scenarios). No billed call: to see it, the
   scenario's billed run (~$0.01) and the 8D question again in the chat, when the user says.
+
+### 2026-12-10 — R7b: the Trace tab shows a search's documents (front end only)
+A narrowed `search_knowledge` call reads `search_knowledge · query: "…" · in: <documents>
+accepted` ("en:" in Spanish). Each document is named by the title the turn's retrieved
+chunks give (option A of the brief: no API change); one the turn did not retrieve shows
+its `doc_id` in monospace. Both link to the document's page, with "From the chat" state;
+a deleted one is not a link. An open search reads as before. `TraceEntry.tsx`
+(`knownDocuments`, `SearchDocument`), the `trace.within` label in both catalogs,
+`ui/README.md`. Tests: a narrowed search with a title, an id and a deleted document, an
+open search unchanged, axe; the Spanish label. `pnpm check` green. No billed call.

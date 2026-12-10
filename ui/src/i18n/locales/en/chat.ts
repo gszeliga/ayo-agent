@@ -216,6 +216,8 @@ export const chat = {
     argumentErrors: 'arguments:',
     // The question a search_knowledge call searched with follows, in quotes.
     query: 'query:',
+    // The documents a search_knowledge call was narrowed to follow (R7).
+    within: 'in:',
     retrieved: 'Retrieved',
     // <error/> is the API's error code, in monospace.
     searchFailed: 'The knowledge search failed: <error/>',
