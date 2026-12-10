@@ -57,6 +57,8 @@ ARGUMENT_ERRORS_MAX = 5
 # embedder; this module only defines and validates it.
 SEARCH_TOOL = "search_knowledge"
 SEARCH_QUERY_MAX = 300
+# R7: a search may be narrowed to at most this many catalog documents.
+SEARCH_DOCUMENTS_MAX = 3
 
 # The annotation types `log_event` may record, per phase. In understand, only a cause the
 # user brings early, kept for later (T25); it moves no phase forward.
@@ -83,17 +85,42 @@ def _text(max_length: int) -> dict[str, Any]:
     return {"type": "string", "minLength": 1, "maxLength": max_length}
 
 
-def search_knowledge_tool() -> ToolSpec:
+def search_knowledge_tool(document_ids: Sequence[str] = ()) -> ToolSpec:
+    """The search tool; with `document_ids` (the ids of the catalog shown this turn, R7) it
+    also takes an optional `documents`: up to `SEARCH_DOCUMENTS_MAX` of those ids, to search
+    only inside them. `query` is the only required argument."""
+    description = (
+        "Busca en la base de conocimiento de AYO, su referencia para métodos, herramientas"
+        " y plantillas de resolución de problemas. Úsala antes de explicar o aplicar un"
+        " método. Escribe el método en pocas palabras (por ejemplo: cómo aplicar los 5"
+        " porqués), nunca la descripción del incidente ni datos del caso. Lo encontrado"
+        " aparece en el bloque de referencia del sistema."
+    )
+    properties: dict[str, Any] = {"query": _text(SEARCH_QUERY_MAX)}
+    ids = list(dict.fromkeys(document_ids))
+    if ids:
+        description += (
+            " Si el catálogo tiene uno o varios documentos sobre lo que buscas, pasa sus id en"
+            f" documents (como mucho {SEARCH_DOCUMENTS_MAX}) para buscar solo dentro de ellos;"
+            " sin documents, busca en toda la base. Los id son internos: no se los digas al"
+            " usuario."
+        )
+        properties["documents"] = {
+            "type": "array",
+            "items": {"type": "string", "enum": ids},
+            "minItems": 1,
+            "maxItems": SEARCH_DOCUMENTS_MAX,
+            "uniqueItems": True,
+        }
     return ToolSpec(
         name=SEARCH_TOOL,
-        description=(
-            "Busca en la base de conocimiento de AYO, su referencia para métodos, herramientas"
-            " y plantillas de resolución de problemas. Úsala antes de explicar o aplicar un"
-            " método. Escribe el método en pocas palabras (por ejemplo: cómo aplicar los 5"
-            " porqués), nunca la descripción del incidente ni datos del caso. Lo encontrado"
-            " aparece en el bloque de referencia del sistema."
-        ),
-        parameters=_object({"query": _text(SEARCH_QUERY_MAX)}),
+        description=description,
+        parameters={
+            "type": "object",
+            "properties": properties,
+            "required": ["query"],
+            "additionalProperties": False,
+        },
     )
 
 
@@ -231,8 +258,9 @@ class ToolOutcome:
     # never from the model's output (see `_argument_error_codes`).
     argument_errors: tuple[str, ...] = ()
     # `search_knowledge` only, once valid: the model's query (customer content: kept for
-    # the trace, never logged).
+    # the trace, never logged) and the catalog documents it was narrowed to (R7: `doc_id`s).
     query: str | None = field(default=None, repr=False)
+    documents: tuple[str, ...] = ()
 
     def content(self) -> str:
         """The result as the tool message's content."""
@@ -301,10 +329,19 @@ def _schema_messages(errors: Sequence[ValidationError]) -> list[str]:
     return found
 
 
-def validate_search(call: ToolCall) -> str | ToolOutcome:
-    """The cleaned query of a `search_knowledge` call, or the outcome refusing it (the
-    same checks and argument codes as the other tools)."""
-    spec = search_knowledge_tool()
+@dataclass(frozen=True)
+class SearchRequest:
+    """A valid `search_knowledge` call: the cleaned query (never logged) and the catalog
+    documents to search inside (empty: the whole base)."""
+
+    query: str = field(repr=False)
+    documents: tuple[str, ...] = ()
+
+
+def validate_search(call: ToolCall, spec: ToolSpec) -> SearchRequest | ToolOutcome:
+    """The request of a `search_knowledge` call against the `spec` offered this turn, or
+    the outcome refusing it (the same checks and argument codes as the other tools: an id
+    outside the catalog is `invalid_arguments` with `documents:enum`)."""
     if call.arguments is None:
         return _error(
             SEARCH_TOOL, "invalid_json", f"the arguments are not valid JSON: {call.arguments_error}"
@@ -317,16 +354,21 @@ def validate_search(call: ToolCall) -> str | ToolOutcome:
     query = clean_text(call.arguments["query"])
     if not query:
         return _invalid(SEARCH_TOOL, "query: is empty", ["query:empty"])
-    return query
+    return SearchRequest(query, tuple(call.arguments.get("documents") or ()))
 
 
-def search_refused(code: str, detail: str, query: str | None = None) -> ToolOutcome:
+def search_refused(code: str, detail: str, request: SearchRequest | None = None) -> ToolOutcome:
     """`search_limit`, `search_failed` or `tool_not_offered` for `search_knowledge`."""
-    return replace(_error(SEARCH_TOOL, code, detail), query=query)
+    outcome = _error(SEARCH_TOOL, code, detail)
+    if request is None:
+        return outcome
+    return replace(outcome, query=request.query, documents=request.documents)
 
 
-def search_done(query: str, found: int) -> ToolOutcome:
-    return replace(_success(SEARCH_TOOL, found=found), query=query)
+def search_done(request: SearchRequest, found: int) -> ToolOutcome:
+    return replace(
+        _success(SEARCH_TOOL, found=found), query=request.query, documents=request.documents
+    )
 
 
 def execute_tool(

@@ -235,6 +235,12 @@ def test_written_under_a_timestamped_name_and_never_overwritten(tmp_path: Path) 
             ToolCallTrace("search_knowledge", True, query="paradas cortas"),
             'search_knowledge "paradas cortas" ok',
         ),
+        (
+            ToolCallTrace(
+                "search_knowledge", True, query="formato 8D", documents=("upload-8d", "upload-a3")
+            ),
+            'search_knowledge "formato 8D" in upload-8d, upload-a3 ok',
+        ),
     ],
 )
 def test_tool_calls_show_the_proposed_phase(call: ToolCallTrace, text: str) -> None:
@@ -265,6 +271,16 @@ def test_tool_call_trace_keeps_the_search_query_out_of_its_repr() -> None:
     assert ToolCallTrace.from_json(call.as_json()) == call
     assert "ZQX" not in repr(call)
     assert "query" not in ToolCallTrace("log_event", True).as_json()
+
+
+def test_tool_call_trace_keeps_the_documents_and_reads_old_rows() -> None:
+    # R7: the catalog documents a search was narrowed to; absent from older rows.
+    call = ToolCallTrace("search_knowledge", True, query="formato 8D", documents=("upload-8d",))
+    assert call.as_json()["documents"] == ["upload-8d"]
+    assert ToolCallTrace.from_json(call.as_json()) == call
+    assert "documents" not in ToolCallTrace("search_knowledge", True, query="q").as_json()
+    old = ToolCallTrace.from_json({"name": "search_knowledge", "ok": True, "query": "q"})
+    assert old.documents == ()
 
 
 def test_a_turn_lists_its_model_calls_and_retrieval_times() -> None:

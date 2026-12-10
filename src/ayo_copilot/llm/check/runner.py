@@ -3,7 +3,7 @@
 A run is a turn, as the engine plays it: when the model calls tools, they run on a copy of
 the scenario's case (`execute_tool`, the engine's own), their results go back and the
 model is called again with the prompt rebuilt from the updated case, until it answers
-without tools. A `search_knowledge` call (offered by two scenarios) is answered as the
+without tools. A `search_knowledge` call (offered by three scenarios) is answered as the
 engine answers a search that found nothing, after the engine's checks and its cap on
 searches per turn; the prompt keeps the empty knowledge block. The run stops early at an
 accepted phase change (the engine would go on in the next phase, with other tools: out of
@@ -37,7 +37,7 @@ from ayo_copilot.llm.check.evaluate import FAILURE_REASONS, FailureReason, evalu
 from ayo_copilot.llm.check.scenarios import Scenario
 from ayo_copilot.llm.errors import LLMError
 from ayo_copilot.llm.provider import LLMProvider
-from ayo_copilot.llm.types import LLMResponse, Message, ToolCall
+from ayo_copilot.llm.types import LLMResponse, Message, ToolCall, ToolSpec
 
 # The engine's cap on model calls in one turn.
 MAX_CALLS_PER_RUN: int = ConversationSettings.model_fields["max_tool_rounds"].default
@@ -153,7 +153,7 @@ def run_once(provider: LLMProvider, *, model: str, scenario: Scenario, run: int)
         )
         for call in response.tool_calls:
             if call.name == SEARCH_TOOL and SEARCH_TOOL in scenario.tool_names:
-                outcome = _search(call, searches)
+                outcome = _search(call, scenario.tool(SEARCH_TOOL), searches)
                 searches += outcome.ok  # as the engine: refused calls do not count
             else:
                 outcome = execute_tool(snapshot, changes, call)
@@ -165,17 +165,18 @@ def run_once(provider: LLMProvider, *, model: str, scenario: Scenario, run: int)
     return _result(model, scenario, run, responses)
 
 
-def _search(call: ToolCall, searches: int) -> ToolOutcome:
-    """The engine's answer to a `search_knowledge` call after `searches` accepted ones this
-    turn, as if the search found nothing (the check does not search)."""
-    query = validate_search(call)
-    if isinstance(query, ToolOutcome):
-        return query
+def _search(call: ToolCall, spec: ToolSpec, searches: int) -> ToolOutcome:
+    """The engine's answer to a `search_knowledge` call (checked against the `spec` the
+    scenario offers) after `searches` accepted ones this turn, as if the search found
+    nothing (the check does not search)."""
+    request = validate_search(call, spec)
+    if isinstance(request, ToolOutcome):
+        return request
     if searches >= MAX_SEARCHES_PER_RUN:
         return search_refused(
-            "search_limit", f"at most {MAX_SEARCHES_PER_RUN} searches per turn", query
+            "search_limit", f"at most {MAX_SEARCHES_PER_RUN} searches per turn", request
         )
-    return search_done(query, 0)
+    return search_done(request, 0)
 
 
 def _result(

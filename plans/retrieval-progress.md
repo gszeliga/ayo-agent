@@ -162,6 +162,22 @@ chunks), read from the stored chunks without any Voyage call:
     card shown, outside the cached part. The catalog shows the title only (the file stands
     in for a missing title), so the model sees no file names to repeat (T24). `draft-17`.
 
+20. **R7: a search narrowed to catalog documents by id, up to three** (agreed 2026-12-10,
+    after the 8D search on `draft-18` missed both 8D documents). Each catalog line ends
+    with ` · id: <doc_id>`; `search_knowledge` takes an optional `documents`, 1 to 3 of
+    those ids, as an `enum` (the provider and our own validation both check it). Ids,
+    not titles: exact, checked by the schema, no title matching; one line in the tool
+    and the catalog intro keeps them from the user (T24). A list, not one id: "an 8D
+    format" fits both a template and a training deck, in one search and one embedding.
+    Inside a narrowed search the documents share `RETRIEVAL_TOP_K`
+    (`ceil(top_k / n)` each: 5, 3, 2), instead of R1's 2 per document; an open search
+    is unchanged. An id outside the catalog is `invalid_arguments` (`documents:enum`): no
+    separate `unknown_document` code (the brief's), since the enum makes it a schema
+    error like any other; it runs no search and does not count toward the cap. Without a
+    catalog (`RETRIEVAL_CATALOG` off, or no cards) the tool is unchanged. The trace keeps
+    the `doc_id`s (`documents`, also in `get_case_turns` and the transcript). Only the
+    documents with a card can be targeted (18 of 34 on the dev branch).
+
 ## Plan (one commit per step, brief first, stop after each)
 - [x] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
   `select_chunks(results, top_k, max_per_document)` and `is_low_content(text)` (after
@@ -380,6 +396,8 @@ chunks), read from the stored chunks without any Voyage call:
   report in `eval/corpus/` (git-ignored: it names documents). No toxicity classifier (a
   methods corpus). Filters (at upload or in search) only after the numbers, each a step of
   its own.
+- [x] **R7a** done 2026-12-10 (decision 20, `draft-20`); **R7b** (the Trace tab shows a
+  search's documents) next. The original entry:
 - [ ] **R7** A document filter on `search_knowledge` (the user, 2026-12-06), brief first:
   narrowing a search to a document of interest the model picked from the catalog. An
   optional `document` argument next to `query`; the engine resolves it to a `doc_id` and
@@ -1019,3 +1037,34 @@ the gap R7 closes: the model picks the document from the catalog and searches in
 Why the ranking missed (the query's wording, the chunks of those documents) is not
 measured: a `compare_search.py` run is billed and needs R6a's relabelling first. Logged
 in T26 (`plans/chat-progress.md`). No code, no billed call.
+
+### 2026-12-10 — R7a: a search narrowed to catalog documents (decision 20, `draft-20`)
+- `cards/`: nothing. `conversation/context.py`: each catalog line ends with
+  ` · id: <doc_id>`; `catalog_document_ids` (the listed ids, in order, capped like the
+  block); `CATALOG_INTRO` says the id is internal; `CATALOG_SEARCH_HINT` asks to pass the
+  ids in `documents`.
+- `conversation/tools.py`: `search_knowledge_tool(document_ids)` adds an optional
+  `documents` (array of the ids as an enum, 1 to `SEARCH_DOCUMENTS_MAX` = 3, unique) and
+  a sentence on it (ids never told to the user); `query` stays the only required argument.
+  `validate_search(call, spec)` returns a `SearchRequest(query, documents)` against the
+  spec offered that turn; `ToolOutcome.documents`.
+- `conversation/retrieval.py`: `per_document_limit` (`ceil(top_k / n)` in a narrowed
+  search, R1's limit otherwise). `conversation/engine.py`: the search tool is built from
+  the catalog shown this turn; `_search` passes `doc_ids` to `search()`.
+- Trace: `ToolCallTrace.documents` (stored only when set; older rows read as empty),
+  `CaseToolCall.documents` in `get_case_turns` (`docs/openapi.json` and
+  `ui/src/api/schema.d.ts` regenerated), the transcript (`in <ids>`).
+- `ayo-llm-check`: `Expectations.required_items` (a list argument holding one of the
+  values); `Scenario.tool(name)`; the runner validates a search against the scenario's own
+  spec. The catalog scenario of the pair now offers the ids, as the engine does (its id
+  kept; its expectations unchanged). New `analyse_search_within_document` (an 8D format
+  asked for, the invented catalog's 8D document must be in `documents`, no case data in
+  the query): 25 scenarios.
+- Tests: the spec with and without a catalog, valid and refused `documents` (enum,
+  minItems, maxItems, uniqueItems, type), the outcomes, the per-document limit, the
+  catalog lines and ids, the trace round trip (unit and stored), the transcript, the
+  verdicts; engine: the ids offered only with a catalog, a narrowed search reads only its
+  document (5 chunks), two documents share them (3 at most each), an id outside the
+  catalog refused without a search and not counted. Docs: `copilot.md` (the catalog, the
+  tools table, the trace), `development.md` (25 scenarios). No billed call: to see it, the
+  scenario's billed run (~$0.01) and the 8D question again in the chat, when the user says.

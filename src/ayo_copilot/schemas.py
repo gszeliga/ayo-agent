@@ -1494,7 +1494,7 @@ class CaseTurnMessage(BaseModel):
 
 class CaseToolCall(BaseModel):
     """One tool call of the turn: its name and outcome, never its arguments or result, except
-    the question of a `search_knowledge` call."""
+    the question of a `search_knowledge` call and the documents it was narrowed to."""
 
     name: str = Field(
         description="The tool: `record_field`, `log_event`, `add_action`, `update_action`,"
@@ -1531,6 +1531,12 @@ class CaseToolCall(BaseModel):
         " searched with. It may hold customer content, like the messages. Null for other"
         " tools and for a search with invalid arguments.",
         examples=["cómo analizar paradas cortas por variación del material"],
+    )
+    documents: list[str] = Field(
+        description="`search_knowledge` only: the catalog documents (`doc_id`s, at most"
+        " three) the search was narrowed to. Empty for a search of the whole knowledge base,"
+        " for other tools, and in traces recorded before it was stored.",
+        examples=[["upload-1f2e3d4c5b6a"]],
     )
 
 
@@ -1719,6 +1725,7 @@ class CaseTurn(BaseModel):
                         target=call.target,
                         missing=list(call.missing),
                         argument_errors=list(call.argument_errors),
+                        documents=list(call.documents),
                         query=call.query,
                     )
                     for call in trace.tool_calls

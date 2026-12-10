@@ -22,14 +22,19 @@ from ayo_copilot.conversation.case import (
 from ayo_copilot.conversation.tools import (
     ARGUMENT_ERRORS_MAX,
     HOP_LIMIT_DETAIL,
+    SEARCH_DOCUMENTS_MAX,
     TOOL_NAMES,
     TOOLS,
+    SearchRequest,
     ToolOutcome,
     execute_tool,
     log_event_tool,
     propose_transition_tool,
+    search_done,
     search_knowledge_tool,
+    search_refused,
     tools_for_phase,
+    validate_search,
 )
 from ayo_copilot.llm.fake import invalid_tool_call, tool_call
 
@@ -127,6 +132,78 @@ def test_search_knowledge_asks_for_the_method_before_explaining_it() -> None:
     assert "antes de explicar o aplicar un método" in description
     assert "cómo aplicar los 5 porqués" in description
     assert "nunca la descripción del incidente ni datos del caso" in description
+
+
+# --- R7: a search narrowed to catalog documents --------------------------------
+
+IDS = ("upload-8d", "upload-5p", "upload-a3", "upload-oee")
+
+
+def search(arguments: dict[str, Any], ids: tuple[str, ...] = IDS) -> SearchRequest | ToolOutcome:
+    return validate_search(tool_call("search_knowledge", arguments), search_knowledge_tool(ids))
+
+
+def test_without_a_catalog_the_search_takes_only_a_query() -> None:
+    spec = search_knowledge_tool()
+    assert spec.parameters["required"] == ["query"]
+    assert list(spec.parameters["properties"]) == ["query"]
+    assert "documents" not in spec.description
+    refused = validate_search(
+        tool_call("search_knowledge", {"query": "8D", "documents": ["upload-8d"]}), spec
+    )
+    assert isinstance(refused, ToolOutcome)
+    assert refused.argument_errors == ("(arguments):additionalProperties",)
+
+
+def test_with_a_catalog_documents_is_an_optional_list_of_its_ids() -> None:
+    spec = search_knowledge_tool([*IDS, "upload-8d"])
+    Draft202012Validator.check_schema(dict(spec.parameters))
+    assert spec.parameters["required"] == ["query"]  # the one optional argument
+    assert spec.parameters["additionalProperties"] is False
+    documents = spec.parameters["properties"]["documents"]
+    assert documents["items"]["enum"] == list(IDS)  # once each, in the catalog's order
+    assert (documents["minItems"], documents["maxItems"]) == (1, SEARCH_DOCUMENTS_MAX)
+    assert documents["uniqueItems"] is True
+    assert "pasa sus id en documents" in spec.description
+    assert "no se los digas al usuario" in spec.description
+
+
+def test_a_valid_search_keeps_its_documents() -> None:
+    assert search({"query": " formato 8D "}) == SearchRequest("formato 8D", ())
+    request = search({"query": "formato 8D", "documents": ["upload-8d", "upload-a3"]})
+    assert request == SearchRequest("formato 8D", ("upload-8d", "upload-a3"))
+
+
+@pytest.mark.parametrize(
+    ("documents", "code"),
+    [
+        (["upload-otro"], "documents:enum"),
+        ([], "documents:minItems"),
+        (list(IDS), "documents:maxItems"),
+        (["upload-8d", "upload-8d"], "documents:uniqueItems"),
+        ("upload-8d", "documents:type"),
+    ],
+)
+def test_documents_outside_the_rules_are_refused(documents: Any, code: str) -> None:
+    refused = search({"query": "formato 8D", "documents": documents})
+    assert isinstance(refused, ToolOutcome)
+    assert_error(refused, "invalid_arguments")
+    assert refused.argument_errors == (code,)
+    assert refused.query is None and refused.documents == ()
+
+
+def test_search_outcomes_carry_the_documents_for_the_trace() -> None:
+    request = SearchRequest("formato 8D", ("upload-8d",))
+    done = search_done(request, 4)
+    assert (done.ok, done.result, done.query, done.documents) == (
+        True,
+        {"ok": True, "found": 4},
+        "formato 8D",
+        ("upload-8d",),
+    )
+    refused = search_refused("search_limit", "at most 2", request)
+    assert (refused.query, refused.documents) == ("formato 8D", ("upload-8d",))
+    assert "formato 8D" not in repr(request) and "formato 8D" not in repr(done)
 
 
 @pytest.mark.parametrize(

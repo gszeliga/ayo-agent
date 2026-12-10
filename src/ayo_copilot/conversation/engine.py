@@ -37,11 +37,16 @@ from psycopg_pool import ConnectionPool
 from ayo_copilot.cards.store import CatalogEntry, read_card_fields, read_catalog
 from ayo_copilot.config import Settings
 from ayo_copilot.conversation.case import CaseSnapshot, Phase, TurnChanges
-from ayo_copilot.conversation.context import Knowledge, build_messages, build_system_prompt
+from ayo_copilot.conversation.context import (
+    Knowledge,
+    build_messages,
+    build_system_prompt,
+    catalog_document_ids,
+)
 from ayo_copilot.conversation.prompt_files import PromptSet
 from ayo_copilot.conversation.query import build_query
 from ayo_copilot.conversation.reply import compose_reply
-from ayo_copilot.conversation.retrieval import pool_size, select_chunks
+from ayo_copilot.conversation.retrieval import per_document_limit, pool_size, select_chunks
 from ayo_copilot.conversation.store import TurnCommit, commit_turn, load_snapshot
 from ayo_copilot.conversation.tools import (
     SEARCH_TOOL,
@@ -192,6 +197,9 @@ class TurnEngine:
             shows_catalog = settings.retrieval_catalog and phase in settings.retrieval_phases
             if shows_catalog and catalog is None:
                 catalog = read_catalog(self._pool, self._tenants(snapshot))
+            # R7: the documents a search may be narrowed to, the ones the catalog lists.
+            catalog_ids = catalog_document_ids(catalog) if shows_catalog and catalog else ()
+            tools = self._tools(phase, catalog_ids)
             response = self._llm.complete(
                 system=build_system_prompt(
                     self._prompts,
@@ -205,7 +213,7 @@ class TurnEngine:
                     catalog=catalog if shows_catalog else None,
                 ),
                 messages=[*base_messages, *exchange],
-                tools=self._tools(phase),
+                tools=tools,
                 model=settings.llm_model_by_phase.get(phase),
             )
             responses.append(response)
@@ -218,7 +226,9 @@ class TurnEngine:
             )
             for call in response.tool_calls:
                 if call.name == SEARCH_TOOL:
-                    outcome, knowledge = self._search_call(call, snapshot, retrieval, knowledge)
+                    outcome, knowledge = self._search_call(
+                        call, snapshot, retrieval, knowledge, tools
+                    )
                 else:
                     outcome = execute_tool(
                         snapshot, changes, call, allow_transition=hops < settings.max_phase_hops
@@ -299,10 +309,17 @@ class TurnEngine:
             return None
         return self._search(snapshot, build_query(snapshot, user_text), retrieval)
 
-    def _search(self, snapshot: CaseSnapshot, query: str, retrieval: _Retrieval) -> Knowledge:
+    def _search(
+        self,
+        snapshot: CaseSnapshot,
+        query: str,
+        retrieval: _Retrieval,
+        doc_ids: Sequence[str] = (),
+    ) -> Knowledge:
         """One search over the case's tenant and the common one, R1's selection applied, with
         the selected documents' cards; `failed` when the embedder could not be reached.
-        Database errors propagate."""
+        With `doc_ids` (R7) only inside those documents, the chunks shared among them
+        (`per_document_limit`). Database errors propagate."""
         settings = self._settings
         tenants = self._tenants(snapshot)
         started = self._monotonic()
@@ -314,6 +331,7 @@ class TurnEngine:
                 query=query,
                 top_k=pool_size(settings.retrieval_top_k),
                 tenants=tenants,
+                doc_ids=list(doc_ids) or None,
                 min_similarity=settings.retrieval_min_similarity,
             )
         except EmbeddingError:
@@ -329,7 +347,9 @@ class TurnEngine:
         selected = select_chunks(
             outcome.results,
             top_k=settings.retrieval_top_k,
-            max_per_document=settings.retrieval_max_per_document,
+            max_per_document=per_document_limit(
+                settings.retrieval_top_k, settings.retrieval_max_per_document, len(doc_ids)
+            ),
         )
         for result in selected:
             retrieval.retrieved.setdefault(
@@ -352,10 +372,10 @@ class TurnEngine:
         settings = self._settings
         return settings.retrieval_mode == "model" and phase in settings.retrieval_phases
 
-    def _tools(self, phase: Phase) -> list[ToolSpec]:
+    def _tools(self, phase: Phase, catalog_ids: Sequence[str] = ()) -> list[ToolSpec]:
         tools = list(tools_for_phase(phase))
         if self._searchable(phase):
-            tools.append(search_knowledge_tool())
+            tools.append(search_knowledge_tool(catalog_ids))
         return tools
 
     def _search_call(
@@ -364,6 +384,7 @@ class TurnEngine:
         snapshot: CaseSnapshot,
         retrieval: _Retrieval,
         knowledge: Knowledge | None,
+        tools: Sequence[ToolSpec],
     ) -> tuple[ToolOutcome, Knowledge | None]:
         """Run the model's `search_knowledge` call: the outcome for the tool message, and
         the knowledge the next call sees (earlier results of this phase kept, new ones
@@ -372,18 +393,19 @@ class TurnEngine:
         if not self._searchable(phase):
             detail = f"{SEARCH_TOOL} is not available in phase {phase}"
             return search_refused("tool_not_offered", detail), knowledge
-        query = validate_search(call)
-        if isinstance(query, ToolOutcome):
-            return query, knowledge
+        (spec,) = [tool for tool in tools if tool.name == SEARCH_TOOL]
+        request = validate_search(call, spec)
+        if isinstance(request, ToolOutcome):
+            return request, knowledge
         limit = self._settings.retrieval_max_searches
         if retrieval.searches >= limit:
             detail = f"at most {limit} searches per turn"
-            return search_refused("search_limit", detail, query), knowledge
+            return search_refused("search_limit", detail, request), knowledge
         retrieval.searches += 1
-        found = self._search(snapshot, query, retrieval)
+        found = self._search(snapshot, request.query, retrieval, request.documents)
         if found.failed:
             detail = "the knowledge base could not be searched this time"
-            return search_refused("search_failed", detail, query), knowledge or found
+            return search_refused("search_failed", detail, request), knowledge or found
         earlier = knowledge.results if knowledge is not None else ()
         earlier_cards = knowledge.cards if knowledge is not None else {}
         seen = {result.hit.chunk_id for result in earlier}
@@ -392,7 +414,7 @@ class TurnEngine:
             replace(result, rank=rank) for rank, result in enumerate([*earlier, *added], 1)
         )
         cards = {**earlier_cards, **found.cards}
-        return search_done(query, len(found.results)), Knowledge(results=merged, cards=cards)
+        return search_done(request, len(found.results)), Knowledge(results=merged, cards=cards)
 
 
 def _trace(
@@ -424,6 +446,7 @@ def _trace(
                 missing=o.missing,
                 argument_errors=o.argument_errors,
                 query=o.query,
+                documents=o.documents,
             )
             for o in outcomes
         ),

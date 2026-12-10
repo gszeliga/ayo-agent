@@ -118,6 +118,8 @@ def _tool_call(call: ToolCallTrace) -> str:
     name = call.name if call.target is None else f"{call.name} → {call.target}"
     if call.query is not None:
         name += f' "{call.query}"'
+    if call.documents:
+        name += f" in {', '.join(call.documents)}"
     if call.ok:
         return f"{name} ok"
     reason = call.error_code or "error"

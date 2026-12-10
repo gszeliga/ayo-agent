@@ -241,3 +241,125 @@ def test_the_query_is_never_logged(
 
     assert "ZQX-CONSULTA" not in caplog.text
     assert "search_knowledge" in caplog.text  # the tool name is logged, as any tool's
+
+
+# --- R7: a search narrowed to catalog documents -----------------------------------------
+
+# Six chunks per document, each with enough prose to pass R1's junk rule.
+STEPS = [f"Paso {n} del método: anota la observación, la hora y quién la hizo." for n in range(6)]
+
+
+def carded_documents(pool: ConnectionPool, *names: str) -> list[str]:
+    """Documents of tenant `ayo`, each with six chunks and a card (so in the catalog)."""
+    doc_ids = []
+    for name in names:
+        store_chunks(pool, "ayo", STEPS, source_key=f"{name}.md")
+        doc_id = make_doc_id("ayo", f"{name}.md")
+        put_card(pool, doc_id, source_key=f"ficha-{name}.md", markdown=FICHA)
+        doc_ids.append(doc_id)
+    return doc_ids
+
+
+def narrowed(documents: list[str], query: str = "formato del informe 8D") -> Any:
+    return tool_calls_response(
+        tool_call(SEARCH_TOOL, {"query": query, "documents": documents}, call_id="s1")
+    )
+
+
+def test_the_search_offers_the_catalogs_ids_only_with_a_catalog(db_pool: ConnectionPool) -> None:
+    (doc_id,) = carded_documents(db_pool, "informe-8d")
+    for catalog, offered in [(True, [doc_id]), (False, None)]:
+        problem_id = new_case(db_pool)
+        advance_case(db_pool, problem_id, "analyse")
+        llm = FakeLLMProvider([text_response("¿Qué más sabemos?")])
+        settings = make_settings(retrieval_mode="model", retrieval_catalog=catalog)
+
+        make_engine(db_pool, llm, settings=settings).handle_turn(problem_id, "Hola")
+
+        (spec,) = [t for t in llm.calls[0].tools if t.name == SEARCH_TOOL]
+        documents = spec.parameters["properties"].get("documents")
+        assert (documents["items"]["enum"] if documents else None) == offered, catalog
+        assert (f"· id: {doc_id}" in llm.calls[0].system) is catalog
+
+
+def test_a_narrowed_search_reads_only_inside_its_document(
+    db_pool: ConnectionPool, search_spy: list[dict[str, Any]]
+) -> None:
+    problem_id = new_case(db_pool)
+    advance_case(db_pool, problem_id, "analyse")
+    target, other = carded_documents(db_pool, "informe-8d", "cinco-porques")
+    llm = FakeLLMProvider([narrowed([target]), text_response("Aquí tienes el formato.")])
+
+    make_engine(db_pool, llm, settings=MODEL).handle_turn(problem_id, "¿Tenéis un formato?")
+
+    (call,) = search_spy
+    assert call["doc_ids"] == [target]
+    assert call["tenants"] == [TENANT, "ayo"]
+    (trace,) = traces(db_pool, problem_id)[1:]
+    retrieved = {r["doc_id"] for r in trace["retrieved"]}
+    # One document: R1's limit of 2 per document is lifted to top_k (5).
+    assert retrieved == {target} and len(trace["retrieved"]) == MODEL.retrieval_top_k
+    assert results(llm, 1) == [{"ok": True, "found": MODEL.retrieval_top_k}]
+    assert trace["tool_calls"] == [
+        {
+            "name": SEARCH_TOOL,
+            "ok": True,
+            "error_code": None,
+            "query": "formato del informe 8D",
+            "documents": [target],
+        }
+    ]
+    assert other not in str(trace["retrieved"])
+
+
+def test_two_documents_share_the_chunks(
+    db_pool: ConnectionPool, search_spy: list[dict[str, Any]]
+) -> None:
+    problem_id = new_case(db_pool)
+    advance_case(db_pool, problem_id, "analyse")
+    first, second, _ = carded_documents(db_pool, "informe-8d", "formacion-8d", "oee")
+    llm = FakeLLMProvider([narrowed([first, second]), text_response("Listo.")])
+
+    make_engine(db_pool, llm, settings=MODEL).handle_turn(problem_id, "¿Tenéis un formato?")
+
+    assert search_spy[0]["doc_ids"] == [first, second]
+    (trace,) = traces(db_pool, problem_id)[1:]
+    per_document = [r["doc_id"] for r in trace["retrieved"]]
+    assert set(per_document) == {first, second}
+    assert max(per_document.count(d) for d in (first, second)) <= 3  # ceil(5 / 2)
+    assert len(per_document) == MODEL.retrieval_top_k
+
+
+def test_an_id_outside_the_catalog_is_refused_without_a_search(
+    db_pool: ConnectionPool, search_spy: list[dict[str, Any]]
+) -> None:
+    problem_id = new_case(db_pool)
+    advance_case(db_pool, problem_id, "analyse")
+    (target,) = carded_documents(db_pool, "informe-8d")
+    store_chunks(db_pool, "ayo", STEPS, source_key="sin-ficha.md")  # no card: not in it
+    uncarded = make_doc_id("ayo", "sin-ficha.md")
+    llm = FakeLLMProvider(
+        [
+            narrowed([uncarded]),
+            tool_calls_response(
+                tool_call(SEARCH_TOOL, {"query": "a", "documents": [target]}, call_id="s2"),
+                tool_call(SEARCH_TOOL, {"query": "b", "documents": [target]}, call_id="s3"),
+            ),
+            text_response("Listo."),
+        ]
+    )
+
+    make_engine(db_pool, llm, settings=MODEL).handle_turn(problem_id, "¿Tenéis un formato?")
+
+    refused = results(llm, 1)[0]
+    assert (refused["ok"], refused["error"]) == (False, "invalid_arguments")
+    # The refusal ran no search and does not count: two more fit under the cap of 2.
+    assert [c["doc_ids"] for c in search_spy] == [[target], [target]]
+    (trace,) = traces(db_pool, problem_id)[1:]
+    assert trace["tool_calls"][0] == {
+        "name": SEARCH_TOOL,
+        "ok": False,
+        "error_code": "invalid_arguments",
+        "argument_errors": ["documents:enum"],
+    }
+    assert uncarded not in str(trace["tool_calls"])

@@ -121,10 +121,12 @@ def store_chunks(
     texts: Sequence[str],
     *,
     settings: "Settings | None" = None,
+    source_key: str | None = None,
 ) -> list["UUID"]:
     """A document of `tenant` whose chunks hold `texts`, embedded with the fake embedder
     and stored with the configs of `settings` (default: the fake embedder's), so a search
-    with those settings finds them."""
+    with those settings finds them. `source_key` (default `<tenant>-guia.md`) lets a tenant
+    hold several documents; the ids returned are this document's chunks."""
     from ayo_copilot.config import Settings
     from ayo_copilot.db.repository import (
         ChunkRecord,
@@ -139,7 +141,7 @@ def store_chunks(
     settings = settings or Settings(_env_file=None, admin_api_key="k", embedding_provider="fake")
     chunker_config, embedder_config = current_configs(settings)
     embedder = FakeEmbedder(dimensions=settings.embedding_dimensions)
-    source_key = f"{tenant}-guia.md"
+    source_key = source_key or f"{tenant}-guia.md"
     document = DocumentRecord(
         doc_id=make_doc_id(tenant, source_key),
         tenant=tenant,
@@ -162,7 +164,7 @@ def store_chunks(
     with pool.connection() as conn:
         rows = conn.execute(
             "select c.id from chunks c join documents d on d.id = c.document_id"
-            " where d.tenant = %s order by c.chunk_index",
-            (tenant,),
+            " where d.tenant = %s and d.source_key = %s order by c.chunk_index",
+            (tenant, source_key),
         ).fetchall()
     return [row[0] for row in rows]

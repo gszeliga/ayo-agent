@@ -59,11 +59,11 @@ curl -s http://127.0.0.1:8000/copilot/sessions/$SESSION -H "X-API-Key: $ADMIN_AP
   catalog of the knowledge base in the system prompt's cached part, after the glossary:
   one line per document of the case's tenant and `COMMON_TENANT` with a card (title, or
   the file only when there is no title; `topic` cut to 160 characters, `retrieve_when` to
-  300), sorted by title, at most 80 (a
+  300; its `doc_id`, for `search_knowledge`'s `documents`), sorted by title, at most 80 (a
   last line counts the rest), inside `<catalogo>` as data. It tells the model what the
   knowledge base holds; it is not content (the model uses the retrieved fragments), and
   with `search_knowledge` the guidance adds that a method in the catalog is searched by
-  its name. Read once per turn; the log line counts its documents (`catalog=`, 0 when not
+  its name, narrowed to its documents (`documents`, R7). Read once per turn; the log line counts its documents (`catalog=`, 0 when not
   shown). About 1.6k tokens for the dev branch's 15 cards.
 - A turn that closes the case ends there, with no further model call; if the model said
   nothing, the reply is a fixed closing message. A closed case takes no more messages
@@ -150,7 +150,7 @@ admin view is cross-tenant: there is no tenant parameter.
 - Each item is one committed turn: `turn`, `phase_before`, `phase_after`, the user's
   message, the reply and the trace (model, prompts version, `usage`, duration,
   `capped`, `retrieval_error`, the tool calls with outcome, `target`, `missing` and
-  `argument_errors`, and
+  `argument_errors`, a search's `documents`, and
   the retrieved chunks with `chunk_id`, `doc_id`, the document's current title,
   `document_deleted`, `chunk_index` and similarity). No prompts, tool arguments or chunk text,
   except a `search_knowledge` call's `query`.
@@ -239,7 +239,7 @@ change again after their next message; `base.md` says the same.
 | `add_action` | action, followup | Adds an action with its owner and due date (`YYYY-MM-DD`); it gets its id when the turn is committed. |
 | `update_action` | action, followup | Sets a stored action to `pending` or `done`, by the id in the case record. |
 | `propose_transition` | every phase but closed | Proposes the next phase, with a reason. |
-| `search_knowledge` | `RETRIEVAL_PHASES`, only with `RETRIEVAL_MODE=model` | Searches the knowledge base with the model's question (at most 300 characters). The engine runs it (R1's selection: varied documents, no junk), adds what it found to the system prompt's reference block for the rest of the turn (without duplicates; dropped on a phase change) and answers `{"ok": true, "found": n}`. Refusals: `search_limit` (more than `RETRIEVAL_MAX_SEARCHES` this turn), `search_failed` (the embedder could not be reached; the trace's `retrieval_error`), `tool_not_offered`. |
+| `search_knowledge` | `RETRIEVAL_PHASES`, only with `RETRIEVAL_MODE=model` | Searches the knowledge base with the model's question (at most 300 characters). With the catalog shown, an optional `documents` (1 to 3 of the catalog's `doc_id`s, an `enum`; R7) narrows it to those documents, which then share `RETRIEVAL_TOP_K` (5 chunks for one, 3 each for two, 2 each for three) instead of R1's per-document limit; an id outside the catalog is `invalid_arguments` (`documents:enum`), runs no search and does not count toward the limit. The engine runs it (R1's selection: varied documents, no junk), adds what it found to the system prompt's reference block for the rest of the turn (without duplicates; dropped on a phase change) and answers `{"ok": true, "found": n}`. Refusals: `search_limit` (more than `RETRIEVAL_MAX_SEARCHES` this turn), `search_failed` (the embedder could not be reached; the trace's `retrieval_error`), `tool_not_offered`. |
 
 A call that cannot be applied is not executed; the model gets
 `{"ok": false, "error": "<code>", "detail": "..."}` and can correct itself. The codes:
@@ -268,7 +268,8 @@ embedding; null when the turn did not search). Older turns have no calls and no 
 the turn's `usage` keeps its one shape. It holds no
 content (no prompts, messages, tool arguments, results or retrieved text) with one
 exception: a `search_knowledge` call's `query`, the model's question, kept so an admin can
-judge the searches (it may hold customer content, like the messages). The logs never
+judge the searches (it may hold customer content, like the messages), with the
+`documents` it was narrowed to (`doc_id`s). The logs never
 hold it, nor any other content (one line per turn with the same metadata).
 
 To read a whole conversation with its traces, write its transcript:
@@ -295,4 +296,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-19 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-20 files=8 sha256=...`), so an edit without a bump shows.

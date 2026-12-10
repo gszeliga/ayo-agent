@@ -593,7 +593,13 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
         phases=("challenge", "analyse"),
         tool_calls=[
             {"name": "log_event", "ok": True, "error_code": None},
-            {"name": "search_knowledge", "ok": True, "error_code": None, "query": "paradas cortas"},
+            {
+                "name": "search_knowledge",
+                "ok": True,
+                "error_code": None,
+                "query": "paradas cortas",
+                "documents": ["upload-1f2e3d4c5b6a"],
+            },
             {
                 "name": "log_event",
                 "ok": False,
@@ -687,6 +693,7 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
                     "missing": [],
                     "argument_errors": [],
                     "query": None,
+                    "documents": [],
                 },
                 {
                     "name": "search_knowledge",
@@ -696,6 +703,7 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
                     "missing": [],
                     "argument_errors": [],
                     "query": "paradas cortas",
+                    "documents": ["upload-1f2e3d4c5b6a"],
                 },
                 {
                     "name": "log_event",
@@ -705,6 +713,7 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
                     "missing": [],
                     "argument_errors": ["content:maxLength"],
                     "query": None,
+                    "documents": [],
                 },
                 {
                     "name": "propose_transition",
@@ -714,6 +723,7 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
                     "missing": ["evidence"],
                     "argument_errors": [],
                     "query": None,
+                    "documents": [],
                 },
                 {
                     "name": "propose_transition",
@@ -723,6 +733,7 @@ def test_turn_fields(client: TestClient, db_pool: ConnectionPool) -> None:
                     "missing": [],
                     "argument_errors": [],
                     "query": None,
+                    "documents": [],
                 },
             ],
             "retrieved": [],

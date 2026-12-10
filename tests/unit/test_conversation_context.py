@@ -31,6 +31,7 @@ from ayo_copilot.conversation.context import (
     card_excerpt,
     case_record,
     catalog_block,
+    catalog_document_ids,
     date_line,
     knowledge_block,
 )
@@ -660,14 +661,30 @@ def entry(
 
 
 def test_the_catalog_lists_one_line_per_document() -> None:
-    text = catalog_block([entry(), entry(title=None, source_key="5p.md", retrieve_when=None)])
+    text = catalog_block(
+        [
+            entry(doc_id="upload-1f2e3d4c5b6a"),
+            entry(title=None, source_key="5p.md", retrieve_when=None, doc_id="upload-5p"),
+        ]
+    )
 
     assert text == (
         f"{CATALOG_INTRO}\n<catalogo>\n"
         "- «Guía de sellado» · tema: Control del sellado de bolsas"
-        " · cuándo usarlo: El usuario habla de fugas en el sellado.\n"
-        "- 5p.md · tema: Control del sellado de bolsas\n"
+        " · cuándo usarlo: El usuario habla de fugas en el sellado. · id: upload-1f2e3d4c5b6a\n"
+        "- 5p.md · tema: Control del sellado de bolsas · id: upload-5p\n"
         "</catalogo>"
+    )
+
+
+def test_the_catalog_ids_are_the_listed_documents() -> None:
+    # R7: the ids a search may be narrowed to, in the catalog's order, capped like it.
+    entries = [entry(doc_id=f"upload-{n:04d}") for n in range(CATALOG_MAX_DOCUMENTS + 2)]
+    ids = catalog_document_ids(entries)
+    assert ids == tuple(f"upload-{n:04d}" for n in range(CATALOG_MAX_DOCUMENTS))
+    assert catalog_document_ids([]) == ()
+    assert catalog_document_ids([entry(doc_id="upload-x"), entry(doc_id="upload-x")]) == (
+        "upload-x",
     )
 
 
@@ -682,7 +699,7 @@ def test_catalog_fields_are_cut_to_one_line() -> None:
 
     (line,) = [line for line in text.splitlines() if line.startswith("- ")]
     topic = line.split(" · tema: ")[1].split(" · cuándo usarlo: ")[0]
-    when = line.split(" · cuándo usarlo: ")[1]
+    when = line.split(" · cuándo usarlo: ")[1].split(" · id: ")[0]
     assert len(topic) == CATALOG_TOPIC_MAX_CHARS and topic.endswith("…")
     assert len(when) == CATALOG_WHEN_MAX_CHARS and when.startswith("uno dos uno")
 

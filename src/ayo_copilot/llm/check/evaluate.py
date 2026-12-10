@@ -94,6 +94,12 @@ def evaluate_turn(scenario: Scenario, tool_calls: Sequence[ToolCall], reply: str
             found.append(("missing_tool", f"{rule.tool} was not called"))
         elif not any(_value_in(c, rule) for c in calls):
             found.append(("wrong_arguments", f"no {rule.tool} call with {_rule(rule)}"))
+    for rule in exp.required_items:
+        calls = [c for c in valid_calls if c.name == rule.tool]
+        if not any(c.name == rule.tool for c in tool_calls):
+            found.append(("missing_tool", f"{rule.tool} was not called"))
+        elif not any(rule.values.intersection(_items(c, rule.field)) for c in calls):
+            found.append(("wrong_arguments", f"no {rule.tool} call with {_rule(rule)}"))
     if exp.must_cover is not None:
         rule = exp.must_cover
         if not any(c.name == rule.tool for c in tool_calls):
@@ -137,6 +143,14 @@ def _schema_errors(schema: Mapping[str, Any], arguments: Mapping[str, Any]) -> l
         "/".join(str(part) for part in error.schema_path) or "(root)"
         for error in validator.iter_errors(dict(arguments))
     )
+
+
+def _items(call: ToolCall, name: str) -> set[str]:
+    """A list argument's string items (empty when missing or not a list)."""
+    value = call.arguments.get(name) if call.arguments is not None else None
+    if not isinstance(value, list):
+        return set()
+    return {item for item in value if isinstance(item, str)}
 
 
 def _field(call: ToolCall, name: str) -> str | None:

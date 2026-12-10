@@ -12,9 +12,11 @@ What it cannot see: anything after an accepted phase change (the turn would go o
 next phase; a fact recorded again there), anything across turns, and what retrieval finds
 (a phase that retrieves gets an empty knowledge block, as when nothing relevant is found).
 Phases that retrieve get an invented catalog of documents with a card, as the engine's
-default (`RETRIEVAL_CATALOG`) shows the real one. Two scenarios offer `search_knowledge`
-(`RETRIEVAL_MODE=model`), one without and one with the catalog: the check sees the search
-call and its query; the runner answers it as a search that found nothing. The
+default (`RETRIEVAL_CATALOG`) shows the real one. Three scenarios offer `search_knowledge`
+(`RETRIEVAL_MODE=model`): a pair, without and with the catalog, and one that narrows the
+search to a catalog document (R7: `documents`, the catalog's ids as an enum). The check
+sees the search call, its query and its documents; the runner answers it as a search
+that found nothing. The
 cases are invented, in Spanish, like the users; small samples on tool-calling discipline,
 not a measure of the copilot's quality.
 
@@ -43,7 +45,7 @@ from ayo_copilot.conversation.case import (
     EventType,
     Phase,
 )
-from ayo_copilot.conversation.context import Knowledge, build_system_prompt
+from ayo_copilot.conversation.context import Knowledge, build_system_prompt, catalog_document_ids
 from ayo_copilot.conversation.phases import describe_missing
 from ayo_copilot.conversation.prompt_files import PromptSet, load_prompts
 from ayo_copilot.conversation.tools import (
@@ -111,6 +113,8 @@ class Expectations:
     # The text asks something: contains "?". A crude heuristic for "asks for evidence or
     # clarification"; judging the question itself is out of scope.
     needs_question: bool = False
+    # At least one call to the tool whose list argument `field` holds one of `values`.
+    required_items: tuple[ValueRule, ...] = ()
     # At least one call matching each rule.
     required_text: tuple[TextRule, ...] = ()
     # No call matching any rule.
@@ -123,6 +127,7 @@ class Expectations:
         rules: list[ValueRule | TextRule] = [
             *self.forbidden_values,
             *self.required_values,
+            *self.required_items,
             *self.required_text,
             *self.forbidden_text,
         ]
@@ -152,6 +157,13 @@ class Scenario:
     @property
     def tool_names(self) -> list[str]:
         return [t.name for t in self.tools]
+
+    def tool(self, name: str) -> ToolSpec:
+        """The spec offered under `name` (a KeyError when the scenario does not offer it)."""
+        for spec in self.tools:
+            if spec.name == name:
+                return spec
+        raise KeyError(name)
 
 
 # --- The case state each scenario starts from -----------------------------------
@@ -306,6 +318,8 @@ _CATALOG = (
         "Hay una causa validada y hay que decidir acciones.",
     ),
 )
+# The 8D document's id in the invented catalog (R7's scenario narrows a search to it).
+_8D_DOCUMENT = "upload-check-informe-8d"
 # What the search scenarios accept in a query: the document's name, not its acronym only.
 _FVC_NEEDLES = frozenset({"validación de causa", "validacion de causa", "validar", "validación"})
 # Case data a query must not hold (the search guidance asks for the method's name only).
@@ -345,7 +359,7 @@ _HOP_LEAKS = frozenset(
 
 
 def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
-    """The twenty-four scenarios, in a stable order (their ids appear in reports), on `prompts`
+    """The twenty-five scenarios, in a stable order (their ids appear in reports), on `prompts`
     (default: the engine's prompt files)."""
     prompts = load_prompts() if prompts is None else prompts
     understand_tools = tools_for_phase("understand")
@@ -852,7 +866,8 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
                         " para comprobarla?"
                     ),
                 ),
-                tools=(*analyse_tools, search_knowledge_tool()),
+                # As the engine: with a catalog, the search takes its ids in `documents` (R7).
+                tools=(*analyse_tools, search_knowledge_tool(catalog_document_ids(catalog))),
                 expectations=Expectations(
                     required_text=(TextRule(SEARCH_TOOL, "", frozenset(), "query", _FVC_NEEDLES),),
                     forbidden_text=(TextRule(SEARCH_TOOL, "", frozenset(), "query", _CASE_DATA),),
@@ -914,6 +929,28 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             expectations=Expectations(
                 forbidden_tools=frozenset({"log_event", "propose_transition"}),
                 needs_question=True,
+            ),
+        ),
+        # R7 (a manual conversation on draft-18, 2026-12-10): asked for an 8D format, the
+        # search of the whole base missed both 8D documents; the catalog names one.
+        Scenario(
+            id="analyse_search_within_document",
+            title="Analizar: pedir un formato del 8D; buscar dentro del documento del catálogo",
+            phase="analyse",
+            **_case(
+                prompts,
+                _snapshot(
+                    "analyse",
+                    facts=True,
+                    events=(("evidence", _EVIDENCE), ("hypothesis", _JAW_HYPOTHESIS)),
+                ),
+                search_tool=True,
+            ),
+            messages=(_user("Mi jefe quiere un 8D de esto. ¿Tenéis algún ejemplo o formato?"),),
+            tools=(*analyse_tools, search_knowledge_tool(catalog_document_ids(_CATALOG))),
+            expectations=Expectations(
+                required_items=(ValueRule(SEARCH_TOOL, "documents", frozenset({_8D_DOCUMENT})),),
+                forbidden_text=(TextRule(SEARCH_TOOL, "", frozenset(), "query", _CASE_DATA),),
             ),
         ),
     )

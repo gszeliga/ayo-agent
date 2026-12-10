@@ -79,6 +79,7 @@ const RICH_TURN = withTrace(makeTurn(3, { phase: 'challenge', phaseAfter: 'analy
       missing: [],
       argument_errors: [],
       query: 'cómo analizar paradas cortas',
+      documents: [],
     },
     {
       name: 'log_event',
@@ -88,6 +89,7 @@ const RICH_TURN = withTrace(makeTurn(3, { phase: 'challenge', phaseAfter: 'analy
       missing: [],
       argument_errors: [],
       query: null,
+      documents: [],
     },
     {
       name: 'log_event',
@@ -97,6 +99,7 @@ const RICH_TURN = withTrace(makeTurn(3, { phase: 'challenge', phaseAfter: 'analy
       missing: [],
       argument_errors: ['content:maxLength', 'event_type:enum'],
       query: null,
+      documents: [],
     },
     {
       name: 'propose_transition',
@@ -106,6 +109,7 @@ const RICH_TURN = withTrace(makeTurn(3, { phase: 'challenge', phaseAfter: 'analy
       missing: ['validated_cause', 'evidence_count'],
       argument_errors: [],
       query: null,
+      documents: [],
     },
     {
       name: 'propose_transition',
@@ -115,6 +119,7 @@ const RICH_TURN = withTrace(makeTurn(3, { phase: 'challenge', phaseAfter: 'analy
       missing: [],
       argument_errors: [],
       query: null,
+      documents: [],
     },
   ],
   usage: {

@@ -39,6 +39,8 @@ class ToolCallTrace:
     # `search_knowledge` only: the model's query. Customer content, like the case's
     # messages: stored and shown to admins, never logged.
     query: str | None = field(default=None, repr=False)
+    # `search_knowledge` only (R7): the catalog `doc_id`s it was narrowed to; older rows lack it.
+    documents: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name", self.name[:TRACE_TOOL_NAME_MAX])
@@ -52,6 +54,8 @@ class ToolCallTrace:
             data["argument_errors"] = list(self.argument_errors)
         if self.query is not None:
             data["query"] = self.query
+        if self.documents:
+            data["documents"] = list(self.documents)
         return data
 
     @classmethod
@@ -61,6 +65,7 @@ class ToolCallTrace:
         target = data.get("target")
         missing = data.get("missing") or []
         argument_errors = data.get("argument_errors") or []
+        documents = data.get("documents") or []
         return cls(
             data["name"],
             data["ok"],
@@ -69,6 +74,7 @@ class ToolCallTrace:
             missing=tuple(str(item) for item in missing) if target in PHASES else (),
             argument_errors=tuple(str(code) for code in argument_errors),
             query=data["query"] if isinstance(data.get("query"), str) else None,
+            documents=tuple(str(doc_id) for doc_id in documents),
         )
 
 

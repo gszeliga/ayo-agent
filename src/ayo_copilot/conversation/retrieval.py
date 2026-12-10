@@ -11,6 +11,7 @@ The admin search (`POST /admin/search`) does not go through this: it shows the r
 The rules read chunk text but never log it.
 """
 
+import math
 import re
 from collections.abc import Sequence
 from dataclasses import replace
@@ -33,6 +34,15 @@ _DOT_LEADER = re.compile(r"(?:\.\s?){6,}|…{2,}")
 def pool_size(top_k: int) -> int:
     """How many results to ask the search for, to still have `top_k` after the rules."""
     return min(top_k * POOL_FACTOR, MAX_SEARCH_TOP_K)
+
+
+def per_document_limit(top_k: int, max_per_document: int, documents: int) -> int:
+    """The chunks one document may give. A search narrowed to `documents` catalog documents
+    (R7) shares `top_k` among them (5 for one, 3 each for two, 2 each for three); an open
+    search keeps R1's `max_per_document`."""
+    if documents <= 0:
+        return max_per_document
+    return math.ceil(top_k / documents)
 
 
 def is_low_content(text: str) -> bool:

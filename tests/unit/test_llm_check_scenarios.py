@@ -1,4 +1,5 @@
 import json
+import re
 from dataclasses import replace
 from uuid import uuid4
 
@@ -28,22 +29,31 @@ from ayo_copilot.llm.check.scenarios import (
     build_scenarios,
 )
 from ayo_copilot.llm.provider import check_request
-from ayo_copilot.llm.types import SystemPrompt
+from ayo_copilot.llm.types import SystemPrompt, ToolSpec
 
 SCENARIOS = build_scenarios()
 BY_ID = {s.id: s for s in SCENARIOS}
-SEARCH_SCENARIOS = ("analyse_method_search", "analyse_method_search_catalog")
+# The invented catalog's ids, read from the catalog the scenarios show (R7).
+CATALOG_IDS = tuple(re.findall(r" · id: (\S+)", str(BY_ID["analyse_method_search_catalog"].system)))
+SEARCH_SCENARIOS = (
+    "analyse_method_search",
+    "analyse_method_search_catalog",
+    "analyse_search_within_document",
+)
+# The search pair: the same turn without and with the catalog.
+SEARCH_PAIR = SEARCH_SCENARIOS[:2]
 
 
-def test_twenty_four_scenarios_with_unique_ids() -> None:
-    assert len(SCENARIOS) == 24
-    assert len(BY_ID) == 24
+def test_twenty_five_scenarios_with_unique_ids() -> None:
+    assert len(SCENARIOS) == 25
+    assert len(BY_ID) == 25
     # New scenarios go at the end: the earlier ones keep their place in reports.
-    assert [s.id for s in SCENARIOS[-4:]] == [
+    assert [s.id for s in SCENARIOS[-5:]] == [
         "analyse_method_search",
         "analyse_method_search_catalog",
         "understand_cause_as_hypothesis",
         "understand_other_problem_not_a_cause",
+        "analyse_search_within_document",
     ]
 
 
@@ -55,10 +65,22 @@ def test_phases_are_the_engines() -> None:
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s.id)
 def test_each_scenario_offers_the_engines_tools_for_its_phase(scenario: Scenario) -> None:
     """The same specs the engine sends: names, descriptions, schemas and enums (and
-    `search_knowledge` last, as the engine adds it, in the search scenarios)."""
-    searches = scenario.id in SEARCH_SCENARIOS
-    extra = (search_knowledge_tool(),) if searches else ()
+    `search_knowledge` last, as the engine adds it, in the search scenarios: with the ids of
+    the catalog shown, R7)."""
+    extra: tuple[ToolSpec, ...] = ()
+    if scenario.id in SEARCH_SCENARIOS:
+        shown = CATALOG_INTRO in scenario.system
+        extra = (search_knowledge_tool(CATALOG_IDS if shown else ()),)
     assert scenario.tools == (*tools_for_phase(scenario.phase), *extra)
+
+
+def test_the_8d_scenario_narrows_to_the_catalog_document() -> None:
+    scenario = BY_ID["analyse_search_within_document"]
+    documents = scenario.tool("search_knowledge").parameters["properties"]["documents"]
+    assert "upload-check-informe-8d" in documents["items"]["enum"]
+    assert "· id: upload-check-informe-8d" in scenario.system
+    with pytest.raises(KeyError):
+        scenario.tool("add_action")
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s.id)
@@ -190,7 +212,7 @@ def test_no_draft_prompts_left() -> None:
 
 
 def test_the_search_pair_differs_only_by_the_catalog() -> None:
-    plain, with_catalog = (BY_ID[i] for i in SEARCH_SCENARIOS)
+    plain, with_catalog = (BY_ID[i] for i in SEARCH_PAIR)
 
     assert plain.messages == with_catalog.messages
     assert plain.expectations == with_catalog.expectations
@@ -200,6 +222,9 @@ def test_the_search_pair_differs_only_by_the_catalog() -> None:
     assert CATALOG_INTRO in with_catalog.system.cached  # type: ignore[attr-defined]
     assert "FVC: Ficha de validación de causas" in with_catalog.system
     assert "FVC" in plain.messages[0].content and "FVC" not in plain.system
+    # R7: only the catalog's side can narrow a search.
+    assert "documents" not in plain.tool("search_knowledge").parameters["properties"]
+    assert "documents" in with_catalog.tool("search_knowledge").parameters["properties"]
     # A later call is rebuilt with the same options.
     assert with_catalog.system_for is not None and with_catalog.snapshot is not None
     assert with_catalog.system_for(with_catalog.snapshot) == with_catalog.system

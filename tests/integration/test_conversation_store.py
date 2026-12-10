@@ -407,6 +407,7 @@ def test_transition_target_and_missing_round_trip(db_pool: ConnectionPool) -> No
         ),
         ToolCallTrace("propose_transition", False, "invalid_arguments"),
         ToolCallTrace("propose_transition", True, target="challenge"),
+        ToolCallTrace("search_knowledge", True, query="formato 8D", documents=("upload-8d",)),
     )
     commit_turn(db_pool, turn(snapshot, tool_calls=calls))
 
@@ -429,6 +430,13 @@ def test_transition_target_and_missing_round_trip(db_pool: ConnectionPool) -> No
             "error_code": None,
             "target": "challenge",
             "missing": [],
+        },
+        {
+            "name": "search_knowledge",
+            "ok": True,
+            "error_code": None,
+            "query": "formato 8D",
+            "documents": ["upload-8d"],
         },
     ]
     assert read.trace.tool_calls == calls

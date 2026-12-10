@@ -1265,7 +1265,7 @@
         "type": "object"
       },
       "CaseToolCall": {
-        "description": "One tool call of the turn: its name and outcome, never its arguments or result, except\nthe question of a `search_knowledge` call.",
+        "description": "One tool call of the turn: its name and outcome, never its arguments or result, except\nthe question of a `search_knowledge` call and the documents it was narrowed to.",
         "properties": {
           "argument_errors": {
             "description": "Refused with `invalid_arguments`: which argument failed and on which rule, as `<argument>:<rule>` codes (a JSON Schema keyword, or `empty`), at most five; `(arguments)` when the argument is not one the tool defines. Never the values. Empty otherwise, and in traces recorded before it was stored.",
@@ -1278,6 +1278,19 @@
               "type": "string"
             },
             "title": "Argument Errors",
+            "type": "array"
+          },
+          "documents": {
+            "description": "`search_knowledge` only: the catalog documents (`doc_id`s, at most three) the search was narrowed to. Empty for a search of the whole knowledge base, for other tools, and in traces recorded before it was stored.",
+            "examples": [
+              [
+                "upload-1f2e3d4c5b6a"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Documents",
             "type": "array"
           },
           "error_code": {
@@ -1370,7 +1383,8 @@
           "target",
           "missing",
           "argument_errors",
-          "query"
+          "query",
+          "documents"
         ],
         "title": "CaseToolCall",
         "type": "object"

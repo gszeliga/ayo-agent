@@ -8,6 +8,7 @@ from ayo_copilot.config import MAX_SEARCH_TOP_K
 from ayo_copilot.conversation.retrieval import (
     POOL_FACTOR,
     is_low_content,
+    per_document_limit,
     pool_size,
     select_chunks,
 )
@@ -96,3 +97,14 @@ def test_stops_at_top_k() -> None:
     pool = [result(doc) for doc in "abcdefg"]
 
     assert len(select_chunks(pool, top_k=3, max_per_document=2)) == 3
+
+
+@pytest.mark.parametrize(
+    ("top_k", "documents", "expected"),
+    [(5, 0, 2), (5, 1, 5), (5, 2, 3), (5, 3, 2), (8, 3, 3), (1, 3, 1)],
+)
+def test_a_narrowed_search_shares_its_chunks_among_its_documents(
+    top_k: int, documents: int, expected: int
+) -> None:
+    # R7: an open search keeps R1's limit (2 here); a narrowed one splits top_k.
+    assert per_document_limit(top_k, 2, documents) == expected

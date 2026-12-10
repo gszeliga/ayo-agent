@@ -1374,7 +1374,7 @@ export interface components {
         /**
          * CaseToolCall
          * @description One tool call of the turn: its name and outcome, never its arguments or result, except
-         *     the question of a `search_knowledge` call.
+         *     the question of a `search_knowledge` call and the documents it was narrowed to.
          */
         CaseToolCall: {
             /**
@@ -1385,6 +1385,14 @@ export interface components {
              *     ]
              */
             argument_errors: string[];
+            /**
+             * Documents
+             * @description `search_knowledge` only: the catalog documents (`doc_id`s, at most three) the search was narrowed to. Empty for a search of the whole knowledge base, for other tools, and in traces recorded before it was stored.
+             * @example [
+             *       "upload-1f2e3d4c5b6a"
+             *     ]
+             */
+            documents: string[];
             /**
              * Error Code
              * @description Why it was refused (`invalid_arguments`, `criteria_not_met`, `transition_not_allowed`, ...); null when accepted.

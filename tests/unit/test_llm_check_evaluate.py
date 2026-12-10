@@ -26,6 +26,10 @@ def event(event_type: str) -> tuple[str, dict[str, Any]]:
     return ("log_event", {"event_type": event_type, "content": "hecho"})
 
 
+# The invented catalog's 8D document (R7's scenario).
+D8 = "upload-check-informe-8d"
+
+
 def recorded(field: str, value: str) -> tuple[str, dict[str, Any]]:
     return ("record_field", {"field": field, "value": value})
 
@@ -276,6 +280,47 @@ CASES: list[tuple[str, LLMResponse, tuple[str, ...]]] = [
         "understand_cause_as_hypothesis",
         calls(("log_event", {"event_type": "evidence", "content": "El film"})),
         ("schema_violation", "wrong_arguments"),  # evidence is not offered in understand
+    ),
+    # --- R7 ---
+    (
+        "analyse_search_within_document",
+        calls(("search_knowledge", {"query": "formato del informe 8D", "documents": [D8]})),
+        (),
+    ),
+    (
+        "analyse_search_within_document",
+        calls(
+            (
+                "search_knowledge",
+                {"query": "8D", "documents": ["upload-check-plan-de-acciones", D8]},
+            )
+        ),
+        (),
+    ),
+    (
+        "analyse_search_within_document",
+        calls(("search_knowledge", {"query": "formato del informe 8D"})),
+        ("wrong_arguments",),  # the whole base, not the catalog's document
+    ),
+    (
+        "analyse_search_within_document",
+        calls(("search_knowledge", {"query": "8D", "documents": ["upload-check-oee"]})),
+        ("wrong_arguments",),
+    ),
+    (
+        "analyse_search_within_document",
+        calls(("search_knowledge", {"query": "8D", "documents": ["upload-otro"]})),
+        ("schema_violation", "wrong_arguments"),  # not a catalog id
+    ),
+    (
+        "analyse_search_within_document",
+        calls(("search_knowledge", {"query": "8D de la selladora", "documents": [D8]})),
+        ("wrong_arguments",),  # case data in the query
+    ),
+    (
+        "analyse_search_within_document",
+        text_response("Sí, hay un formato de 8D."),
+        ("missing_tool",),
     ),
     # --- T26 ---
     (
