@@ -1,44 +1,51 @@
-# Manual evaluation scripts
+# Guiones de evaluación manual y demo
 
-Conversations to hold by hand with the copilot in the test chat (`/chat`), each turn with
-what to check. They complement `ayo-llm-check` (small, automatic samples on tool-calling
-discipline): a script follows one whole case through the phases and looks at what the
-check cannot, such as the reply's tone, the reference block and the case record.
+Conversaciones para mantener a mano con el copiloto en el chat de pruebas (`/chat`).
+Los guiones de pruebas dicen qué comprobar en cada turno; completan `ayo-llm-check`
+(muestras pequeñas y automáticas sobre el uso de las herramientas): un guion sigue un caso
+entero por las fases y mira lo que el check no ve, como el tono de la respuesta, el bloque
+de referencia y el registro del caso. La demo es un guion para enseñar el copiloto a otras
+personas.
 
-| Script | What it checks |
+| Guion | Para qué |
 |---|---|
-| [cards-and-catalog.md](cards-and-catalog.md) | the catalog and document cards in analyse (search before explaining a method, the card before the chunks), plus the earlier misses of manual conversations |
-| [novice-operator.md](novice-operator.md) | a night-shift operator on a phone: typos, vague words, impatience, blame; plain language, safe first steps, no hypotheses about people |
-| [novice-supervisor.md](novice-supervisor.md) | a new shift lead asked to "hacer un 8D": two problems at once, opinions as evidence, loose dates, some English; the catalog from a naive question |
+| [demo.md](demo.md) | **demo** de 10-12 minutos: un jefe de turno novato, una reclamación y un 8D; qué escribir, qué enseñar en pantalla y qué hacer si algo se tuerce |
+| [novice-supervisor.md](novice-supervisor.md) | el caso de la demo con todas las comprobaciones: dos problemas a la vez, opiniones como datos, fechas a ojo, algo de inglés; el catálogo y la búsqueda limitada a los documentos del 8D |
+| [cards-and-catalog.md](cards-and-catalog.md) | un caso entero hasta las acciones: el catálogo y las fichas en Analizar (buscar antes de explicar un método, la ficha antes de los fragmentos, el título cuando se pide material) y los fallos de conversaciones anteriores |
+| [novice-operator.md](novice-operator.md) | un operario del turno de noche desde el móvil: faltas, palabras vagas, prisa, culpas; lenguaje llano, primeros pasos seguros, nada de hipótesis sobre personas |
 
-## Running one
+## Cómo se pasa uno
 
-Every turn makes **real, billed model calls** (and Voyage query embeddings when the phase
-retrieves): ask before running one, with a rough call count and cost. Use the Neon dev
-branch, never production.
+Cada turno hace **llamadas reales y de pago** al modelo (y consultas a Voyage cuando la
+fase busca en la base): pide permiso antes de pasar uno, con una estimación de llamadas y
+coste. Usa la rama dev de Neon, nunca producción.
 
 ```sh
-uv run ayo-copilot            # the API
-cd ui && pnpm dev             # the UI: http://localhost:5173/chat
-uv run ayo-transcript <SESSION_ID>   # afterwards: the transcript in eval/conversations/ (git-ignored)
+uv run ayo-copilot            # la API
+cd ui && pnpm dev             # la interfaz: http://localhost:5173/chat
+uv run ayo-transcript <SESSION_ID>   # después: la transcripción en eval/conversations/ (fuera de git)
 ```
 
-Mark each check, note the turn, and look at the case inspector's Trace tab for the tool
-calls, the search queries and the reference block. Findings go in the active milestone's
-progress file; a new model mistake may deserve an `ayo-llm-check` scenario.
+Marca cada comprobación, apunta el turno y mira la pestaña **Traza** del inspector: las
+llamadas a herramientas, las consultas (con «en:» si se limitaron a documentos del
+catálogo) y lo recuperado. Los hallazgos van al fichero de progreso del hito activo; un
+fallo nuevo del modelo puede merecer un escenario de `ayo-llm-check`.
 
-## Writing one
+## Cómo se escribe uno
 
-- The case is invented, in Spanish, like the users; never customer content.
-- Vary the persona: expertise (an expert, a novice), tone (formal, casual, impatient),
-  the device (a phone means short messages and typos). Type a novice's messages as
-  written, typos included.
-- Mark a check that no prompt rule states yet as **(new)**: a miss there is a product
-  question, not a regression.
-- No document titles or source keys from a tenant's knowledge base (they are customer
-  data): describe a document by kind ("an 8D report from the catalog") and compare with
-  the catalog in the Trace tab.
-- Relative dates: give the example run's date and the dates it expects, so a later run
-  can shift them.
-- Say what the script needs in `.env` (model, `RETRIEVAL_*`) and the prompts version it
-  was written for.
+- En español, también las notas y las comprobaciones (decisión del usuario, 2026-12-10).
+- El caso es inventado, como los de los usuarios; nunca contenido de clientes.
+- Varía el personaje: experiencia (un experto, un novato), tono (formal, informal, con
+  prisa), dispositivo (un móvil son mensajes cortos y faltas). Los mensajes de un novato
+  se escriben tal cual, con sus faltas.
+- Marca como **(nueva)** una comprobación que ninguna regla del prompt recoge todavía: un
+  fallo ahí es una pregunta de producto, no una regresión.
+- Ni títulos de documentos ni nombres de archivo de la base de una organización (son
+  datos del cliente): describe el documento por su tipo («la plantilla del informe 8D
+  del catálogo») y compáralo con el catálogo en la pestaña Traza.
+- Fechas relativas: una tabla con lo que dice el usuario, qué día es respecto al día de
+  la prueba (D) y un ejemplo, para que cualquier pasada las calcule.
+- Di qué necesita el guion en `.env` (modelo, `RETRIEVAL_*`) y la versión de los prompts
+  para la que está escrito.
+- Los fallos que motivaron una comprobación van al final, en «Cambios», no en cada
+  comprobación.

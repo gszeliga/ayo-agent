@@ -132,7 +132,7 @@ src/ayo_copilot/   the app: API (app.py, routers/, schemas.py, errors.py), setti
 migrations/        Alembic migrations
 scripts/           dev_db.sh, db_shell.sh, export_openapi.py, seed_demo_cases.py, compare_search.py
 docs/              the topic docs above, openapi.json, decisions/ (architecture decision records)
-eval/scripts/      manual evaluation scripts for the copilot (other eval/ folders are git-ignored)
+eval/scripts/      manual evaluation scripts and a demo, in Spanish (other eval/ folders are git-ignored)
 tests/             unit/, api/, integration/, live/, fixtures/ (Spanish Markdown)
 ui/                the admin UI
 ```

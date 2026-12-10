@@ -38,8 +38,10 @@ working rules, update this file in that step's commit.
   lines show them; decision 20, `draft-20`, 25 scenarios). R7b done (the Trace tab shows a
   search's documents). R7 checked live (2026-12-10: the model narrowed the 8D search to
   both 8D documents itself). T27 done (the material named, not offered, when the user asks
-  for it; `draft-21`, 26 scenarios). **Next: the new scenarios' check run (billed, ~$0.02);
-  the 8D question again on `draft-21`; the manual scripts on `draft-21`
+  for it; `draft-21`, 26 scenarios); its check run: 5/5 on both models. The manual scripts
+  are in Spanish and current for `draft-21`, with a demo (`eval/scripts/demo.md`,
+  2026-12-10). **Next: a rehearsal of the demo on `draft-21` (billed, ~$0.015); the
+  manual scripts on `draft-21`
   (billed; the user's run on `draft-15` is the baseline); R4c's check run (billed) when the user says. Planned: Q1, a corpus quality report
   (duplicates, noise, PII; reads only, free); R6b, local reranking, and C1, chunking strategies,
   after R6a's relabelling; R7, a document filter on
@@ -295,7 +297,7 @@ docs/                  topic docs: knowledge-base, search, copilot, configuratio
 eval/llm/              ayo-llm-check reports (git-ignored) and example-report.json (scripted)
 eval/conversations/    transcripts (git-ignored: they hold conversation content)
 eval/retrieval/        compare_search.py's labelled queries and reports (git-ignored: they name documents)
-eval/scripts/          manual evaluation scripts for the copilot (tracked: invented cases, no document names)
+eval/scripts/          manual evaluation scripts and a demo script (demo.md), in Spanish (tracked: invented cases, no document names)
 tests/{unit,api,integration,live}/, tests/fixtures/ (Spanish Markdown)
 ui/                    admin UI: React + Vite + TS, Tailwind v4 + shadcn/ui; layout in ui/README.md
   src/i18n/            i18next set-up and the catalogs, locales/{en,es}/<area>.ts (typed keys)

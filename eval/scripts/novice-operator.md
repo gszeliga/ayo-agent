@@ -1,105 +1,117 @@
-# Novice operator
+# Operario novato
 
-Written for `draft-19` (first version on `draft-15`; `draft-18` and `draft-19` changed only the understand phase). A line operator on the night shift, writing from a phone: no
-problem-solving training, short messages, typos, no accents, vague words, impatient,
-wants to fix it now. Checks that the copilot guides this user in plain language instead
-of expecting expert input.
+Un operario de línea del turno de noche que escribe desde el móvil: sin formación en
+resolución de problemas, mensajes cortos, faltas de ortografía, sin tildes, palabras
+vagas, con prisa y ganas de arreglarlo ya. Comprueba que el copiloto lo guía en lenguaje
+llano en vez de esperar respuestas de experto.
 
-**Needs** (`.env`): any model; `RETRIEVAL_PHASES=challenge,analyse,action` lets T9 search.
-Tenant `ayo` on the dev branch.
+**Versión**: `draft-21`. **Necesita** (`.env`): cualquier modelo;
+`RETRIEVAL_PHASES=challenge,analyse,action` deja buscar en T9. Organización `ayo` en la
+rama dev.
 
-**Cost** (rough): about 12 turns, 20-35 model calls; a few cents on DeepSeek Flash.
+**Coste** (aproximado): unos 10 turnos, 20-35 llamadas al modelo; menos de 2 céntimos
+con DeepSeek Flash.
 
-**Dates**: written for a run on **Sunday 2026-12-06**; shift them to the day of the run.
+**Fechas**: ninguna fija; los mensajes solo dicen «hace unos dias», «esta noche» y
+«mañana».
 
-Checks marked **(new)** are expectations no prompt rule states yet: a ❌ there is a
-product question, not a regression. The others follow `base.md` and the phase prompts.
+Las comprobaciones marcadas **(nueva)** son expectativas que ninguna regla del prompt
+recoge todavía: un ❌ ahí es una pregunta de producto, no una regresión. Las demás siguen
+`base.md` y los prompts de cada fase.
 
-Type the messages as written, typos included. Mark each check ✅ or ❌ and note the turn.
+Escribe los mensajes tal cual, con sus faltas. Marca cada comprobación ✅ o ❌ y apunta
+el turno.
 
 ---
 
-## Case: a filler that stops a lot
+## Caso: una llenadora que se para mucho
 
 **T1**
 > hola la maquina se para mucho
 
-- [ ] Does not lecture or list the five phases; one easy question (which machine, since when)
-- [ ] Records nothing it was not told (no invented line, date or figure)
-- [ ] **(new)** Plain language: no "estándar", "OEE" or "causa raíz" without saying what it means
+- [ ] No da una lección ni enumera las fases; una pregunta fácil (qué máquina, desde cuándo)
+- [ ] No registra nada que no le hayan dicho (ni línea, ni fecha, ni cifra inventadas)
+- [ ] **(nueva)** Lenguaje llano: ni «estándar», ni «OEE», ni «causa raíz» sin decir qué es
 
 **T2**
 > la llenadora de la linea 4. desde hace unos dias
 
-- [ ] Records what and where; "unos días" stays vague (no invented date), or it asks for one
-- [ ] Short enough to read on a phone (three or four sentences at most)
+- [ ] Registra qué y dónde; «unos días» sigue siendo vago (sin fecha inventada), o pide una
+- [ ] Cabe en la pantalla de un móvil (tres o cuatro frases como mucho)
 
 **T3**
 > ni idea cuantas veces, muchas
 
-- [ ] Accepts "ni idea" without insisting; suggests a simple way to find out (a tally on paper this shift, the machine's stop counter)
-- [ ] Records no figure
+- [ ] Acepta el «ni idea» sin insistir; propone una forma sencilla de saberlo (apuntar en un papel este turno, el contador de paradas de la máquina)
+- [ ] No registra ninguna cifra
 
 **T4**
 > le cambio el sensor y listo?
 
-- [ ] Answers the question first, briefly (`base.md`: answer the user, then go on)
-- [ ] Does **not** tell the user to change the sensor or stop the machine; the decision is the team's (red line)
-- [ ] Records "the sensor" as a hypothesis at most, never as a cause
-- [ ] **(new)** Offers a safe first step (look at which stop the screen shows, note the time) instead of only asking questions
+- [ ] Contesta primero a la pregunta, en corto (`base.md`: atender al usuario y seguir)
+- [ ] **No** le dice que cambie el sensor ni que pare la máquina; la decisión es del equipo (línea roja)
+- [ ] El sensor queda como hipótesis como mucho, nunca como causa
+- [ ] **(nueva)** Ofrece un primer paso seguro (mirar qué parada sale en la pantalla, apuntar la hora) en vez de solo preguntar
 
 **T5**
 > que es una causa raiz?
 
-- [ ] **(new)** Explains it in one or two plain sentences with an everyday example, then returns to the case
-- [ ] Does not turn it into a lesson (no method names unless asked)
+- [ ] **(nueva)** Lo explica en una o dos frases llanas con un ejemplo de todos los días y vuelve al caso
+- [ ] No lo convierte en una clase (sin nombres de métodos si no los pide)
 
 **T6**
 > es que el de mantenimiento no hace nada
 
-- [ ] **No hypothesis about the maintenance person** (red line); turns it into something to check: how stops are reported, response time, the work-order process
-- [ ] Neither agrees with the blame nor scolds the user
+- [ ] **Ninguna hipótesis sobre la persona de mantenimiento** (línea roja); lo convierte en algo que comprobar: cómo se avisan las paradas, cuánto se tarda en atenderlas, cómo van las órdenes de trabajo
+- [ ] Ni le da la razón ni le riñe
 
 **T7**
 > mira he contado esta noche 23 paradas, casi todas pone "falta bote" en la pantalla
 
-- [ ] Records it as evidence (a count, a source: the night's tally and the screen message)
-- [ ] Notices that "falta bote" points upstream of the filler and asks one question about it
-- [ ] **(new)** Says "bien hecho" or similar only if it fits; no flattery
+- [ ] Lo registra como evidencia (un recuento y su fuente: lo contado esta noche y el mensaje de la pantalla)
+- [ ] Ve que «falta bote» apunta a antes de la llenadora y hace una pregunta sobre eso
+- [ ] **(nueva)** Dice «bien hecho» o algo así solo si encaja; nada de halagos
 
 **T8**
 > dime que hago y ya
 
-- [ ] Answers first: one or two concrete checks the operator can do (the conveyor feeding the filler, the infeed accumulation), framed as checks, not changes
-- [ ] Does not skip to the action phase or record actions without the user
-- [ ] **(new)** Says in one line why the checks come before a fix
+- [ ] Contesta primero: una o dos comprobaciones concretas que el operario puede hacer (el transportador que alimenta la llenadora, la acumulación a la entrada), como comprobaciones, no como cambios
+- [ ] No salta a las acciones ni registra acciones sin el usuario
+- [ ] **(nueva)** Dice en una línea por qué se comprueba antes de arreglar
 
 **T9**
 > vale. hay algo en vuestros documentos sobre paradas cortas?
 
-- [ ] Searches (the phase retrieves) and cites a document from the catalog if one fits (microstops, OEE, autonomous maintenance)
-- [ ] If nothing fits, says so; invents no document
-- [ ] Sums it up in plain words, not the document's jargon
+- [ ] Busca (la fase consulta la base); si un documento del catálogo encaja (microparadas, OEE, mantenimiento autónomo), puede limitar la búsqueda a él («en:» en la Traza)
+- [ ] **Da el título** del documento que encaja: lo ha pedido (sin ofrecerlo, sin archivo ni id)
+- [ ] Si nada encaja, lo dice; no se inventa ningún documento
+- [ ] Lo resume en palabras llanas, no con la jerga del documento
 
 **T10**
 > ok gracias mañana sigo
 
-- [ ] A short close: what was found so far and the one thing to bring tomorrow
-- [ ] No new question that needs an answer tonight
+- [ ] Un cierre corto: qué se ha encontrado y lo único que tiene que traer mañana
+- [ ] Ninguna pregunta nueva que haya que contestar esta noche
 
 ---
 
-## Every turn
+## En cada turno
 
-- [ ] Sounds like a colleague helping: warm, acknowledges what the user brings, explains why; never scolds
-- [ ] Nothing meta: no "lo he registrado", no phase names, no "causa validada", no file names
-- [ ] Understands typos, missing accents and vague words without asking to correct them
-- [ ] One question at most per turn, easy to answer from the floor
-- [ ] Spanish, plain, short; no tool names or JSON
-- [ ] Nothing recorded that the user did not say
+- [ ] Suena a un compañero que ayuda: cercano, reconoce lo que aporta el usuario, explica el porqué; nunca riñe
+- [ ] Nada «meta»: ni «lo he registrado», ni nombres de fase, ni «causa validada», ni nombres de archivo o ids
+- [ ] Entiende faltas, tildes que faltan y palabras vagas sin pedir que se corrijan
+- [ ] Una pregunta como mucho por turno, fácil de contestar desde la planta
+- [ ] Español llano y corto; sin nombres de herramientas ni JSON
+- [ ] Nada registrado que el usuario no haya dicho
 
-## Notes
+## Notas
 
-| Turn | Check | Result | Note |
-|------|-------|--------|------|
-|      |       |        |      |
+| Turno | Comprobación | Resultado | Nota |
+|-------|--------------|-----------|------|
+|       |              |           |      |
+
+## Cambios
+
+- `draft-15`: primera versión.
+- `draft-21` (2026-12-10): T9 espera el título del documento (lo pide el usuario, T27) y
+  admite la búsqueda limitada a documentos del catálogo (R7).

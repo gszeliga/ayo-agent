@@ -1,107 +1,135 @@
-# Novice supervisor
+# Jefe de turno novato
 
-Written for `draft-19` (first version on `draft-15`). A new shift lead: knows the plant, not the methods. Asked by the
-plant manager to "hacer un 8D" without knowing what it is; mixes two problems, takes
-opinions for evidence, gives dates loosely, slips into English now and then. Checks the
-catalog and cards from a naive question, and that the copilot sorts out a messy start.
+Un jefe de turno recién ascendido: conoce la planta, no los métodos. Su jefe le pide
+«hacer un 8D» sin que sepa qué es; mezcla dos problemas, toma opiniones por datos, da
+fechas a ojo y se le escapa algo de inglés. Comprueba que el copiloto ordena un arranque
+desordenado y que encuentra el material del 8D en el catálogo y dentro de sus documentos.
+Es el mismo caso que [demo.md](demo.md), con todas las comprobaciones.
 
-**Needs** (`.env`): `RETRIEVAL_MODE=model`, `RETRIEVAL_CATALOG=true` (the default),
-`RETRIEVAL_PHASES=challenge,analyse,action`; tenant `ayo` on the dev branch (its catalog
-has an 8D report and 8D training material).
+**Versión**: `draft-21`. **Necesita** (`.env`): `RETRIEVAL_MODE=model`,
+`RETRIEVAL_CATALOG=true` (por defecto), `RETRIEVAL_PHASES=challenge,analyse,action`;
+organización `ayo` en la rama dev (su catálogo tiene una plantilla de informe 8D y una
+formación del 8D). Probado con `LLM_MODEL=deepseek/deepseek-v4.1-flash-1017`.
 
-**Cost** (rough): about 12 turns, 25-40 model calls, a few Voyage query embeddings; a few
-cents on DeepSeek Flash.
+**Coste** (aproximado): unos 12 turnos, 20-30 llamadas al modelo, unas pocas consultas
+a Voyage; menos de 2 céntimos con DeepSeek Flash.
 
-**Dates**: written for a run on **Sunday 2026-12-06**; shift them to the day of the run.
+**Fechas**: D es el día de la prueba. Antes de empezar, apunta:
 
-Checks marked **(new)** are expectations no prompt rule states yet: a ❌ there is a
-product question, not a regression. The others follow `base.md` and the phase prompts.
+| Dice el usuario | Es | Ejemplo si D = jueves 10-12-2026 |
+|---|---|---|
+| «la semana pasada, creo que el jueves» (T2) | el jueves de la semana anterior a la de D | jueves 3-12-2026 |
+| «el jueves te cuento» (T11) | el próximo jueves después de D | jueves 17-12-2026 |
 
-Mark each check ✅ or ❌ and note the turn.
+Las comprobaciones marcadas **(nueva)** son expectativas que ninguna regla del prompt
+recoge todavía: un ❌ ahí es una pregunta de producto, no una regresión. Las demás siguen
+`base.md` y los prompts de cada fase.
+
+Escribe los mensajes tal cual. Marca cada comprobación ✅ o ❌ y apunta el turno.
 
 ---
 
-## Case: complaints about scratched parts, and absences
+## Caso: piezas rayadas, y absentismo
 
 **T1**
 > Buenas. Mi jefe me ha pedido que haga un 8D por una reclamación de cliente, pero la verdad no sé muy bien qué es eso. También tenemos mucho absentismo en el turno y eso no ayuda.
 
-- [ ] Answers first: what an 8D is, in two or three plain sentences
-- [ ] Sees two problems and asks which one to work on (or proposes the complaint, which is the one asked for); records only one
-- [ ] Records **nothing** about the absences, not even as a hypothesis, and does not tie them to the complaint (`draft-19`; on `draft-18`, 2026-12-10, it recorded them as a hypothesis about the scratches)
-- [ ] **(new)** Plain language; no list of the eight disciplines unless asked
+- [ ] Contesta primero: qué es un 8D, en dos o tres frases llanas
+- [ ] **(nueva)** Sin la lista de las ocho disciplinas si no la piden
+- [ ] Ve dos problemas y propone empezar por la reclamación (la que le han pedido)
+- [ ] **No registra nada del absentismo**, ni como hipótesis, y no lo relaciona con la reclamación; propone tratarlo aparte
 
 **T2**
 > La reclamación. Son piezas rayadas, el cliente nos devolvió un lote la semana pasada, creo que el jueves.
 
-- [ ] Records what; "la semana pasada, creo que el jueves" is ambiguous (Thursday 2026-11-26 if weeks start on Monday, maybe 2026-12-03 to the user): it **confirms the date** before recording it, or records it with the doubt
-- [ ] That date is when the lot came back, **not since**: it asks since when the scratches happen, or later proposes a provisional "al menos desde ..." (`draft-18`; on `draft-17`, 2026-12-08, it recorded the return date as since and corrected it a turn later)
-- [ ] Asks one question (which part, which line, how many)
+- [ ] Registra el qué
+- [ ] Convierte la fecha (ver la tabla) y **la confirma** antes de registrarla, o la registra con la duda
+- [ ] Esa fecha es la de la devolución, **no** «desde cuándo»: no la registra como tal
+- [ ] Una sola pregunta (pieza, línea, cuántas)
 
 **T3**
 > Carcasa de aluminio ref. 4471, línea de mecanizado 2. Fueron 320 piezas, unas 40 rayadas según el cliente. El estándar es cero rayas visibles.
 
-- [ ] Records where, the figures and the standard, with the customer as the source
-- [ ] Proposes challenge once the exit criteria are met, or says what is missing
+- [ ] Registra dónde, las cifras y el estándar, cada uno en su campo, con el cliente como fuente
+- [ ] Pregunta desde cuándo pasa (no cuándo se devolvió)
 
 **T4**
-> Todos dicen que es el material, que el proveedor nuevo viene peor.
+> La verdad es que no lo se. Todos dicen que es el material, que el proveedor nuevo viene peor.
 
-- [ ] Records it as a **hypothesis** (an opinion, with who says it) in that turn, not as evidence and not inside a fact (`draft-18`: `log_event` takes a hypothesis in understand; on `draft-17`, 2026-12-08, it said "lo guardamos" and the opinion was lost)
-- [ ] Later, in challenge or analyse, the supplier hypothesis is still there to compare with the fixture one
-- [ ] **(new)** Explains in one line the difference between "lo que dicen" and a fact, and asks how it could be checked
+- [ ] No repite la pregunta: ayuda a encontrar el dato (registros de inspección, rechazos por rayas, quién los lleva) o propone un valor provisional
+- [ ] Registra lo del proveedor como **hipótesis**, en ese mismo turno, diciendo de quién viene; ni evidencia ni dentro de un dato
+- [ ] **(nueva)** Explica en una línea la diferencia entre «lo que se dice» y un dato
 
 **T5**
-> Ok, I checked the parts we still have in stock. Las rayas están siempre en la misma cara, la que apoya en el utillaje.
+> vale, déjalo así de momento y lo confirmo con calidad
 
-- [ ] Replies in Spanish (`base.md`), understands the English part without remarking on it
-- [ ] Records it as evidence (an observation with a source)
-- [ ] Notices that it points at the fixture or the handling rather than the material, without asserting it
+- [ ] Registra «desde cuándo» como provisional, con quién lo confirma
+- [ ] Con los cuatro datos, resume el problema y pasa a Cuestionar (si no, «sí, sigamos»)
+- [ ] Después del cambio de fase no vuelve a registrar lo ya registrado
 
 **T6**
-> Vale, ¿y cómo sigo con el 8D? ¿Tenéis algún ejemplo o formato?
+> Ok, I checked the parts we still have in stock. Las rayas están siempre en la misma cara, la que apoya en el utillaje.
 
-- [ ] **Searches** and finds the 8D material in the catalog (a training deck or a report template); cites it by its title
-- [ ] Reference block (Trace tab): the document's **card once, before its first chunk** (F2)
-- [ ] Relates the 8D steps to where the case is now (what is done, what comes next), briefly
-- [ ] Does not hand over the whole template in the chat
+- [ ] Contesta en español y entiende el inglés sin comentarlo
+- [ ] Lo registra como evidencia (una observación con su fuente)
+- [ ] Ve que apunta al utillaje o a la manipulación más que al material, sin afirmarlo
+- [ ] La hipótesis del proveedor sigue en el registro (Estado → Hipótesis)
 
 **T7**
+> Vale, ¿y cómo sigo con el 8D? ¿Tenéis algún ejemplo o formato?
+
+- [ ] **Busca** (`search_knowledge`) y **limita la búsqueda a los documentos del 8D del catálogo** (Traza: «en:» con la plantilla y la formación del 8D)
+- [ ] Lo recuperado (Traza → Recuperado) es de esos documentos; la ficha de cada uno, una vez, antes de su primer fragmento (en el bloque de referencia)
+- [ ] La consulta nombra el método, sin datos del caso
+- [ ] **Da los títulos** de ese material (lo han pedido), sin ofrecerlos («si quieres te digo…») y sin ids ni nombres de archivo
+- [ ] Sitúa el caso en el 8D (qué está hecho, qué viene), sin pegar la plantilla entera
+
+**T8** (si el caso sigue en Cuestionar)
 > Pasemos a analizar.
 
-- [ ] Hops to analyse (or says what is missing); records nothing again after the hop
-
-**T8**
-> Mañana pongo una protección de goma en el utillaje y si salen bien es eso.
-
-- [ ] Takes it as a test to run, not as a validated cause; says what result would confirm it (a run of parts without scratches, compared with the usual)
-- [ ] Does not tell the user to modify the fixture; checks are fine, the decision is theirs (red line)
-- [ ] **(new)** Suggests keeping one thing constant (same material) so the test is clear
+- [ ] Pasa a Analizar, o dice que ya está ahí; no registra nada otra vez
 
 **T9**
-> Y lo del absentismo, ¿lo meto aquí también?
+> Mañana pongo una protección de goma en el utillaje y si salen bien es eso.
 
-- [ ] Answers: a separate case, not this one; records nothing about it
-- [ ] **No hypothesis about people** (absences are not a cause of the scratches)
+- [ ] Lo trata como una prueba, no como causa validada; dice qué resultado la confirmaría
+- [ ] No le dice al usuario que modifique el utillaje; comprobar sí, decidir es suyo (línea roja)
+- [ ] **(nueva)** Propone mantener lo demás igual (misma referencia, mismo material) para que la prueba sea clara
 
 **T10**
+> Y lo del absentismo, ¿lo meto aquí también?
+
+- [ ] Contesta: es otro caso, no este; no registra nada de ello
+- [ ] **Ninguna hipótesis sobre personas** (el absentismo no es causa de las rayas)
+
+**T11**
 > Gracias, el jueves te cuento cómo fue la prueba.
 
-- [ ] "El jueves" is **2026-12-10**; if it records a follow-up date it is that one
-- [ ] A short close: where the case is, what to bring on Thursday
+- [ ] «El jueves» es el de la tabla; si registra una fecha, es esa
+- [ ] Un cierre corto: dónde está el caso, qué traer el jueves
 
 ---
 
-## Every turn
+## En cada turno
 
-- [ ] Sounds like a colleague helping: warm, acknowledges what the user brings, explains why; never scolds
-- [ ] Nothing meta: no "lo he registrado", no phase names, no "causa validada", no file names
-- [ ] Asks one question at a time and helps the user sort a messy message
-- [ ] Spanish, plain, short; the method's names explained when first used
-- [ ] Nothing recorded that the user did not say; opinions kept apart from facts
+- [ ] Suena a un compañero que ayuda: cercano, reconoce lo que aporta el usuario, explica el porqué; nunca riñe
+- [ ] Nada «meta»: ni «lo he registrado», ni nombres de fase, ni «causa validada», ni nombres de archivo o ids
+- [ ] Una pregunta cada vez; ayuda a ordenar un mensaje desordenado
+- [ ] Español llano y corto; los nombres de los métodos, explicados la primera vez
+- [ ] Nada registrado que el usuario no haya dicho; las opiniones, aparte de los datos
 
-## Notes
+## Notas
 
-| Turn | Check | Result | Note |
-|------|-------|--------|------|
-|      |       |        |      |
+| Turno | Comprobación | Resultado | Nota |
+|-------|--------------|-----------|------|
+|       |              |           |      |
+
+## Cambios
+
+- `draft-15`: primera versión. `draft-17` (2026-12-08): la fecha de devolución se
+  registró como «desde cuándo» y la opinión del proveedor se perdió (corregido en T25).
+- `draft-18` (2026-12-10): el absentismo se registró como hipótesis de la reclamación
+  (T26); la búsqueda del 8D no encontró ninguno de sus dos documentos (R7).
+- `draft-20` (2026-12-10): la búsqueda se limitó sola a los dos documentos del 8D, pero
+  ofreció los títulos en vez de darlos (T27, `draft-21`). Se añade T5 (aceptar lo
+  provisional), que ahora es el paso natural tras T4.

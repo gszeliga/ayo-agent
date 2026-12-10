@@ -1114,3 +1114,17 @@ Tests: the reminder's wording, the scenario's prompt and verdicts, counts. No bi
 for both models: the absences not recorded (T26), the 8D search narrowed to the catalog's
 8D document (R7), the title given when material is asked for (T27). Report
 `eval/llm/20261210T111236Z.json` (git-ignored).
+
+### 2026-12-10 — The manual scripts polished for a demo, in Spanish (the user's ask)
+The user wants to demo the copilot; everything in `eval/scripts/` is now in Spanish (the
+user's decision: notes and checks too). New `demo.md`: a 10-12 minute walkthrough of the
+novice-supervisor case (setup, the date table, the trap of asking for the 8D format in
+understand, 11 messages with what usually happens and what to show in Estado and Traza,
+recovery lines). The three test scripts: `draft-21`; dates as a table relative to the
+run day (D) instead of a fixed Sunday; the history notes moved to a "Cambios" section.
+novice-supervisor follows the flow seen today (a new T5 accepting the provisional start;
+T7, the 8D format, expects the search narrowed to the 8D documents and their titles
+given; T8, "Pasemos a analizar", only if still in challenge). cards-and-catalog T6/T7 and
+novice-operator T9 check R7's narrowing and T27's title. `eval/scripts/README.md`
+translated, with the demo and the conventions (Spanish, the date table, "Cambios"). No
+code, no billed call; a rehearsal on `draft-21` (~$0.015) when the user says.

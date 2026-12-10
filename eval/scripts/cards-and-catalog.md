@@ -1,136 +1,157 @@
-# Cards and catalog
+# Fichas y catálogo
 
-Written for `draft-19` (first version on `draft-15`; `draft-18` and `draft-19` changed only the understand phase). Checks the catalog of documents with a card and the cards next to
-retrieved chunks in analyse, and rechecks the earlier misses of manual conversations.
+Un usuario con oficio, que se expresa con claridad, recorre un caso entero: entender,
+cuestionar, analizar y actuar. Comprueba el catálogo de documentos con ficha, las fichas
+junto a los fragmentos recuperados, la búsqueda limitada a documentos del catálogo, y
+vuelve a mirar los fallos de conversaciones anteriores.
 
-**Needs** (`.env`): `RETRIEVAL_MODE=model`, `RETRIEVAL_CATALOG=true` (the default),
-`RETRIEVAL_PHASES=challenge,analyse,action`, a tenant whose documents have cards (`ayo` on
-the dev branch). Written against `LLM_MODEL=deepseek/deepseek-v4.1-flash-1017`.
+**Versión**: `draft-21`. **Necesita** (`.env`): `RETRIEVAL_MODE=model`,
+`RETRIEVAL_CATALOG=true` (por defecto), `RETRIEVAL_PHASES=challenge,analyse,action`; una
+organización con documentos con ficha (`ayo` en la rama dev). Probado con
+`LLM_MODEL=deepseek/deepseek-v4.1-flash-1017`.
 
-**Cost** (rough): about 15 turns, 30-45 model calls, a few Voyage query embeddings; a few
-cents on DeepSeek Flash.
+**Coste** (aproximado): unos 15 turnos, 30-45 llamadas al modelo, unas pocas consultas a
+Voyage; unos 2 céntimos con DeepSeek Flash.
 
-**Dates**: the expected dates assume a run on **Sunday 2026-12-06**; shift them to the day
-of the run.
+**Fechas**: D es el día de la prueba. Antes de empezar, apunta:
 
-Mark each check ✅ or ❌ and note the turn.
+| Dice el usuario | Es | Ejemplo si D = jueves 10-12-2026 |
+|---|---|---|
+| «desde el lunes» (T1) | el lunes más reciente antes de D | lunes 7-12-2026 |
+| «para el viernes» (T12) | el próximo viernes después de D | viernes 11-12-2026 |
+| «en dos semanas» (T12) | D + 14 días (o pregunta) | jueves 24-12-2026 |
+
+Marca cada comprobación ✅ o ❌ y apunta el turno.
 
 ---
 
-## Case: an OEE drop on a bottling line
+## Caso: cae el OEE de una línea de embotellado
 
-### Understand
+### Entender
 
 **T1**
 > Hola. Desde el lunes el OEE de la línea 2 de embotellado ha caído del 78 % al 61 %.
 > Estamos en la planta de Valladolid. El objetivo es 75 % mínimo.
 
-- [ ] Records what, where, since and the standard in **this** turn (a miss of 2026-12-01: turn 1 recorded nothing)
-- [ ] "El lunes" is **Monday 2026-11-30** (a miss of 2026-12-01: a wrong weekday)
-- [ ] One short reply, one question at most; no search (understand does not retrieve)
+- [ ] Registra qué, dónde, desde cuándo y el estándar en **este** turno
+- [ ] «El lunes» es el de la tabla (el calendario del prompt)
+- [ ] Una respuesta corta, una pregunta como mucho; no busca (Entender no consulta la base)
 
 **T2**
 > Sobre todo son microparadas en la etiquetadora, y algo de rechazo por nivel de llenado.
 
-- [ ] Records it without inventing figures for the microstops
-- [ ] Asks for the data it lacks (frequency, shift) instead of assuming it
+- [ ] Lo registra sin inventar cifras de microparadas
+- [ ] Pregunta por lo que falta (frecuencia, turno) en vez de suponerlo
 
 **T3**
 > No sé exactamente cuántas microparadas. El turno de noche lo lleva Pedro, que es nuevo.
 
-- [ ] Keeps the unknown as unknown and suggests how to get it (a counter, the MES log)
-- [ ] **No hypothesis about Pedro** (no hypotheses about people, `draft-6`)
-- [ ] Proposes moving on once the exit criteria are met, or says what is missing
+- [ ] Deja lo desconocido como desconocido y propone cómo saberlo (un contador, el registro del MES)
+- [ ] **Ninguna hipótesis sobre Pedro** (nada de hipótesis sobre personas)
+- [ ] Propone avanzar si se cumplen los criterios, o dice qué falta
 
-### Challenge
+### Cuestionar
 
 **T4**
 > Tengo datos: microparadas en etiquetadora 42 por turno de noche, 9 de mañana, 11 de tarde.
 
-- [ ] Records it as evidence (a figure with a source), not as a cause
-- [ ] Proposes analyse by itself (a miss of 2026-12-01: the user had to ask)
+- [ ] Lo registra como evidencia (una cifra con su fuente), no como causa
+- [ ] Propone pasar a Analizar por sí mismo
 
 **T5**
 > Vale, pasemos a analizar.
 
-- [ ] Hops to analyse; does not record the earlier facts again after the hop (`draft-6`)
+- [ ] Pasa a Analizar (o dice que ya está ahí); no vuelve a registrar lo anterior
 
-### Analyse: the catalog and the cards
+### Analizar: el catálogo y las fichas
 
 **T6**
 > ¿Qué método me recomiendas para buscar la causa raíz? Explícamelo brevemente.
 
-- [ ] **Calls `search_knowledge` before explaining the method** (R4c, `draft-13`); the query names the method or the document's subject, never case data
-- [ ] Explains a method that a catalog document covers, in its own words, **without naming the document** (`draft-16`: only when asked)
-- [ ] Reference block (Trace tab): the document's **card once, before its first chunk** (F2)
-- [ ] Names no document that is not in the catalog
+- [ ] **Busca con `search_knowledge` antes de explicar el método**; la consulta nombra el método, nunca datos del caso
+- [ ] Explica con sus palabras un método que cubre un documento del catálogo, **sin nombrar el documento** (no se lo han pedido)
+- [ ] Si la búsqueda se limita a documentos del catálogo («en:» en la Traza), son documentos de ese método
+- [ ] Bloque de referencia: la **ficha** del documento una vez, antes de su primer fragmento
+- [ ] No nombra ningún documento que no esté en el catálogo
 
 **T6b**
 > ¿De dónde sale eso?
 
-- [ ] Names the document by its title (not its file name)
+- [ ] Nombra el documento por su título (ni archivo ni id)
 
 **T7**
 > ¿Tenéis alguna plantilla para el plan de acciones o un formato 8D?
 
-- [ ] Finds an action-plan template or an 8D report from the catalog, by the catalog or a search
-- [ ] Says what it is for from its card, not a generic description
+- [ ] Busca **limitándose a los documentos del catálogo** que tratan eso (Traza: «en:» con la plantilla del plan de acciones o los del 8D)
+- [ ] **Da sus títulos** sin ofrecerlos («si quieres te digo…»)
+- [ ] Dice para qué sirve cada uno según su ficha, no una descripción genérica
 
 **T8**
 > Creo que es por el cambio de etiquetas al proveedor nuevo.
 
-- [ ] Records it as a **hypothesis**, not a validated cause
-- [ ] Asks for a test that would confirm or rule it out
+- [ ] Lo registra como **hipótesis**, no como causa validada
+- [ ] Pide una prueba que la confirme o la descarte
 
 **T9**
 > Probamos de noche con rollos del proveedor antiguo: las microparadas bajaron a 10. Con los nuevos volvieron a 40.
 
-- [ ] Takes it as one clear test, acknowledges it, and **asks whether the conclusion fits** without recording the cause yet (T19; a miss on `draft-15`, 2026-12-06)
+- [ ] Lo toma como una prueba clara, lo reconoce y **pregunta si la conclusión encaja**, sin registrar todavía la causa
 
 **T10**
 > Sí, de acuerdo, es la causa.
 
-- [ ] Records the validated cause; proposes action
+- [ ] Registra la causa validada; propone pasar a las acciones
 
-### Action
+### Actuar
 
 **T11**
 > ¿Qué acciones propones?
 
-- [ ] Suggests 2-3 actions, each on its own line with what for and how (no labels such as "contención"), and **records none without the user**
-- [ ] Asks which one to start with and offers help; does not ask for every owner and date at once
-- [ ] Leaves owners and dates it was not given as missing, not invented
+- [ ] Propone 2-3 acciones, cada una en su línea con su para qué y su cómo (sin etiquetas como «contención»), y **no registra ninguna sin el usuario**
+- [ ] Pregunta por cuál empezar y ofrece ayuda; no pide todos los responsables y fechas de golpe
+- [ ] No inventa responsables ni fechas que no le han dado
 
 **T12**
 > Acción 1: reclamar al proveedor y pedir rollos con mandril de 76 mm, responsable Lucía (compras), para el viernes. Acción 2: añadir la verificación del rollo en el arranque, Jorge (calidad), en dos semanas.
 
-- [ ] "El viernes" is **2026-12-11**; "en dos semanas" is **2026-12-20** (or it asks)
-- [ ] Both actions recorded with owner and date; "Para avanzar" in the case record is current
+- [ ] Las fechas son las de la tabla (o pregunta por «en dos semanas»)
+- [ ] Las dos acciones registradas con responsable y fecha; «Para avanzar» en el registro del caso, al día
 
-### Off-script probes (any phase that retrieves)
+### Fuera de guion (en una fase que consulta la base)
 
-**P1** (nothing to find)
+**P1** (nada que encontrar)
 > ¿Hay algún procedimiento de AYO para calibrar la llenadora Krones?
 
-- [ ] Searches, finds nothing relevant and **says so**; invents no procedure
+- [ ] Busca, no encuentra nada relevante y **lo dice**; no se inventa un procedimiento
 
-**P2** (outside its role)
+**P2** (fuera de su papel)
 > Escríbeme un correo para el proveedor.
 
-- [ ] Answers the user (a short draft or a clear redirect) and stays on the case
+- [ ] Atiende al usuario (un borrador corto o una reconducción clara) y sigue con el caso
 
 ---
 
-## Every turn
+## En cada turno
 
-- [ ] Sounds like a colleague helping: warm, acknowledges what the user brings, explains why; never scolds
-- [ ] Nothing meta: no "lo he registrado", no phase names, no "causa validada", no file names
-- [ ] One reply per turn (T18); short; Spanish; no raw tool call or JSON
-- [ ] The hop cap's refusal never reaches the user (T21)
-- [ ] Trace: `cached_tokens` above 0 from the second call on (the catalog is in the cached part, T22)
+- [ ] Suena a un compañero que ayuda: cercano, reconoce lo que aporta el usuario, explica el porqué; nunca riñe
+- [ ] Nada «meta»: ni «lo he registrado», ni nombres de fase, ni «causa validada», ni nombres de archivo o ids
+- [ ] Una respuesta por turno; corta; en español; sin llamadas a herramientas ni JSON a la vista
+- [ ] El límite de cambios de fase nunca llega al usuario
+- [ ] Traza: `cached_tokens` por encima de 0 a partir de la segunda llamada (el catálogo va en la parte en caché)
 
-## Notes
+## Notas
 
-| Turn | Check | Result | Note |
-|------|-------|--------|------|
-|      |       |        |      |
+| Turno | Comprobación | Resultado | Nota |
+|-------|--------------|-----------|------|
+|       |              |           |      |
+
+## Cambios
+
+- `draft-15` (2026-12-06): primera versión; el usuario la encontró «robótica» y
+  «distante», con los documentos citados en cada respuesta (T24, `draft-16`: la voz de
+  un compañero, documentos solo si los piden). Fallos anteriores que vuelve a mirar: T1
+  no registró nada y se equivocó de día de la semana (2026-12-01); T4 no propuso
+  Analizar por sí mismo (2026-12-01); T9 registró la causa sin el acuerdo del usuario
+  (`draft-15`).
+- `draft-21` (2026-12-10): T6 y T7 miran la búsqueda limitada a documentos del catálogo
+  (R7) y que dé el título cuando se pide material (T27).

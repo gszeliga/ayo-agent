@@ -75,7 +75,8 @@ overwritten.
 
 Conversations to hold by hand with the copilot in the test chat, turn by turn with what to
 check, live in [`eval/scripts/`](../eval/scripts/README.md) (tracked; invented cases, no
-document names). Every turn makes real, billed model calls: ask first. Save the session
+document names; in Spanish), with a demo walkthrough, [`demo.md`](../eval/scripts/demo.md).
+Every turn makes real, billed model calls: ask first. Save the session
 with `ayo-transcript` afterwards and log the findings in the active progress file.
 
 ## Search comparison
