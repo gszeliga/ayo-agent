@@ -1128,3 +1128,6 @@ given; T8, "Pasemos a analizar", only if still in challenge). cards-and-catalog 
 novice-operator T9 check R7's narrowing and T27's title. `eval/scripts/README.md`
 translated, with the demo and the conventions (Spanish, the date table, "Cambios"). No
 code, no billed call; a rehearsal on `draft-21` (~$0.015) when the user says.
+Then (the user): mixing English and Spanish is not what is expected on the floor; the
+supervisor's stock check (demo step 6, script T6) is now all Spanish, and the persona,
+its check and the README no longer mention English.

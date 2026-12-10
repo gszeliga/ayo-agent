@@ -10,7 +10,7 @@ personas.
 | Guion | Para qué |
 |---|---|
 | [demo.md](demo.md) | **demo** de 10-12 minutos: un jefe de turno novato, una reclamación y un 8D; qué escribir, qué enseñar en pantalla y qué hacer si algo se tuerce |
-| [novice-supervisor.md](novice-supervisor.md) | el caso de la demo con todas las comprobaciones: dos problemas a la vez, opiniones como datos, fechas a ojo, algo de inglés; el catálogo y la búsqueda limitada a los documentos del 8D |
+| [novice-supervisor.md](novice-supervisor.md) | el caso de la demo con todas las comprobaciones: dos problemas a la vez, opiniones como datos, fechas a ojo; el catálogo y la búsqueda limitada a los documentos del 8D |
 | [cards-and-catalog.md](cards-and-catalog.md) | un caso entero hasta las acciones: el catálogo y las fichas en Analizar (buscar antes de explicar un método, la ficha antes de los fragmentos, el título cuando se pide material) y los fallos de conversaciones anteriores |
 | [novice-operator.md](novice-operator.md) | un operario del turno de noche desde el móvil: faltas, palabras vagas, prisa, culpas; lenguaje llano, primeros pasos seguros, nada de hipótesis sobre personas |
 

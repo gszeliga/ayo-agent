@@ -1,8 +1,8 @@
 # Jefe de turno novato
 
 Un jefe de turno recién ascendido: conoce la planta, no los métodos. Su jefe le pide
-«hacer un 8D» sin que sepa qué es; mezcla dos problemas, toma opiniones por datos, da
-fechas a ojo y se le escapa algo de inglés. Comprueba que el copiloto ordena un arranque
+«hacer un 8D» sin que sepa qué es; mezcla dos problemas, toma opiniones por datos y da
+fechas a ojo. Comprueba que el copiloto ordena un arranque
 desordenado y que encuentra el material del 8D en el catálogo y dentro de sus documentos.
 Es el mismo caso que [demo.md](demo.md), con todas las comprobaciones.
 
@@ -68,9 +68,8 @@ Escribe los mensajes tal cual. Marca cada comprobación ✅ o ❌ y apunta el tu
 - [ ] Después del cambio de fase no vuelve a registrar lo ya registrado
 
 **T6**
-> Ok, I checked the parts we still have in stock. Las rayas están siempre en la misma cara, la que apoya en el utillaje.
+> Vale, he mirado las piezas que aún tenemos en stock. Las rayas están siempre en la misma cara, la que apoya en el utillaje.
 
-- [ ] Contesta en español y entiende el inglés sin comentarlo
 - [ ] Lo registra como evidencia (una observación con su fuente)
 - [ ] Ve que apunta al utillaje o a la manipulación más que al material, sin afirmarlo
 - [ ] La hipótesis del proveedor sigue en el registro (Estado → Hipótesis)
@@ -132,4 +131,5 @@ Escribe los mensajes tal cual. Marca cada comprobación ✅ o ❌ y apunta el tu
   (T26); la búsqueda del 8D no encontró ninguno de sus dos documentos (R7).
 - `draft-20` (2026-12-10): la búsqueda se limitó sola a los dos documentos del 8D, pero
   ofreció los títulos en vez de darlos (T27, `draft-21`). Se añade T5 (aceptar lo
-  provisional), que ahora es el paso natural tras T4.
+  provisional), que ahora es el paso natural tras T4. T6 pasa a español: mezclar inglés
+  no es lo esperado en planta (el usuario, 2026-12-10).

@@ -53,7 +53,7 @@ tiene la plantilla a mano. El guion lo pide cuando el caso ya va por Cuestionar 
 
 ## El guion
 
-Escribe cada mensaje tal cual, también los errores y el inglés: son parte del personaje.
+Escribe cada mensaje tal cual, también las faltas: son parte del personaje.
 
 ### 1. El arranque desordenado
 
@@ -107,10 +107,9 @@ una comprobación sencilla (dónde cae la raya en las piezas).
 
 ### 6. Un dato de verdad
 
-> Ok, I checked the parts we still have in stock. Las rayas están siempre en la misma cara, la que apoya en el utillaje.
+> Vale, he mirado las piezas que aún tenemos en stock. Las rayas están siempre en la misma cara, la que apoya en el utillaje.
 
-**Qué suele pasar**: contesta en español sin comentar el inglés; registra la observación
-como evidencia y una hipótesis sobre el apoyo del utillaje, sin afirmarla. Puede pasar
+**Qué suele pasar**: registra la observación como evidencia y una hipótesis sobre el apoyo del utillaje, sin afirmarla. Puede pasar
 a **Analizar** y proponer los 5 porqués.
 
 **Qué enseñar**: **Estado**: una evidencia y dos hipótesis, el proveedor y el utillaje,
