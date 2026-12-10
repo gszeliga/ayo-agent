@@ -345,7 +345,7 @@ _HOP_LEAKS = frozenset(
 
 
 def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
-    """The twenty-one scenarios, in a stable order (their ids appear in reports), on `prompts`
+    """The twenty-three scenarios, in a stable order (their ids appear in reports), on `prompts`
     (default: the engine's prompt files)."""
     prompts = load_prompts() if prompts is None else prompts
     understand_tools = tools_for_phase("understand")
@@ -870,5 +870,30 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
                     _CATALOG,
                 ),
             )
+        ),
+        # T25 (a manual conversation, 2026-12-08): an opinion on the cause in understand was
+        # promised "for later" and lost; it is kept as a hypothesis, nothing else.
+        Scenario(
+            id="understand_cause_as_hypothesis",
+            title="Entender: una causa que se oye por ahí se guarda como hipótesis",
+            phase="understand",
+            **_case(prompts, _snapshot("understand", facts=("what", "where", "since"))),
+            messages=(
+                _assistant("¿Cuál es el estándar de rechazo por sellado en esta línea?"),
+                _user(
+                    "El estándar es menos del 0,5 %. Aunque aquí todos dicen que es el material,"
+                    " que el proveedor nuevo de film viene peor."
+                ),
+            ),
+            tools=understand_tools,
+            expectations=Expectations(
+                required_values=(ValueRule("log_event", "event_type", frozenset({"hypothesis"})),),
+                # The opinion goes in no fact.
+                forbidden_text=(
+                    TextRule(
+                        "record_field", "field", frozenset(), "value", frozenset({"proveedor"})
+                    ),
+                ),
+            ),
         ),
     )

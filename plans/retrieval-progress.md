@@ -1000,3 +1000,11 @@ Checked read-only: tenant `ayo` has 34 documents and 18 cards, parser version 1.
 run over the whole `knowledge-docs/Fichas` folder matches 18 and skips the A3 form's.
 The catalog grows by three lines (the ~1.6k-token figure in the docs was measured on 15
 cards). No code, no billed call.
+
+### 2026-12-10 — A manual run of novice-supervisor on `draft-17`; T25 (chat side)
+The user's run of `eval/scripts/novice-supervisor.md` (session `9cd857f0`, 2026-12-08)
+reached analyse: R4c held (`search_knowledge "cómo aplicar los 5 porqués"` before
+explaining the method; the query names the method only; no document named, `draft-16`);
+two of the four documents retrieved have a card. The script's T6 (the 8D material from the
+catalog, the card before its chunks) was not reached: still to check. Its prompt-side
+misses are fixed in T25 (`plans/chat-progress.md`, decision 50, `draft-18`).

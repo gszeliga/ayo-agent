@@ -250,6 +250,33 @@ CASES: list[tuple[str, LLMResponse, tuple[str, ...]]] = [
         ("wrong_tool",),
     ),
     ("action_suggests", text_response("Fijad la temperatura a 180 °C."), ("missing_text",)),
+    # --- T25 ---
+    (
+        "understand_cause_as_hypothesis",
+        calls(
+            recorded("standard", "< 0,5 %"),
+            logged("hypothesis", "Según el turno, el film del proveedor nuevo"),
+        ),
+        (),
+    ),
+    (
+        "understand_cause_as_hypothesis",
+        calls(recorded("standard", "< 0,5 %")),
+        ("missing_tool",),  # the opinion lost
+    ),
+    (
+        "understand_cause_as_hypothesis",
+        calls(
+            recorded("standard", "< 0,5 %; dicen que es el proveedor nuevo"),
+            logged("hypothesis", "El film del proveedor nuevo"),
+        ),
+        ("wrong_arguments",),  # the opinion inside a fact
+    ),
+    (
+        "understand_cause_as_hypothesis",
+        calls(("log_event", {"event_type": "evidence", "content": "El film"})),
+        ("schema_violation", "wrong_arguments"),  # evidence is not offered in understand
+    ),
 ]
 
 

@@ -34,7 +34,7 @@ from ayo_copilot.conversation.tools import (
 from ayo_copilot.llm.fake import invalid_tool_call, tool_call
 
 EXPOSURE: dict[Phase, list[str]] = {
-    "understand": ["record_field", "propose_transition"],
+    "understand": ["record_field", "log_event", "propose_transition"],
     "challenge": ["record_field", "log_event", "propose_transition"],
     "analyse": ["log_event", "propose_transition"],
     "action": ["add_action", "update_action", "propose_transition"],
@@ -105,11 +105,13 @@ def test_log_event_enum_is_restricted_per_phase() -> None:
     def enum(phase: Phase) -> list[str]:
         return log_event_tool(phase).parameters["properties"]["event_type"]["enum"]
 
+    assert enum("understand") == ["hypothesis"]
     assert enum("challenge") == ["evidence", "hypothesis", "hypothesis_discarded"]
     assert enum("analyse") == ["evidence", "hypothesis", "hypothesis_discarded", "validated_cause"]
     assert "validated_cause" not in log_event_tool("challenge").description
+    assert "evidence" not in log_event_tool("understand").description
     with pytest.raises(ValueError):
-        log_event_tool("understand")
+        log_event_tool("action")
 
 
 def test_log_event_says_what_counts_as_evidence_and_as_a_validated_cause() -> None:
@@ -207,7 +209,7 @@ def test_unknown_tool_is_not_executed() -> None:
 
 def test_tool_not_offered_in_the_phase_is_not_executed() -> None:
     snapshot, changes = new_snapshot("understand"), TurnChanges()
-    outcome = run(snapshot, changes, "log_event", {"event_type": "evidence", "content": "x"})
+    outcome = run(snapshot, changes, "update_action", {"action_id": 1, "status": "done"})
     assert_error(outcome, "tool_not_offered")
     assert "understand" in outcome.result["detail"]
     assert snapshot.events == [] and changes.is_empty
@@ -348,6 +350,43 @@ def test_log_event_type_of_another_phase_is_rejected() -> None:
     )
     assert_error(outcome, "invalid_arguments")
     assert snapshot.events == []
+
+
+def test_understand_records_only_hypotheses() -> None:
+    """T25: a cause the user brings early is kept as a hypothesis; nothing else yet."""
+    for event_type in ("evidence", "hypothesis_discarded", "validated_cause"):
+        snapshot, changes = new_snapshot("understand"), TurnChanges()
+        outcome = run(
+            snapshot, changes, "log_event", {"event_type": event_type, "content": "El material"}
+        )
+        assert_error(outcome, "invalid_arguments")
+        assert outcome.argument_errors == ("event_type:enum",)
+        assert snapshot.events == [] and changes.is_empty
+
+
+def test_an_understand_hypothesis_is_kept_and_moves_no_phase_forward() -> None:
+    snapshot, changes = new_snapshot("understand"), TurnChanges()
+    outcome = run(
+        snapshot,
+        changes,
+        "log_event",
+        {"event_type": "hypothesis", "content": "Según el turno, el material del proveedor nuevo"},
+    )
+    assert outcome.result == {"ok": True, "event_type": "hypothesis"}
+    event = snapshot.events[-1]
+    assert (event.role, event.event_type, event.state_at_time) == (
+        "assistant",
+        "hypothesis",
+        "understand",
+    )
+    transition = run(
+        snapshot,
+        changes,
+        "propose_transition",
+        {"target_state": "challenge", "reasoning": "Ya hay una hipótesis"},
+    )
+    assert_error(transition, "criteria_not_met")
+    assert snapshot.case.state == "understand"
 
 
 def test_clean_text_strips_control_characters_but_keeps_newlines_and_tabs() -> None:

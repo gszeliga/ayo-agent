@@ -41,7 +41,8 @@ summary failure when the output cap is hit (done 2026-12-03, decision 46); **T21
 model call, split (decision 48): T23a (migration 0005, the engine, the API, the
 transcript) and T23b (the Trace tab) done 2026-12-03. **T24** a helping colleague's
 voice, room to explain proposals, documents named only when asked (done 2026-12-06,
-decision 49, `draft-16`). The Neon dev branch is at 0004:
+decision 49, `draft-16`). **T25** a cause brought in understand kept as a hypothesis, and
+since is not the detection date (done 2026-12-10, decision 50, `draft-18`). The Neon dev branch is at 0004:
 `alembic upgrade head` there (direct endpoint) needs the user's OK; until then its
 copilot messages and case turn pages fail. Retrieval's next step is R4b-1 (`plans/retrieval-progress.md`).
 Retrieval quality continues as its own milestone: `plans/retrieval-progress.md`.
@@ -289,6 +290,21 @@ What the UI steps start from:
     recorded only after the user's answer, never in the turn that asks (T19's agreement
     was skipped on `draft-15`). The user approved the target voice (a sample of the
     validation and action turn) before the change.
+
+50. **A cause the user brings in understand is kept as a hypothesis** (T25, agreed
+    2026-12-10 after the user's manual run of `eval/scripts/novice-supervisor.md` on
+    `draft-17`, session `9cd857f0`, 2026-12-08). `understand.md` asked to note a proposed
+    cause "para más adelante", but understand had no tool for it: the model said "lo
+    guardamos" and the opinion ("es el material del proveedor nuevo") was lost; challenge
+    never came back to it. `log_event` is now offered in understand with one type,
+    `hypothesis`: recorded in that turn, with who says it, undiscussed; it moves no phase
+    forward (understand still exits on the four facts, challenge on evidence). The case
+    record already shows hypotheses in every phase. Chosen over a prompt-only fix (challenge
+    finding the opinion in the history), which depends on the message window. Also:
+    since is when the problem started, not when it was detected or returned; with only a
+    detection date, ask, or propose "al menos desde ..." provisionally. Not changed: the
+    hop to analyse on the first evidence (the exit rule, a product question; watch the
+    next runs) and one-off slips (a hint at the phase names, "el raya"). `draft-18`.
 
 ## Order of work (one commit per step, brief first, stop after each)
 - [x] **C1** `case_id` in `POST /copilot/messages` and `GET /copilot/sessions/{session_id}`;
@@ -1250,4 +1266,26 @@ state). The summary prompt has never run against a real model.
   `development.md` (22 scenarios). Tests: the documents rule and the reminder; the version
   and counts. Full suite and ruff green. No billed call: to see it, rerun the script on
   `draft-16` (the user's run on `draft-15`, session `f059f7bc`, is the baseline).
-
+- **T25 (2026-12-10), side step: a cause brought early is kept (decision 50, `draft-18`).**
+  Findings of the user's manual run of `novice-supervisor.md` on `draft-17` (session
+  `9cd857f0`, 2026-12-08, 8 turns, $0.0077, up to the script's T5; its T6-T10, the 8D
+  material and the card order, were not reached). Good: the 8D explained plainly, the
+  complaint taken first, "el jueves de la semana pasada" confirmed as 3 December before
+  recording, a provisional since with who confirms it, the English part understood, the
+  observation as evidence and the fixture as a hypothesis, `search_knowledge "cómo aplicar
+  los 5 porqués"` before explaining the method, no document named. Misses: the supplier
+  opinion promised "for later" and lost (fixed here); the return date recorded as since,
+  corrected by the model a turn later (fixed here); a hop to analyse on the first evidence
+  without the user's say (not changed, decision 50); a hint at the phase names in T1 and
+  "el raya" (one-off). Code: `tools.py` (`LOG_EVENT_TYPES["understand"] = ("hypothesis",)`),
+  `understand.md` (since is not the detection date; a cause as a hypothesis, a solution
+  not recorded), `PROMPTS_VERSION=draft-18`. `ayo-llm-check`: a new scenario
+  `understand_cause_as_hypothesis` (the standard and an opinion in one message: a
+  `log_event` hypothesis, the opinion in no fact), 23 scenarios. Scripts:
+  `novice-supervisor.md` T2 (the return date is not since) and T4 (the hypothesis kept, and
+  still there later); the other two scripts' headers. Docs: `copilot.md` (the tools
+  table), `configuration.md`, `development.md`. Tests: the tools per phase, understand
+  refuses every other event type, an understand hypothesis moves no phase forward, the
+  engine carries it into challenge's case record, the scenario's verdicts. Full suite and
+  ruff green. No billed call: to see it, rerun `novice-supervisor.md` on `draft-18`, and
+  optionally `ayo-llm-check run --scenarios understand_cause_as_hypothesis` (billed).

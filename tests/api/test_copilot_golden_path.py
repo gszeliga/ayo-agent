@@ -39,7 +39,7 @@ COMMON_GUIDE = "Método de los cinco porqués: preguntar por qué hasta llegar a
 OTHER_GUIDE = "Receta reservada del cliente otro"
 
 TOOLS_BY_PHASE = {
-    "understand": ["record_field", "propose_transition"],
+    "understand": ["record_field", "log_event", "propose_transition"],
     "challenge": ["record_field", "log_event", "propose_transition"],
     "analyse": ["log_event", "propose_transition"],
     "action": ["add_action", "update_action", "propose_transition"],

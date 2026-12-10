@@ -235,7 +235,7 @@ change again after their next message; `base.md` says the same.
 | Tool | Phases | What it does |
 |---|---|---|
 | `record_field` | understand, challenge | Records or corrects one of the four facts. |
-| `log_event` | challenge, analyse | Records evidence, a hypothesis or a discarded hypothesis; in `analyse` also a validated cause. |
+| `log_event` | understand, challenge, analyse | Records evidence, a hypothesis or a discarded hypothesis; in `analyse` also a validated cause. In `understand` only a hypothesis: a cause the user brings early, kept for later (it moves no phase forward). |
 | `add_action` | action, followup | Adds an action with its owner and due date (`YYYY-MM-DD`); it gets its id when the turn is committed. |
 | `update_action` | action, followup | Sets a stored action to `pending` or `done`, by the id in the case record. |
 | `propose_transition` | every phase but closed | Proposes the next phase, with a reason. |
@@ -295,4 +295,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-17 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-18 files=8 sha256=...`), so an edit without a bump shows.

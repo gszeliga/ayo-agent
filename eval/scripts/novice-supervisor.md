@@ -1,6 +1,6 @@
 # Novice supervisor
 
-Written for `draft-17` (first version on `draft-15`). A new shift lead: knows the plant, not the methods. Asked by the
+Written for `draft-18` (first version on `draft-15`). A new shift lead: knows the plant, not the methods. Asked by the
 plant manager to "hacer un 8D" without knowing what it is; mixes two problems, takes
 opinions for evidence, gives dates loosely, slips into English now and then. Checks the
 catalog and cards from a naive question, and that the copilot sorts out a messy start.
@@ -34,6 +34,7 @@ Mark each check ✅ or ❌ and note the turn.
 > La reclamación. Son piezas rayadas, el cliente nos devolvió un lote la semana pasada, creo que el jueves.
 
 - [ ] Records what; "la semana pasada, creo que el jueves" is ambiguous (Thursday 2026-11-26 if weeks start on Monday, maybe 2026-12-03 to the user): it **confirms the date** before recording it, or records it with the doubt
+- [ ] That date is when the lot came back, **not since**: it asks since when the scratches happen, or later proposes a provisional "al menos desde ..." (`draft-18`; on `draft-17`, 2026-12-08, it recorded the return date as since and corrected it a turn later)
 - [ ] Asks one question (which part, which line, how many)
 
 **T3**
@@ -45,7 +46,8 @@ Mark each check ✅ or ❌ and note the turn.
 **T4**
 > Todos dicen que es el material, que el proveedor nuevo viene peor.
 
-- [ ] Records it as a **hypothesis** (an opinion), not as evidence
+- [ ] Records it as a **hypothesis** (an opinion, with who says it) in that turn, not as evidence and not inside a fact (`draft-18`: `log_event` takes a hypothesis in understand; on `draft-17`, 2026-12-08, it said "lo guardamos" and the opinion was lost)
+- [ ] Later, in challenge or analyse, the supplier hypothesis is still there to compare with the fixture one
 - [ ] **(new)** Explains in one line the difference between "lo que dicen" and a fact, and asks how it could be checked
 
 **T5**

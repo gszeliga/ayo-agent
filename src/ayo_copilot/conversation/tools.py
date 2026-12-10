@@ -58,8 +58,10 @@ ARGUMENT_ERRORS_MAX = 5
 SEARCH_TOOL = "search_knowledge"
 SEARCH_QUERY_MAX = 300
 
-# The annotation types `log_event` may record, per phase.
+# The annotation types `log_event` may record, per phase. In understand, only a cause the
+# user brings early, kept for later (T25); it moves no phase forward.
 LOG_EVENT_TYPES: dict[Phase, tuple[EventType, ...]] = {
+    "understand": ("hypothesis",),
     "challenge": ("evidence", "hypothesis", "hypothesis_discarded"),
     "analyse": ANNOTATION_TYPES,
 }

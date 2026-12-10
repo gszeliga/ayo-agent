@@ -248,6 +248,40 @@ def test_accepted_transition_runs_the_next_call_under_the_new_phase(
     assert (trace["embed_ms"], trace["search_ms"]) == (None, None)
 
 
+def test_a_cause_kept_in_understand_reaches_the_challenge_prompt(
+    db_pool: ConnectionPool,
+) -> None:
+    """T25: an opinion on the cause, recorded early as a hypothesis, is in the case record
+    that challenge reads."""
+    problem_id = new_case(db_pool)
+    opinion = "Según el turno, el material del proveedor nuevo viene peor"
+    llm = FakeLLMProvider(
+        [
+            tool_calls_response(
+                tool_call("log_event", {"event_type": "hypothesis", "content": opinion}),
+                *facts_calls(),
+                tool_call(
+                    "propose_transition",
+                    {"target_state": "challenge", "reasoning": "los cuatro hechos están"},
+                ),
+            ),
+            text_response("¿Qué datos tenéis del material?"),
+        ]
+    )
+
+    make_engine(db_pool, llm).handle_turn(problem_id, "Merma; dicen que es el material")
+
+    first, second = llm.calls
+    assert "log_event" in names(first.tools)
+    assert "Hipótesis registradas:\n- " + opinion in second.system
+    events = fetch(
+        db_pool,
+        "select event_type, state_at_time from problem_events"
+        " where event_type <> 'message' order by id",
+    )
+    assert events == [("hypothesis", "understand")]
+
+
 # --- 3. a rejected transition --------------------------------------------------------------
 
 

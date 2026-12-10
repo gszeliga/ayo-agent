@@ -1,6 +1,6 @@
 # Cards and catalog
 
-Written for `draft-17` (first version on `draft-15`). Checks the catalog of documents with a card and the cards next to
+Written for `draft-18` (first version on `draft-15`; `draft-18` changed only the understand phase). Checks the catalog of documents with a card and the cards next to
 retrieved chunks in analyse, and rechecks the earlier misses of manual conversations.
 
 **Needs** (`.env`): `RETRIEVAL_MODE=model`, `RETRIEVAL_CATALOG=true` (the default),
