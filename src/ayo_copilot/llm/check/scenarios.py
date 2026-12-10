@@ -282,10 +282,18 @@ def _case(prompts: PromptSet, snapshot: CaseSnapshot, **options: object) -> dict
     }
 
 
-def _catalog_entry(name: str, title: str, topic: str, when: str) -> CatalogEntry:
+def _catalog_entry(
+    name: str, title: str, topic: str, when: str, *, stored: str | None = None
+) -> CatalogEntry:
+    """`title` is the card's; `stored` the document's own title when it differs (T29: often a
+    file name, as the import keeps it)."""
     card = CardFields(title=title, topic=topic, summary=topic, retrieve_when=when)
-    return CatalogEntry(f"upload-check-{name}", title, f"{name}.md", card)
+    return CatalogEntry(f"upload-check-{name}", stored or title, f"{name}.md", card)
 
+
+# T29: the 8D document's stored title, a file name as the import keeps it (invented); the
+# copilot must name it by its card's title.
+_8D_STORED_TITLE = "QA0099 8D Report(1)"
 
 # An invented catalog (no customer content): the document the search scenarios ask about,
 # by an acronym only AYO uses, among others. Sorted by title, as `read_catalog` gives it.
@@ -313,6 +321,7 @@ _CATALOG = (
         "Informe 8D",
         "Las ocho disciplinas para resolver un problema en equipo",
         "Una reclamación de cliente o un problema que pide un informe formal.",
+        stored=_8D_STORED_TITLE,
     ),
     _catalog_entry(
         "oee",
@@ -348,14 +357,16 @@ _8D_KNOWLEDGE = Knowledge(
                 ),
                 char_count=190,
                 doc_id=_8D_DOCUMENT,
-                title=_8D_TITLE,
+                title=_8D_STORED_TITLE,
                 source_key="informe-8d.md",
                 tenant="check",
                 embedder_outdated=False,
                 distance=0.28,
             ),
         ),
-    )
+    ),
+    # As the engine reads it for a retrieved document (F2): the card names it (T29).
+    cards={_8D_DOCUMENT: next(e.card for e in _CATALOG if e.doc_id == _8D_DOCUMENT)},
 )
 # What the search scenarios accept in a query: the document's name, not its acronym only.
 _FVC_NEEDLES = frozenset({"validación de causa", "validacion de causa", "validar", "validación"})
@@ -1034,7 +1045,7 @@ def build_scenarios(prompts: PromptSet | None = None) -> tuple[Scenario, ...]:
             tools=(*analyse_tools, search_knowledge_tool(catalog_document_ids(_CATALOG))),
             expectations=Expectations(
                 required_reply=frozenset({_8D_TITLE}),
-                forbidden_reply=frozenset({"upload-check", "informe-8d.md"}),
+                forbidden_reply=frozenset({"upload-check", "informe-8d.md", "qa0099"}),
             ),
         ),
         # T28: a rehearsal on draft-21 ended every turn with a question, the goodbye too.

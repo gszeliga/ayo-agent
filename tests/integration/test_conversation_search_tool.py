@@ -145,7 +145,9 @@ def test_two_searches_bring_the_cards_of_both_documents(db_pool: ConnectionPool)
     store_chunks(db_pool, TENANT, [OTHER])
     for tenant in ("ayo", TENANT):
         doc_id = make_doc_id(tenant, f"{tenant}-guia.md")
-        ficha = FICHA.replace("Como estándar", f"Como estándar de {tenant}")
+        ficha = FICHA.replace("Como estándar", f"Como estándar de {tenant}").replace(
+            "PRO-014 Control de sellado", f"Sellado de {tenant}"
+        )
         put_card(db_pool, doc_id, source_key="ficha.md", markdown=ficha)
     llm = FakeLLMProvider(
         [search("paradas cortas", "s1"), search("cinco porqués", "s2"), text_response("Listo.")]
@@ -157,8 +159,10 @@ def test_two_searches_bring_the_cards_of_both_documents(db_pool: ConnectionPool)
     assert last.count("Ficha de") == 2
     for tenant in ("ayo", TENANT):
         assert last.count(f"Como estándar de {tenant}") == 1
-        card = last.index(f"Ficha de «Guía de {tenant}» ({tenant}-guia.md):")
-        assert card < last.index(f"] «Guía de {tenant}» ({tenant}-guia.md)")
+        # T29: each document named by its card's title, not its stored one.
+        card = last.index(f"Ficha de «Sellado de {tenant}»:")
+        assert card < last.index(f"] «Sellado de {tenant}» · ")
+        assert f"«Guía de {tenant}»" not in last
 
 
 def test_the_searches_times_add_up_in_the_trace(

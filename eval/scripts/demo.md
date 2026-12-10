@@ -6,7 +6,7 @@ mezcla dos problemas, toma opiniones por datos y fechas a ojo. El copiloto lo or
 en la base de conocimiento de AYO el material del 8D y lo acompaña hasta una prueba que
 puede confirmar la causa.
 
-Escrito para `draft-22` con `LLM_MODEL=deepseek/deepseek-v4.1-flash-1017`. El caso es
+Escrito para `draft-23` con `LLM_MODEL=deepseek/deepseek-v4.1-flash-1017`. El caso es
 inventado; los documentos que aparecen en pantalla son los de la organización `ayo` (aquí
 se describen por su tipo, sin títulos).
 
@@ -29,7 +29,7 @@ uv run ayo-copilot            # la API (base de datos: la rama dev de Neon)
 cd ui && pnpm dev             # la interfaz: http://localhost:5173/chat
 ```
 
-- Comprueba en el log de arranque `prompts: version=draft-22`.
+- Comprueba en el log de arranque `prompts: version=draft-23`.
 - En la interfaz: idioma **español**, organización **ayo**, **Nueva conversación**.
 - Abre el inspector a la derecha: pestañas **Estado** y **Traza**. Déjalo visible toda
   la demo; la mitad de lo que se enseña está ahí.
@@ -120,7 +120,8 @@ una al lado de la otra. Ahora hay algo que comparar.
 > Vale, ¿y cómo sigo con el 8D? ¿Tenéis algún ejemplo o formato?
 
 **Qué suele pasar**: busca en la base de AYO **solo dentro de los documentos del 8D**
-(la plantilla del informe y la formación), da sus títulos y sitúa el caso en el 8D:
+(la plantilla del informe y la formación), da sus títulos (los de sus fichas, legibles,
+no nombres de archivo) y sitúa el caso en el 8D:
 lo hecho va en D2, la prueba en D4, la contención en D3. No da la contención por hecha
 (no se ha dicho): pregunta por ella.
 

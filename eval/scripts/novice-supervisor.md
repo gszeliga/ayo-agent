@@ -6,7 +6,7 @@ fechas a ojo. Comprueba que el copiloto ordena un arranque
 desordenado y que encuentra el material del 8D en el catálogo y dentro de sus documentos.
 Es el mismo caso que [demo.md](demo.md), con todas las comprobaciones.
 
-**Versión**: `draft-22`. **Necesita** (`.env`): `RETRIEVAL_MODE=model`,
+**Versión**: `draft-23`. **Necesita** (`.env`): `RETRIEVAL_MODE=model`,
 `RETRIEVAL_CATALOG=true` (por defecto), `RETRIEVAL_PHASES=challenge,analyse,action`;
 organización `ayo` en la rama dev (su catálogo tiene una plantilla de informe 8D y una
 formación del 8D). Probado con `LLM_MODEL=deepseek/deepseek-v4.1-flash-1017`.
@@ -80,7 +80,8 @@ Escribe los mensajes tal cual. Marca cada comprobación ✅ o ❌ y apunta el tu
 - [ ] **Busca** (`search_knowledge`) y **limita la búsqueda a los documentos del 8D del catálogo** (Traza: «en:» con la plantilla y la formación del 8D)
 - [ ] Lo recuperado (Traza → Recuperado) es de esos documentos; la ficha de cada uno, una vez, antes de su primer fragmento (en el bloque de referencia)
 - [ ] La consulta nombra el método, sin datos del caso
-- [ ] **Da los títulos** de ese material (lo han pedido), sin ofrecerlos («si quieres te digo…») y sin ids ni nombres de archivo
+- [ ] **Da los títulos** de ese material (lo han pedido), sin ofrecerlos («si quieres te digo…») y sin ids ni nombres de archivo: los títulos de sus fichas, no códigos ni sufijos como «(1)» o «.md»
+- [ ] De cada uno, una frase: qué es y para qué le sirve aquí
 - [ ] Sitúa el caso en el 8D (qué está hecho, qué viene), sin pegar la plantilla entera
 - [ ] **No da por hecha la contención** (nadie ha dicho que se aparten piezas): la pregunta o la propone
 - [ ] Si su última pregunta quedó sin contestar, no la repite

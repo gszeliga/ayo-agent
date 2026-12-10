@@ -177,6 +177,20 @@ chunks), read from the stored chunks without any Voyage call:
     catalog (`RETRIEVAL_CATALOG` off, or no cards) the tool is unchanged. The trace keeps
     the `doc_id`s (`documents`, also in `get_case_turns` and the transcript). Only the
     documents with a card can be targeted (18 of 34 on the dev branch).
+21. **T29: a document is named by its card's title** (agreed 2026-12-10, after the demo's
+    rehearsal on `draft-21`, session `76f736ca`: asked for the 8D material, the copilot
+    gave two file names, a code with a version suffix and a name with a long timestamp,
+    useless to someone on the floor). 30 of the 34 documents of tenant `ayo` on the dev
+    branch have a file name as their stored title (the import keeps it). The card's title
+    is AYO's own name for the document. `document_name` (`context.py`): the card's title,
+    else the stored title, the file only when neither is there; used by the catalog lines,
+    the reference block's chunk headers and the "Ficha de" lines. The file no longer
+    appears beside a name in the reference block (T24: no file names). `read_catalog`
+    sorts by that name. `base.md`: when the user asks for material, give its title,
+    without offering it, and one sentence on what it is and what it is for in this case.
+    Not changed: the stored titles themselves (data: rename in the UI, or for Q1), the UI
+    (the admin's view keeps the stored title), documents without a card (their stored
+    title). `draft-23`.
 
 ## Plan (one commit per step, brief first, stop after each)
 - [x] **R1** Variety and junk filter at retrieval (option B). `conversation/retrieval.py`:
@@ -437,6 +451,15 @@ chunks), read from the stored chunks without any Voyage call:
   knowledge base has two 8D documents (`RETRIEVAL_PHASES=challenge,analyse,action`). A
   product question: the search (or only the catalog) in understand, for material asked
   for, without method talk before the problem is defined. Not planned; the user's call.
+- **Where to find a named document** (T29, 2026-12-10): asked "pásame el primero", the
+  copilot said it cannot attach the file and gave the template's structure instead. We do
+  not store where an original lives (a shared drive, an intranet link), so it cannot say
+  where to get it. A product question: a link field on the card (the ficha has none
+  today), shown with the name. Not planned; the user's call.
+- **Stored titles are file names** (T29): 30 of 34 on the dev branch. The copilot now
+  uses the card's title; the 16 documents without a card still show their stored one.
+  Renaming is data work (the UI's rename, or the import taking the first heading): fits
+  Q1's corpus quality report.
 - A query embedding took 5.7 s in one turn (`embed_ms=5687`, Voyage free tier: the rate
   limiter or a slow answer); not looked into (also in `plans/chat-progress.md`).
 - **R1's junk rule misses a number grid with a few words at the end** (`DMAIC - Measure`,
@@ -1131,3 +1154,17 @@ code, no billed call; a rehearsal on `draft-21` (~$0.015) when the user says.
 Then (the user): mixing English and Spanish is not what is expected on the floor; the
 supervisor's stock check (demo step 6, script T6) is now all Spanish, and the persona,
 its check and the README no longer mention English.
+
+### 2026-12-10 — T29: a document named by its card's title (decision 21, `draft-23`)
+The demo's rehearsal gave the 8D material by its stored titles, both file names. Now the
+catalog, the reference block and the "Ficha de" lines name a document by its card's
+title (`document_name`), falling back to the stored title and then the file; no file
+beside a name. `read_catalog` sorts by that name. `base.md`: material asked for gets its
+title, unoffered, and one sentence on what it is for here. `ayo-llm-check`: the invented
+8D document now has a file-like stored title ("QA0099 8D Report(1)") and its card in the
+knowledge of the three scenarios that start after its search; `analyse_names_requested_material`
+fails if the reply says "qa0099". No new scenario (29). Tests: unit (the catalog and
+the reference block by the card's title, the fallbacks), integration (two tenants'
+cards named by their titles, the catalog sorted by the card's title). Open items: where
+to find a named document (no link stored), the stored titles themselves (for Q1). Scripts
+and demo on `draft-23`. No billed call.

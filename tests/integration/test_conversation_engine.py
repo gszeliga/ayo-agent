@@ -673,9 +673,9 @@ def test_a_retrieved_documents_card_comes_before_its_chunks(
     make_engine(db_pool, llm).handle_turn(problem_id, "¿Cómo compruebo el sellado?")
 
     system = llm.calls[0].system
-    card = system.index("Ficha de «Guía de ayo» (ayo-guia.md):")
+    card = system.index("Ficha de «PRO-014 Control de sellado»:")
     apply_how = system.index("- Cómo aplicarlo: Como estándar")
-    assert card < apply_how < system.index("[1] «Guía de ayo»")
+    assert card < apply_how < system.index("[1] «PRO-014 Control de sellado»")
     assert system.count("Ficha de") == 1
     messages = [record.getMessage() for record in caplog.records]
     assert any("turn committed" in m and " cards=1 " in m for m in messages)
@@ -829,7 +829,7 @@ def test_the_catalog_is_read_once_and_shown_in_the_retrieval_phases(
 
     challenge, *analyse = llm.calls
     assert "<catalogo>" not in challenge.system
-    line = "- «Guía de ayo» · tema: Control del sellado de bolsas en envasado"
+    line = "- «PRO-014 Control de sellado» · tema: Control del sellado de bolsas en envasado"
     for call in analyse:
         assert line in call.system.cached
     assert analyse[0].system.cached == analyse[1].system.cached
@@ -852,7 +852,7 @@ def test_the_catalog_is_on_by_default(
 
     assert SETTINGS.retrieval_catalog is True
     assert catalog_spy == [[TENANT, "ayo"]]
-    assert "- «Guía de ayo» · tema:" in llm.calls[0].system.cached
+    assert "- «PRO-014 Control de sellado» · tema:" in llm.calls[0].system.cached
 
 
 def test_no_catalog_when_the_setting_is_off(

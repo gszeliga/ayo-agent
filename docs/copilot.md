@@ -55,11 +55,16 @@ curl -s http://127.0.0.1:8000/copilot/sessions/$SESSION -H "X-API-Key: $ADMIN_AP
   document, and to use its guide questions and typical errors in its own words, one at a
   time and only when they fit the case, never as a list. A card whose stored fields no longer validate is skipped (a warning with
   its `doc_id`); the turn's log line counts the cards shown (`cards=`).
+- Every document in the reference block and the catalog is named the same way (T29):
+  the card's title (AYO's own name for it), else the stored title, and the file name only
+  when neither is there; never the file beside a name. Stored titles are often file names
+  (the import keeps them), which mean nothing to a user.
 - With `RETRIEVAL_CATALOG=true` (the default), calls in `RETRIEVAL_PHASES` also get a
   catalog of the knowledge base in the system prompt's cached part, after the glossary:
-  one line per document of the case's tenant and `COMMON_TENANT` with a card (title, or
-  the file only when there is no title; `topic` cut to 160 characters, `retrieve_when` to
-  300; its `doc_id`, for `search_knowledge`'s `documents`), sorted by title, at most 80 (a
+  one line per document of the case's tenant and `COMMON_TENANT` with a card (its name:
+  the card's title, else the stored title, the file only when neither is there; `topic`
+  cut to 160 characters, `retrieve_when` to 300; its `doc_id`, for `search_knowledge`'s
+  `documents`), sorted by that name, at most 80 (a
   last line counts the rest), inside `<catalogo>` as data. It tells the model what the
   knowledge base holds; it is not content (the model uses the retrieved fragments), and
   with `search_knowledge` the guidance adds that a method in the catalog is searched by
@@ -296,4 +301,4 @@ in every phase so the model understands references to other phases) and `summary
 - Bump `PROMPTS_VERSION` after any change to the turn prompts, and
   `SUMMARY_PROMPTS_VERSION` after a change to `summary.md` (stored with each summary); the
   startup log prints the version and a hash of all the files
-  (`prompts: version=draft-22 files=8 sha256=...`), so an edit without a bump shows.
+  (`prompts: version=draft-23 files=8 sha256=...`), so an edit without a bump shows.

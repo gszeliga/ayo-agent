@@ -365,9 +365,10 @@ def test_knowledge_block_lists_the_chunks_with_their_source() -> None:
     assert text.startswith(f"{REFERENCE_INTRO}\n<referencia>\n")
     assert text.endswith("\n</referencia>")
     assert (
-        "[1] «Manual de la llenadora» (manual-llenadora.md) · sección: Ajuste de boquillas\n"
+        "[1] «Manual de la llenadora» · sección: Ajuste de boquillas\n"
         "Revisar el desgaste de las boquillas cada 500 horas."
     ) in text
+    assert "(manual-llenadora.md)" not in text  # T29: no file name beside a name
     assert "[2] manual-llenadora.md · sección: Ajuste de boquillas\nProcedimiento" in text
 
 
@@ -408,6 +409,18 @@ def card(**fields: object) -> CardFields:
     return CardFields.model_validate(values)
 
 
+def test_a_retrieved_document_is_named_by_its_cards_title() -> None:
+    # T29: the stored title is a file name; the card's title names the document.
+    knowledge = Knowledge(
+        results=(hit_result("Texto.", title="QA0099 8D Report(1)", source_key="qa0099.md"),),
+        cards={"d" * 64: card(title="Informe 8D")},
+    )
+    text = knowledge_block(knowledge)
+    assert "Ficha de «Informe 8D»:\n" in text
+    assert "[1] «Informe 8D» · sección" in text
+    assert "QA0099" not in text and "qa0099.md" not in text
+
+
 def test_a_card_comes_once_right_before_its_documents_first_chunk() -> None:
     other = "o" * 64
     knowledge = Knowledge(
@@ -423,16 +436,17 @@ def test_a_card_comes_once_right_before_its_documents_first_chunk() -> None:
 
     assert (
         "<referencia>\n"
-        "Ficha de «Manual de la llenadora» (manual-llenadora.md):\n"
+        "Ficha de «Manual de la llenadora»:\n"
         "- Qué es: Manual de AYO sobre el ajuste y la limpieza de la llenadora.\n"
         "- Cómo aplicarlo: Como estándar con el que comparar lo que cuenta el usuario.\n"
         "- No cubre: Las llenadoras de vidrio.\n"
         "- Solo ilustrativo, no son datos reales: Las cifras del ejemplo de ajuste.\n"
-        "[1] «Manual de la llenadora» (manual-llenadora.md) · sección: Ajuste de boquillas\n"
+        "[1] «Manual de la llenadora» · sección: Ajuste de boquillas\n"
     ) in text
     assert text.count("Ficha de") == 1
-    assert "\n\n[2] «Manual de la llenadora» (5p.md)" in text  # no card: unchanged
-    assert "\n\n[3] «Manual de la llenadora» (manual-llenadora.md)" in text
+    assert "\n\n[2] «Manual de la llenadora» · sección" in text  # no card: the stored title
+    assert "\n\n[3] «Manual de la llenadora» · sección" in text
+    assert "5p.md" not in text
     assert "Ficha" in REFERENCE_INTRO
 
 
@@ -487,7 +501,8 @@ def test_a_card_shows_only_its_filled_fields_cut_to_one_line_each() -> None:
 
     text = knowledge_block(knowledge)
 
-    assert "Ficha de manual-llenadora.md:\n- Qué es: palabra" in text
+    # T29: no stored title, but the card names the document.
+    assert "Ficha de «Manual de la llenadora»:\n- Qué es: palabra" in text
     summary = next(line for line in text.splitlines() if line.startswith("- Qué es:"))
     assert len(summary) == len("- Qué es: ") + CARD_FIELD_MAX_CHARS
     assert summary.endswith("…")
@@ -650,10 +665,11 @@ def entry(
     title: str | None = "Guía de sellado",
     source_key: str = "guia-sellado.md",
     doc_id: str = "a" * 64,
+    card_title: str = "Guía de sellado",
     **fields: str | None,
 ) -> CatalogEntry:
     values: dict[str, str | None] = {
-        "title": "Ficha",
+        "title": card_title,
         "topic": "Control del sellado de bolsas",
         "summary": "Resumen.",
         "retrieve_when": "El usuario habla de fugas en el sellado.",
@@ -666,7 +682,13 @@ def test_the_catalog_lists_one_line_per_document() -> None:
     text = catalog_block(
         [
             entry(doc_id="upload-1f2e3d4c5b6a"),
-            entry(title=None, source_key="5p.md", retrieve_when=None, doc_id="upload-5p"),
+            entry(
+                title=None,
+                source_key="5p.md",
+                card_title="",
+                retrieve_when=None,
+                doc_id="upload-5p",
+            ),
         ]
     )
 
@@ -688,6 +710,15 @@ def test_the_catalog_ids_are_the_listed_documents() -> None:
     assert catalog_document_ids([entry(doc_id="upload-x"), entry(doc_id="upload-x")]) == (
         "upload-x",
     )
+
+
+def test_the_catalog_names_a_document_by_its_cards_title() -> None:
+    # T29: stored titles are often file names; the card's title is AYO's name for it.
+    text = catalog_block([entry(title="QA0099 8D Report(1)", card_title="Informe 8D")])
+    assert "- «Informe 8D» · tema:" in text
+    assert "QA0099" not in text
+    # A blank card title falls back to the stored title.
+    assert "- «Guía de sellado» · tema:" in catalog_block([entry(card_title="  ")])
 
 
 def test_the_catalog_names_no_file_when_a_title_is_there() -> None:

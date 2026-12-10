@@ -5,7 +5,7 @@ cuestionar, analizar y actuar. Comprueba el catálogo de documentos con ficha, l
 junto a los fragmentos recuperados, la búsqueda limitada a documentos del catálogo, y
 vuelve a mirar los fallos de conversaciones anteriores.
 
-**Versión**: `draft-22`. **Necesita** (`.env`): `RETRIEVAL_MODE=model`,
+**Versión**: `draft-23`. **Necesita** (`.env`): `RETRIEVAL_MODE=model`,
 `RETRIEVAL_CATALOG=true` (por defecto), `RETRIEVAL_PHASES=challenge,analyse,action`; una
 organización con documentos con ficha (`ayo` en la rama dev). Probado con
 `LLM_MODEL=deepseek/deepseek-v4.1-flash-1017`.

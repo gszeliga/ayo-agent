@@ -96,9 +96,10 @@ class CatalogEntry:
 
 
 def read_catalog(pool: ConnectionPool, tenants: Sequence[str]) -> list[CatalogEntry]:
-    """Every document of these tenants that has a card, sorted by title (the file name when
-    it has none), then `doc_id`: the same cards always give the same order, so the prompt
-    part stays cacheable. A card that no longer validates is left out, with a warning."""
+    """Every document of these tenants that has a card, sorted by the name the copilot
+    gives it (the card's title, else the stored title, else the file name), then `doc_id`:
+    the same cards always give the same order, so the prompt part stays cacheable. A card
+    that no longer validates is left out, with a warning."""
     with pool.connection() as conn, conn.transaction():
         conn.execute("set transaction isolation level repeatable read, read only")
         rows = db.catalog_rows(conn, tenants)
@@ -107,7 +108,10 @@ def read_catalog(pool: ConnectionPool, tenants: Sequence[str]) -> list[CatalogEn
         card = _validated(row.doc_id, row.fields, row.parser_version)
         if card is not None:
             entries.append(CatalogEntry(row.doc_id, row.title, row.source_key, card))
-    return sorted(entries, key=lambda e: ((e.title or e.source_key).casefold(), e.doc_id))
+    return sorted(
+        entries,
+        key=lambda e: ((e.card.title.strip() or e.title or e.source_key).casefold(), e.doc_id),
+    )
 
 
 def _validated(doc_id: str, fields: dict[str, Any], parser_version: str) -> CardFields | None:

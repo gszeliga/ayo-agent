@@ -332,6 +332,17 @@ def _action_line(action: Action, today: date) -> str:
     )
 
 
+def document_name(title: str | None, source_key: str, card: CardFields | None = None) -> str:
+    """How the copilot names a document (T29): the card's title, AYO's own name for it;
+    else the stored title; the file name only when neither is there. Stored titles are often
+    file names (the import keeps them), which mean nothing to a user."""
+    for name in (card.title if card is not None else "", title or ""):
+        name = _one_line(neutralize(name))
+        if name:
+            return f"«{name}»"
+    return _one_line(neutralize(source_key))
+
+
 def knowledge_block(knowledge: Knowledge) -> str:
     if knowledge.failed:
         return KNOWLEDGE_FAILED
@@ -341,14 +352,13 @@ def knowledge_block(knowledge: Knowledge) -> str:
     carded: set[str] = set()
     for number, result in enumerate(knowledge.results, start=1):
         hit = result.hit
-        source = _one_line(neutralize(hit.source_key))
-        title = _one_line(neutralize(hit.title or ""))
-        document = f"«{title}» ({source})" if title else source
+        card = knowledge.cards.get(hit.doc_id)
+        # T29: the card's title when there is one; no file name beside a name (T24).
+        document = document_name(hit.title, hit.source_key, card)
         header = f"[{number}] {document}"
         heading = _one_line(neutralize(hit.heading or ""))
         if heading:
             header += f" · sección: {heading}"
-        card = knowledge.cards.get(hit.doc_id)
         excerpt = card_excerpt(card) if card is not None and hit.doc_id not in carded else ""
         if excerpt:
             carded.add(hit.doc_id)
@@ -369,9 +379,8 @@ def catalog_block(catalog: Sequence[CatalogEntry]) -> str:
     a last line saying how many were left out."""
     lines = []
     for entry in catalog[:CATALOG_MAX_DOCUMENTS]:
-        # F2b: the title only (T24: no file names); the file only stands in for a missing title.
-        title = _one_line(neutralize(entry.title or ""))
-        line = f"- «{title}»" if title else f"- {_one_line(neutralize(entry.source_key))}"
+        # T29: the card's title, else the stored one; the file only when neither is there.
+        line = f"- {document_name(entry.title, entry.source_key, entry.card)}"
         topic = _one_line(neutralize(entry.card.topic))
         if topic:
             line += f" · tema: {_cut(topic, CATALOG_TOPIC_MAX_CHARS)}"

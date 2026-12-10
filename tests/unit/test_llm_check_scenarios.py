@@ -202,7 +202,9 @@ def test_scenarios_use_the_engines_prompt(scenario: Scenario) -> None:
     }
     assert (KNOWLEDGE_EMPTY in system) == (scenario.phase in RETRIEVAL_PHASES and not found)
     if found:
-        assert "«Informe 8D» (informe-8d.md)" in system.rest  # type: ignore[attr-defined]
+        # T29: named by the card's title, not the stored one (a file name) nor the file.
+        assert "[1] «Informe 8D» · sección" in system.rest  # type: ignore[attr-defined]
+        assert "QA0099" not in system
         assert "Plantilla del informe 8D" in system.rest  # type: ignore[attr-defined]
 
 
